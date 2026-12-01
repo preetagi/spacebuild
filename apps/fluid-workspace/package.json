@@ -42,6 +42,7 @@
     "firebase-admin": "^14.5.1",
     "openid-client": "^6.8.8",
     "pg": "^8.23.1",
+    "@space-mango/petri-kernel": "file:../../packages/petri-kernel",
     "@space-mango/spec": "file:../../packages/space-spec",
     "zero-dom-virtual-layout": "file:../..",
     "zod": "^4.6.7"

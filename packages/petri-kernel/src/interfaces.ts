@@ -260,6 +260,101 @@ export interface RecordUsageMetricsInput {
   artifactUri?: string | null;
 }
 
+export interface NebulaRunRecord {
+  runId: string;
+  tenantId: string;
+  actorUserId: string;
+  clientRequestKey: string;
+  spaceId: string | null;
+  intent: string;
+  status: string;
+  promptText: string;
+  resultJson: Record<string, unknown> | null;
+  errorJson: Record<string, unknown> | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface UpdateRunStatusInput {
+  runId: string;
+  status: string;
+  resultJson?: Record<string, unknown> | null;
+  errorJson?: Record<string, unknown> | null;
+}
+
+export interface CreateConfirmationInput {
+  requestId: string;
+  tenantId: string;
+  actorUserId: string;
+  spaceId: string | null;
+  actionKind: string;
+  targetRef: string;
+  payloadJson: Record<string, unknown>;
+  permissionSnapshotHash?: string;
+  expiresAt?: Date;
+}
+
+export interface ConsumeConfirmationInput {
+  confirmationId: string;
+  actorUserId: string;
+}
+
+export interface ConfirmationRecord {
+  id: string;
+  requestId: string;
+  tenantId: string;
+  actorUserId: string;
+  spaceId: string | null;
+  actionKind: string;
+  targetRef: string;
+  payloadHash: string;
+  permissionSnapshotHash: string;
+  payloadJson: Record<string, unknown>;
+  status: string;
+  expiresAt: Date;
+  consumedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface AssetCatalogRecord {
+  assetId: string;
+  tenantId: string;
+  spaceId: string | null;
+  canonicalName: string;
+  competingGroupKey: string | null;
+  definitionJson: Record<string, unknown>;
+  definitionHash: string;
+  providerSource: 'catalog' | 'nvidia_auto_ontology';
+  rebacScopeJson: Record<string, unknown>;
+}
+
+export interface BoardLineageRecord {
+  lineageId: string;
+  spaceId: string;
+  blockId: string;
+  assetId: string;
+  transformRef: string | null;
+}
+
+export interface ContextGrantRecord {
+  id: string;
+  tenantId: string;
+  spaceId: string;
+  ownerUserId: string;
+  recipientUserId: string;
+  ownerShareEnabled: boolean;
+  recipientAssistantEnabled: boolean;
+  revokedAt: Date | null;
+}
+
+export interface TenantEntitlementRecord {
+  tenantId: string;
+  planTier: PlanTier;
+  featuresJson: Record<string, boolean>;
+  monthlyComputeBudgetMicrocents: number;
+  updatedAt: Date;
+}
+
 /**
  * Persistence adapter required by the Petri scheduler, CAS block store, and SSE event log.
  */
@@ -287,4 +382,58 @@ export interface PetriStoreAdapter {
     limit?: number
   ): Promise<SpaceEventRecord[]>;
   recordUsageMetrics(input: RecordUsageMetricsInput): Promise<void>;
+  getRun?(runId: string): Promise<NebulaRunRecord | null>;
+  updateRunStatus?(input: UpdateRunStatusInput): Promise<void>;
+  createConfirmation?(input: CreateConfirmationInput): Promise<ConfirmationRecord>;
+  consumeConfirmation?(input: ConsumeConfirmationInput): Promise<ConfirmationRecord>;
+  rejectConfirmation?(input: ConsumeConfirmationInput): Promise<ConfirmationRecord>;
+  queryAssetCatalog?(input: {
+    tenantId: string;
+    spaceId?: string | null;
+    terms?: string[];
+  }): Promise<AssetCatalogRecord[]>;
+  listBoardLineage?(spaceId: string): Promise<BoardLineageRecord[]>;
+  recordBoardLineage?(input: {
+    spaceId: string;
+    blockId: string;
+    assetId: string;
+    transformRef?: string | null;
+  }): Promise<void>;
+  getSpaceMembership?(input: { spaceId: string; userId: string }): Promise<{ role: string } | null>;
+  setSpaceMember?(input: {
+    spaceId: string;
+    userId: string;
+    role: string;
+    invitedBy?: string | null;
+  }): Promise<void>;
+  listCardPermissions?(input: {
+    spaceId: string;
+    role: string;
+  }): Promise<Array<{ cardId: string; access: string }>>;
+  setCardPermission?(input: {
+    spaceId: string;
+    cardId: string;
+    role: string;
+    access: string;
+  }): Promise<void>;
+  getContextGrant?(input: {
+    spaceId: string;
+    recipientUserId: string;
+  }): Promise<ContextGrantRecord | null>;
+  upsertContextGrant?(input: {
+    tenantId: string;
+    spaceId: string;
+    ownerUserId: string;
+    recipientUserId: string;
+    ownerShareEnabled: boolean;
+    recipientAssistantEnabled: boolean;
+    revokedAt?: Date | null;
+  }): Promise<void>;
+  getTenantEntitlement?(tenantId: string): Promise<TenantEntitlementRecord | null>;
+  upsertTenantEntitlement?(input: {
+    tenantId: string;
+    planTier: PlanTier;
+    featuresJson?: Record<string, boolean>;
+    monthlyComputeBudgetMicrocents?: number;
+  }): Promise<TenantEntitlementRecord>;
 }
