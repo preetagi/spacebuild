@@ -8,7 +8,7 @@
  */
 
 import 'dotenv/config';
-import { getPool, isCloudSqlConfigured } from '../../dist/db/index.js';
+import { getCloudSqlPool as getPool, isCloudSqlConfigured } from '../../dist/db/index.js';
 import { createV3PostgresStore } from './modules/v3/postgres-store.js';
 import { createNebulaCoreStore } from './modules/nebula-core/store.js';
 import { startNebulaWorkerLoop } from './modules/nebula-core/worker-loop.js';

@@ -39,7 +39,6 @@
     "ai": "^7.0.181",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
-    "drizzle-orm": "^0.45.4",
     "firebase-admin": "^14.5.1",
     "openid-client": "^6.8.8",
     "pg": "^8.23.1",
