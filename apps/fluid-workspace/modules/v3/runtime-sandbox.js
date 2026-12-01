@@ -109,6 +109,13 @@ export async function executePythonSandbox({
   pythonBin = process.env.SPACE_MANGO_PYTHON_BIN || 'python3',
   isCancelled = null,
 }) {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_LOCAL_PYTHON_SANDBOX !== '1') {
+    throw new V3StoreError(
+      503,
+      'SANDBOX_ISOLATION_REQUIRED',
+      'Local Python execution is disabled in production; isolated ComputeRunner required.'
+    );
+  }
   const effectiveTimeout = Math.min(Math.max(200, Number(timeoutMs) || 15_000), SANDBOX_CEILINGS.MAX_TIMEOUT_MS);
   const scratchDir = await fs.mkdtemp(path.join(os.tmpdir(), 'sm-py-run-'));
   let cleanupError = null;

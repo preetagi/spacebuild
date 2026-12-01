@@ -427,33 +427,6 @@ export const tasks = pgTable(
 );
 
 // ============================================================================
-// 14. connector_credentials
-// ============================================================================
-export const connectorCredentials = pgTable(
-  "connector_credentials",
-  {
-    id: text("id")
-      .primaryKey()
-      .default(sql`concat('con_', replace(gen_random_uuid()::text, '-', ''))`),
-    tenantId: text("tenant_id")
-      .notNull()
-      .references(() => tenants.id, { onDelete: "cascade" }),
-    scope: text("scope").notNull(),
-    scopeId: text("scope_id").notNull(),
-    providerId: text("provider_id").notNull(),
-    mcpServerUrl: text("mcp_server_url"),
-    payloadEnc: text("payload_enc").notNull(),
-    keyVersion: integer("key_version").notNull().default(1),
-    expiresAt: timestamp("expires_at", { withTimezone: true }),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (table) => [
-    index("connector_credentials_tenant_id_idx").on(table.tenantId),
-    index("connector_credentials_scope_idx").on(table.scope, table.scopeId),
-  ]
-);
-
-// ============================================================================
 // 15. memory_episodes
 // ============================================================================
 export const memoryEpisodes = pgTable(
