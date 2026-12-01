@@ -15,6 +15,7 @@ import {
   uniqueIndex,
   index,
   foreignKey,
+  check,
   customType,
 } from "drizzle-orm/pg-core";
 import { sql, type SQL } from "drizzle-orm";
@@ -1384,12 +1385,205 @@ export const nebulaUsageLedger = pgTable(
     costMicrocents: bigint("cost_microcents", { mode: "number" }).notNull().default(0),
     latencyMs: integer("latency_ms").notNull().default(0),
     outcome: text("outcome").notNull().default("succeeded"),
+    computeCpuMs: integer("compute_cpu_ms").notNull().default(0),
+    computeMemMbSec: integer("compute_mem_mb_sec").notNull().default(0),
+    gpuMs: integer("gpu_ms").notNull().default(0),
+    artifactUri: text("artifact_uri"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     index("nebula_usage_ledger_request_idx").on(table.requestId),
     index("nebula_usage_ledger_intent_created_idx").on(table.intent, table.createdAt),
     index("nebula_usage_ledger_actor_created_idx").on(table.actorUserId, table.createdAt),
+  ]
+);
+
+// ============================================================================
+// 32. V5.1 Unified Petri Kernel + Asset Catalog + Paid Entitlements
+// ============================================================================
+export const spaceBlocks = pgTable(
+  "space_blocks",
+  {
+    spaceId: text("space_id")
+      .notNull()
+      .references(() => spaces.id, { onDelete: "cascade" }),
+    blockId: text("block_id").notNull(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    cardId: text("card_id"),
+    type: text("type").notNull(),
+    propsJson: jsonb("props_json").notNull().default({}),
+    dataRefJson: jsonb("data_ref_json"),
+    version: integer("version").notNull().default(1),
+    tombstone: boolean("tombstone").notNull().default(false),
+    provenanceJson: jsonb("provenance_json").notNull().default({}),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.spaceId, table.blockId] }),
+    index("space_blocks_space_tombstone_updated_idx").on(
+      table.spaceId,
+      table.tombstone,
+      table.updatedAt
+    ),
+    check("space_blocks_version_check", sql`${table.version} >= 1`),
+  ]
+);
+
+export const petriTransitions = pgTable(
+  "petri_transitions",
+  {
+    transitionId: text("transition_id")
+      .primaryKey()
+      .default(sql`concat('ptr_', replace(gen_random_uuid()::text, '-', ''))`),
+    runId: text("run_id")
+      .notNull()
+      .references(() => nebulaRequests.id, { onDelete: "cascade" }),
+    spaceId: text("space_id").references(() => spaces.id, { onDelete: "cascade" }),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    branchId: text("branch_id").notNull(),
+    joinKey: text("join_key"),
+    lane: text("lane").notNull().default("interactive"),
+    name: text("name").notNull(),
+    status: text("status").notNull().default("pending"),
+    leaseOwner: text("lease_owner"),
+    leaseGeneration: integer("lease_generation").notNull().default(0),
+    inputTokenJson: jsonb("input_token_json").notNull().default({}),
+    outputTokenJson: jsonb("output_token_json"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("petri_transitions_claim_idx")
+      .on(table.lane, table.status, table.createdAt)
+      .where(sql`${table.status} = 'pending'`),
+    index("petri_transitions_sweep_idx")
+      .on(table.status, table.expiresAt)
+      .where(sql`${table.status} IN ('pending', 'claimed')`),
+    index("petri_transitions_run_join_idx").on(table.runId, table.joinKey, table.status),
+    uniqueIndex("petri_transitions_join_commit_uidx")
+      .on(table.runId, table.joinKey, table.name)
+      .where(sql`${table.name} = 'join_commit' AND ${table.joinKey} IS NOT NULL`),
+    check(
+      "petri_transitions_lane_check",
+      sql`${table.lane} IN ('interactive', 'build', 'compute_paid', 'ontology_paid')`
+    ),
+    check(
+      "petri_transitions_status_check",
+      sql`${table.status} IN ('pending', 'claimed', 'done', 'failed', 'timeout', 'cancelled')`
+    ),
+    check(
+      "petri_transitions_input_token_bytes_check",
+      sql`octet_length(${table.inputTokenJson}::text) <= 16384`
+    ),
+    check(
+      "petri_transitions_output_token_bytes_check",
+      sql`${table.outputTokenJson} IS NULL OR octet_length(${table.outputTokenJson}::text) <= 16384`
+    ),
+  ]
+);
+
+export const spaceEventLog = pgTable(
+  "space_event_log",
+  {
+    eventSeq: bigserial("event_seq", { mode: "number" }).primaryKey(),
+    spaceId: text("space_id")
+      .notNull()
+      .references(() => spaces.id, { onDelete: "cascade" }),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    runId: text("run_id").references(() => nebulaRequests.id, { onDelete: "set null" }),
+    actorUserId: uuid("actor_user_id"),
+    targetBlockId: text("target_block_id"),
+    eventType: text("event_type").notNull(),
+    payloadJson: jsonb("payload_json").notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("space_event_log_space_seq_idx").on(table.spaceId, table.eventSeq)]
+);
+
+export const assetCatalog = pgTable(
+  "asset_catalog",
+  {
+    assetId: uuid("asset_id").primaryKey().defaultRandom(),
+    tenantId: text("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    spaceId: text("space_id").references(() => spaces.id, { onDelete: "cascade" }),
+    canonicalName: text("canonical_name").notNull(),
+    competingGroupKey: text("competing_group_key"),
+    definitionJson: jsonb("definition_json").notNull().default({}),
+    definitionHash: text("definition_hash").notNull(),
+    providerSource: text("provider_source").notNull().default("catalog"),
+    rebacScopeJson: jsonb("rebac_scope_json").notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("asset_catalog_tenant_space_name_idx").on(
+      table.tenantId,
+      table.spaceId,
+      table.canonicalName
+    ),
+    index("asset_catalog_tenant_competing_group_idx").on(
+      table.tenantId,
+      table.competingGroupKey
+    ),
+    check(
+      "asset_catalog_provider_source_check",
+      sql`${table.providerSource} IN ('catalog', 'nvidia_auto_ontology')`
+    ),
+  ]
+);
+
+export const boardLineage = pgTable(
+  "board_lineage",
+  {
+    lineageId: uuid("lineage_id").primaryKey().defaultRandom(),
+    spaceId: text("space_id")
+      .notNull()
+      .references(() => spaces.id, { onDelete: "cascade" }),
+    blockId: text("block_id").notNull(),
+    assetId: uuid("asset_id")
+      .notNull()
+      .references(() => assetCatalog.assetId, { onDelete: "cascade" }),
+    transformRef: text("transform_ref"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("board_lineage_space_block_asset_uidx").on(
+      table.spaceId,
+      table.blockId,
+      table.assetId
+    ),
+  ]
+);
+
+export const tenantEntitlements = pgTable(
+  "tenant_entitlements",
+  {
+    tenantId: text("tenant_id")
+      .primaryKey()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    planTier: text("plan_tier").notNull().default("free"),
+    featuresJson: jsonb("features_json")
+      .notNull()
+      .default({ core_spaces: true, serverless_notebooks: false, nvidia_auto_ontology: false }),
+    monthlyComputeBudgetMicrocents: bigint("monthly_compute_budget_microcents", { mode: "number" })
+      .notNull()
+      .default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    check(
+      "tenant_entitlements_plan_tier_check",
+      sql`${table.planTier} IN ('free', 'pro', 'enterprise')`
+    ),
   ]
 );
 
