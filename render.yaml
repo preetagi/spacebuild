@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: space-mango
+    runtime: node
+    buildCommand: npm ci && npm run build && npm --prefix apps/fluid-workspace ci && npm --prefix apps/space-mango-web ci && npm --prefix apps/space-mango-web run build --ignore-scripts
+    startCommand: node apps/fluid-workspace/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: FLUID_PUBLIC_ORIGIN
+        sync: false
+      - key: FLUID_WORKSPACE_DATABASE_URL
+        sync: false
+      - key: FLUID_RESOURCE_DATABASE_URL
+        sync: false
+      - key: FLUID_RESOURCE_NAMESPACE
+        sync: false
+      - key: FLUID_SUPABASE_URL
+        sync: false
+      - key: FLUID_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: FLUID_OPENROUTER_API_KEY
+        sync: false

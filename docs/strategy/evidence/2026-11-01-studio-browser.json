@@ -1,0 +1,224 @@
+[
+  {
+    "engine": "chromium",
+    "worker": true,
+    "passed": true,
+    "providerMode": "synthetic",
+    "workerRequests": 2,
+    "cases": [
+      "Canvas pointer",
+      "keyboard entry",
+      "synthetic composition events",
+      "row selection",
+      "create/read/update",
+      "typed report",
+      "local routes",
+      "pin/reopen",
+      "revision/restore",
+      "narrow viewport",
+      "high DPI",
+      "cancellation"
+    ],
+    "samples": [
+      {
+        "firstUsefulMs": 112.29999995231628,
+        "totalMs": 115.5,
+        "generationMs": 0.6247080000000551,
+        "renderMs": 27,
+        "outcome": "success"
+      },
+      {
+        "firstUsefulMs": 47.10000002384186,
+        "totalMs": 49.299999952316284,
+        "generationMs": 0.4266250000000582,
+        "renderMs": 21.90000009536743,
+        "outcome": "success"
+      }
+    ]
+  },
+  {
+    "engine": "chromium",
+    "worker": false,
+    "passed": true,
+    "providerMode": "synthetic",
+    "workerRequests": 0,
+    "cases": [
+      "Canvas pointer",
+      "keyboard entry",
+      "synthetic composition events",
+      "row selection",
+      "create/read/update",
+      "typed report",
+      "local routes",
+      "pin/reopen",
+      "revision/restore",
+      "narrow viewport",
+      "high DPI",
+      "cancellation"
+    ],
+    "samples": [
+      {
+        "firstUsefulMs": 96.89999997615814,
+        "totalMs": 99.20000004768372,
+        "generationMs": 0.25212499999997817,
+        "renderMs": 30.799999952316284,
+        "outcome": "success"
+      },
+      {
+        "firstUsefulMs": 47.59999990463257,
+        "totalMs": 49.699999928474426,
+        "generationMs": 0.42716699999982666,
+        "renderMs": 22.399999976158142,
+        "outcome": "success"
+      }
+    ]
+  },
+  {
+    "engine": "firefox",
+    "worker": true,
+    "passed": true,
+    "providerMode": "synthetic",
+    "workerRequests": 3,
+    "cases": [
+      "Canvas pointer",
+      "keyboard entry",
+      "synthetic composition events",
+      "row selection",
+      "create/read/update",
+      "typed report",
+      "local routes",
+      "pin/reopen",
+      "revision/restore",
+      "narrow viewport",
+      "high DPI",
+      "cancellation"
+    ],
+    "samples": [
+      {
+        "firstUsefulMs": 94,
+        "totalMs": 97,
+        "generationMs": 0.2185829999998532,
+        "renderMs": 31,
+        "outcome": "success"
+      },
+      {
+        "firstUsefulMs": 32,
+        "totalMs": 34,
+        "generationMs": 0.550333000000137,
+        "renderMs": 16,
+        "outcome": "success"
+      }
+    ]
+  },
+  {
+    "engine": "firefox",
+    "worker": false,
+    "passed": true,
+    "providerMode": "synthetic",
+    "workerRequests": 0,
+    "cases": [
+      "Canvas pointer",
+      "keyboard entry",
+      "synthetic composition events",
+      "row selection",
+      "create/read/update",
+      "typed report",
+      "local routes",
+      "pin/reopen",
+      "revision/restore",
+      "narrow viewport",
+      "high DPI",
+      "cancellation"
+    ],
+    "samples": [
+      {
+        "firstUsefulMs": 86,
+        "totalMs": 90,
+        "generationMs": 0.3819999999996071,
+        "renderMs": 28,
+        "outcome": "success"
+      },
+      {
+        "firstUsefulMs": 22,
+        "totalMs": 24,
+        "generationMs": 0.4757920000001832,
+        "renderMs": 7,
+        "outcome": "success"
+      }
+    ]
+  },
+  {
+    "engine": "webkit",
+    "worker": true,
+    "passed": true,
+    "providerMode": "synthetic",
+    "workerRequests": 2,
+    "cases": [
+      "Canvas pointer",
+      "keyboard entry",
+      "synthetic composition events",
+      "row selection",
+      "create/read/update",
+      "typed report",
+      "local routes",
+      "pin/reopen",
+      "revision/restore",
+      "narrow viewport",
+      "high DPI",
+      "cancellation"
+    ],
+    "samples": [
+      {
+        "firstUsefulMs": 93,
+        "totalMs": 96,
+        "generationMs": 0.42558400000052643,
+        "renderMs": 20,
+        "outcome": "success"
+      },
+      {
+        "firstUsefulMs": 44,
+        "totalMs": 48,
+        "generationMs": 0.6276250000009895,
+        "renderMs": 24,
+        "outcome": "success"
+      }
+    ]
+  },
+  {
+    "engine": "webkit",
+    "worker": false,
+    "passed": true,
+    "providerMode": "synthetic",
+    "workerRequests": 0,
+    "cases": [
+      "Canvas pointer",
+      "keyboard entry",
+      "synthetic composition events",
+      "row selection",
+      "create/read/update",
+      "typed report",
+      "local routes",
+      "pin/reopen",
+      "revision/restore",
+      "narrow viewport",
+      "high DPI",
+      "cancellation"
+    ],
+    "samples": [
+      {
+        "firstUsefulMs": 94,
+        "totalMs": 97,
+        "generationMs": 0.29633300000023155,
+        "renderMs": 30,
+        "outcome": "success"
+      },
+      {
+        "firstUsefulMs": 46,
+        "totalMs": 50,
+        "generationMs": 0.4965829999982816,
+        "renderMs": 26,
+        "outcome": "success"
+      }
+    ]
+  }
+]

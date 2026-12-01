@@ -1,0 +1,125 @@
+{
+  "version": "1.0.0",
+  "generated_scenes": [
+    {
+      "file": "assets/scenes/01-mango-planet-hero.png",
+      "webp": "assets/scenes/01-mango-planet-hero.webp",
+      "meaning": "Hero \u2014 Mango Planet",
+      "dimensions": [
+        833,
+        467
+      ]
+    },
+    {
+      "file": "assets/scenes/02-celestial-family.png",
+      "webp": "assets/scenes/02-celestial-family.webp",
+      "meaning": "Celestial family",
+      "dimensions": [
+        833,
+        467
+      ]
+    },
+    {
+      "file": "assets/scenes/03-idea-to-space.png",
+      "webp": "assets/scenes/03-idea-to-space.webp",
+      "meaning": "Idea \u2192 Space",
+      "dimensions": [
+        833,
+        468
+      ]
+    },
+    {
+      "file": "assets/scenes/04-orbital-horizon.png",
+      "webp": "assets/scenes/04-orbital-horizon.webp",
+      "meaning": "Orbital horizon",
+      "dimensions": [
+        833,
+        468
+      ]
+    },
+    {
+      "file": "assets/scenes/05-mango-hero-soft.png",
+      "webp": "assets/scenes/05-mango-hero-soft.webp",
+      "meaning": "Soft hero variant",
+      "dimensions": [
+        833,
+        467
+      ]
+    },
+    {
+      "file": "assets/scenes/06-ui-living-space-alt.png",
+      "webp": "assets/scenes/06-ui-living-space-alt.webp",
+      "meaning": "Living space variant",
+      "dimensions": [
+        833,
+        468
+      ]
+    }
+  ],
+  "original_illustrations": [
+    {
+      "file": "assets/illustrations/original-mango-planet.png",
+      "webp": "assets/illustrations/original-mango-planet.webp",
+      "source": "user-provided original identity",
+      "background": "cream, not transparent"
+    },
+    {
+      "file": "assets/illustrations/original-star.png",
+      "webp": "assets/illustrations/original-star.webp",
+      "source": "user-provided original identity",
+      "background": "cream, not transparent"
+    },
+    {
+      "file": "assets/illustrations/original-comet.png",
+      "webp": "assets/illustrations/original-comet.webp",
+      "source": "user-provided original identity",
+      "background": "cream, not transparent"
+    },
+    {
+      "file": "assets/illustrations/original-galaxy.png",
+      "webp": "assets/illustrations/original-galaxy.webp",
+      "source": "user-provided original identity",
+      "background": "cream, not transparent"
+    },
+    {
+      "file": "assets/illustrations/original-orbit.png",
+      "webp": "assets/illustrations/original-orbit.webp",
+      "source": "user-provided original identity",
+      "background": "cream, not transparent"
+    },
+    {
+      "file": "assets/illustrations/original-constellation.png",
+      "webp": "assets/illustrations/original-constellation.webp",
+      "source": "user-provided original identity",
+      "background": "cream, not transparent"
+    },
+    {
+      "file": "assets/illustrations/original-sun.png",
+      "webp": "assets/illustrations/original-sun.webp",
+      "source": "user-provided original identity",
+      "background": "cream, not transparent"
+    },
+    {
+      "file": "assets/illustrations/original-planet-system.png",
+      "webp": "assets/illustrations/original-planet-system.webp",
+      "source": "user-provided original identity",
+      "background": "cream, not transparent"
+    },
+    {
+      "file": "assets/illustrations/original-starfield.png",
+      "webp": "assets/illustrations/original-starfield.webp",
+      "source": "user-provided original identity",
+      "background": "cream, not transparent"
+    },
+    {
+      "file": "assets/illustrations/original-eclipse.png",
+      "webp": "assets/illustrations/original-eclipse.webp",
+      "source": "user-provided original identity",
+      "background": "cream, not transparent"
+    }
+  ],
+  "references": [
+    "references/original-celestial-identity.png",
+    "references/mood-board-3-reference.png"
+  ]
+}

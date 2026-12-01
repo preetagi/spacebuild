@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flow.example/spec/resource/1/calendar-result.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "source_binding_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^src_[A-Za-z0-9_-]{8,64}$"
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "container_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "start_at": {
+          "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/instant"
+        },
+        "end_at": {
+          "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/instant"
+        }
+      },
+      "required": [
+        "container_id",
+        "start_at",
+        "end_at"
+      ]
+    },
+    "availability": {
+      "enum": [
+        "available",
+        "unavailable",
+        "denied"
+      ]
+    },
+    "freshness": {
+      "enum": [
+        "fresh",
+        "stale",
+        "unknown"
+      ]
+    },
+    "completeness": {
+      "enum": [
+        "complete",
+        "partial",
+        "unknown"
+      ]
+    },
+    "observed_at": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/nullable_instant"
+    },
+    "expires_at": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/nullable_instant"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "https://flow.example/spec/resource/1/resource.schema.json"
+          },
+          {
+            "properties": {
+              "type": {
+                "properties": {
+                  "id": {
+                    "const": "flow.core/calendar-event-reference"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "maxItems": 500
+    }
+  },
+  "required": [
+    "source_binding_id",
+    "coverage",
+    "availability",
+    "freshness",
+    "completeness",
+    "observed_at",
+    "expires_at",
+    "items"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "freshness": {
+            "const": "fresh"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "availability": {
+            "const": "available"
+          },
+          "observed_at": {
+            "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/instant"
+          },
+          "expires_at": {
+            "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/instant"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "availability": {
+            "enum": [
+              "unavailable",
+              "denied"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "completeness": {
+            "enum": [
+              "partial",
+              "unknown"
+            ]
+          },
+          "freshness": {
+            "enum": [
+              "stale",
+              "unknown"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "availability": {
+            "const": "denied"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "items": {
+            "maxItems": 0
+          }
+        }
+      }
+    }
+  ]
+}

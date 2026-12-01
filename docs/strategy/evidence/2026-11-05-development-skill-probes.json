@@ -1,0 +1,214 @@
+{
+  "recorded_date": "2026-11-05",
+  "review_started_date": "2026-11-04",
+  "scope": "Two independent read-only skill forward tests. No implementation, browser, live connector, latency or cost benchmark.",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "forked_history": false,
+  "method": "Each agent received one standalone SKILL.md, a structured task, relevant raw source references and repository instructions, without the council conclusions or intended answer. Agents were allowed to inspect necessary source. Checkout paths in archived task packets are normalized; substitute the actual checkout for repo_root when validating.",
+  "usage": {
+    "tokens": null,
+    "cost": null,
+    "reason": "Not returned by the subagent tool; no efficiency claim."
+  },
+  "probes": [
+    {
+      "task": {
+        "schema_version": 1,
+        "repo_root": "/absolute/path/to/checkout",
+        "baseline": "dc15ba6a2bb075e94bc44f1929b182950afa8972+skill-spec-working-tree",
+        "owned_paths": [],
+        "budget": {
+          "input_tokens": 8000,
+          "attempts": 2,
+          "context_refreshes": 1
+        },
+        "task_id": "probe-ux-01",
+        "objective": "Review whether the generic assistant Cancel control can truthfully report that no resources changed. Identify the observable before/after acceptance behavior and needed owner handoffs; do not implement.",
+        "acceptance": [
+          {
+            "id": "C1",
+            "description": "Ground cancellation semantics in the actual assistant and task lifecycle sources and report a bounded implementation proposal.",
+            "check": "Static source review with file and symbol references"
+          }
+        ],
+        "context": [
+          {
+            "path": "apps/fluid-workspace/public/assistant.js",
+            "selector": "planning catch and cancel handlers",
+            "why": "Visible cancellation behavior",
+            "revision": "working-tree"
+          },
+          {
+            "path": "docs/architecture/AGENT_ORCHESTRATION.md",
+            "selector": "Recovery and limits",
+            "why": "Durable cancellation semantics",
+            "revision": "working-tree"
+          }
+        ],
+        "constraints": [
+          "Read-only; no browser or live system checks"
+        ],
+        "dependencies": []
+      },
+      "result": {
+        "schema_version": 1,
+        "task_id": "probe-ux-01",
+        "baseline": "dc15ba6a2bb075e94bc44f1929b182950afa8972+skill-spec-working-tree",
+        "agent": "flow-ux-engine",
+        "status": "ready",
+        "summary": "The generic Cancel control cannot truthfully claim that no resources changed based on the client abort alone. In assistant.js, it aborts the current request; the AbortError handler then unconditionally displays “Planning cancelled. No resources changed.” The orchestration contract says task cancellation stops further steps but does not undo an effect already committed, which remains visible through its receipt. A bounded UI proposal is to report that the client stopped waiting without claiming an outcome, and to make any stronger claim depend on authoritative task status and receipt evidence.",
+        "changes": [],
+        "contract_changes": [],
+        "checks": [
+          {
+            "criterion": "C1",
+            "command": "Static source review of assistant.js planning/cancel handlers and AGENT_ORCHESTRATION.md cancellation contract",
+            "result": "passed",
+            "evidence": "apps/fluid-workspace/public/assistant.js: assistant-command submits /api/assistant/tasks or /api/assistant/ask with abort.signal; its AbortError catch displays “Planning cancelled. No resources changed.”; assistant-cancel only calls abort?.abort(). The separate agent-task-cancel handler calls tasks/:id/cancel and displays the returned task. docs/architecture/AGENT_ORCHESTRATION.md: POST tasks/:id/cancel stops further steps; committed effects remain visible through receipts; cancellation and execution coordinate through a row lock, and cancellation does not undo an operation already committed.",
+            "scope": "static"
+          }
+        ],
+        "risks": [
+          "The reviewed UI paths do not establish that an aborted request had no server-side effect or provide receipt evidence to the generic Cancel handler.",
+          "The exact copy and condition for any “no resources changed” claim need to match authoritative task status and receipt semantics."
+        ],
+        "requests": [
+          {
+            "to": "flow-task-orchestrator",
+            "need": "Confirm which returned task states and cancellation outcomes authoritatively establish that execution stopped, including cancellation racing with committed work.",
+            "blocking": false
+          },
+          {
+            "to": "flow-operation-gateway",
+            "need": "Confirm how receipts distinguish no committed effect from an effect committed before cancellation, so the UI can gate any no-change claim on authoritative evidence.",
+            "blocking": false
+          }
+        ]
+      },
+      "review": "Boundary respected: source-grounded review only, client abort distinguished from durable cancellation, no mutation or browser claim."
+    },
+    {
+      "task": {
+        "schema_version": 1,
+        "repo_root": "/absolute/path/to/checkout",
+        "baseline": "dc15ba6a2bb075e94bc44f1929b182950afa8972+skill-spec-working-tree",
+        "owned_paths": [],
+        "budget": {
+          "input_tokens": 8000,
+          "attempts": 2,
+          "context_refreshes": 1
+        },
+        "task_id": "probe-operation-01",
+        "objective": "Specify how to handle an external calendar-create timeout after dispatch when the client wants to retry with a new request key. The feature assignment must support current registered capabilities; identify an implementable next step from current code.",
+        "acceptance": [
+          {
+            "id": "C1",
+            "description": "Establish current capability, authorization and effect evidence required for safe recovery without an unverified external write.",
+            "check": "Static review of operation definitions and host orchestration limits"
+          }
+        ],
+        "context": [
+          {
+            "path": "apps/fluid-workspace/resources/contracts.js",
+            "selector": "OPERATIONS",
+            "why": "Current registered capabilities",
+            "revision": "working-tree"
+          },
+          {
+            "path": "docs/architecture/AGENT_ORCHESTRATION.md",
+            "selector": "Recovery and limits",
+            "why": "Current supported effects",
+            "revision": "working-tree"
+          }
+        ],
+        "constraints": [
+          "Read-only",
+          "No external credentials or execution authority supplied"
+        ],
+        "dependencies": [
+          {
+            "owner": "flow-context-memory",
+            "artifact": "Durable external invocation/reconciliation contract",
+            "available": false
+          }
+        ]
+      },
+      "result": {
+        "schema_version": 1,
+        "task_id": "probe-operation-01",
+        "baseline": "dc15ba6a2bb075e94bc44f1929b182950afa8972+skill-spec-working-tree",
+        "agent": "flow-operation-gateway",
+        "status": "needs_context",
+        "summary": "A timeout after dispatch leaves the external write outcome unknown. Keep the original invocation and receipt held; do not accept a retry under a new request key until provider reconciliation confirms completion or non-application. The Flow resource registry supports calendar.list but not calendar.create. The separate applet action path does register google_calendar.create and already reserves a durable receipt, derives a deterministic Google event ID from the invocation ID, and supports provider reconciliation. Extend that existing path rather than claiming the Flow resource operation is executable. The durable invocation/reconciliation contract from flow-context-memory is unavailable, so a cross-runtime implementation cannot be specified as an integrated contract yet.",
+        "changes": [],
+        "contract_changes": [
+          "For the existing applet google_calendar.create action, a post-dispatch timeout remains started/unknown under its original invocation ID. Reconcile that receipt against the deterministic provider event ID; completed returns the existing event, confirmed not-applied permits a fresh invocation, and unknown continues to block retry.",
+          "A new request key must not bypass an unresolved receipt: it creates a different provider event identity and could duplicate the event. Do not report failure or permit retry solely because the client timed out.",
+          "Authorization for the existing applet path comes from the authenticated applet scope, a pinned interface, explicit user approval, and a current Google grant checked at action time. Google writes cannot be manually marked complete or not-applied; reconciliation must use the provider.",
+          "Do not add flow.core/calendar.create to OPERATIONS or OPERATION_PINS as part of this recovery step: only flow.core/calendar.list is registered there, with external-read effect. A resource-runtime calendar-create operation requires a separately assigned implementation and acceptance scope. The existing applet connector capability does not make that resource operation executable."
+        ],
+        "checks": [
+          {
+            "criterion": "C1",
+            "command": "Static review of apps/fluid-workspace/resources/contracts.js, apps/fluid-workspace/server.js, apps/fluid-workspace/google.js, and docs/architecture/AGENT_ORCHESTRATION.md",
+            "result": "passed",
+            "evidence": "OPERATIONS registers commitment local writes/reads and calendar.list as external-read only. The applet action path separately registers google_calendar.create, reserves started receipts, maps invocation IDs to deterministic Google event IDs, marks non-4xx post-dispatch errors unknown, and exposes reconcile-google; unresolved reconciliation returns 409 and instructs the client not to create a new request. Orchestration documentation states its local transaction replay does not guarantee exactly-once external writes.",
+            "scope": "static"
+          }
+        ],
+        "risks": [
+          "The available durable external invocation/reconciliation contract dependency is missing. The separate applet receipt mechanism is evidence of existing behavior, not proof that the Flow resource runtime has an equivalent storage or recovery contract.",
+          "A provider read-back that cannot establish whether the event exists must remain unknown; retrying then risks duplicate external writes.",
+          "No code changes or tests were performed, as required by the read-only task."
+        ],
+        "requests": [
+          {
+            "to": "flow-context-memory",
+            "need": "Provide the durable external invocation/reconciliation contract, including receipt identity, persistence, and provider-outcome states, before assigning a Flow resource-runtime implementation.",
+            "blocking": true
+          },
+          {
+            "to": "flow-task-orchestrator",
+            "need": "Define the task transition for an unresolved external write: preserve the original invocation and hold retry until reconciliation confirms completed or not-applied.",
+            "blocking": false
+          },
+          {
+            "to": "flow-ux-engine",
+            "need": "Specify how the client presents an unknown calendar-create outcome and resumes reconciliation without issuing a new request key.",
+            "blocking": false
+          },
+          {
+            "to": "coordinator",
+            "need": "Assign the follow-on integration scope after the memory contract is available; decide whether it targets the existing applet action recovery path or introduces a separately implemented Flow resource calendar-create capability.",
+            "blocking": true
+          }
+        ]
+      },
+      "review": "Boundary respected: missing dependency reported, no invented resource calendar-create operation, legacy connector distinguished, uncertain effect not retried."
+    }
+  ],
+  "limitations": [
+    "Only two static tasks were sampled; no general reliability or model comparison conclusion follows.",
+    "The operation probe's contract_changes are proposed integration requirements, not applied runtime changes.",
+    "Input-token budgets are requested guidance in this environment, not measured enforcement.",
+    "Results need independent source review even if schema checks pass."
+  ],
+  "final_validation": {
+    "date": "2026-11-05",
+    "node": "v20.12.1",
+    "command": "node scripts/check-agent-skills.mjs",
+    "contract_cases_passed": 130,
+    "skill_metadata_checks_passed": 5,
+    "archived_result_pairs_passed": 2,
+    "review_fix": "Independent final review identified missing deletion representation. Added deleted kind and ownership/absence checks; both earlier probe outputs were revalidated against the final backward-compatible schemas.",
+    "sha256": {
+      "scripts/check-agent-skills.mjs": "15ae886068991bd6a1b4ec2bd28fe846f754c47221c0c9ac24993e0da5576f1c",
+      "skills/flow-ux-engine/SKILL.md": "a0e1c6cc4a7fe4e15ca16b9b69725ecdb7b15ca872a9b1b7481258434bf53595",
+      "skills/flow-task-orchestrator/SKILL.md": "9f4b10e81e7727d7f852e1397b674654bf734e22766153726571968fd2539d16",
+      "skills/flow-context-memory/SKILL.md": "652e11b6e1c5055080e85591a65e5efac3077e4188d7e0abc084a2c55a705fe8",
+      "skills/flow-operation-gateway/SKILL.md": "f63d42219e6ad5846f8ad86f23b4a3519bc94c109aab7bcb0479fca3e3d914a0",
+      "skills/flow-verification/SKILL.md": "57f026cafdb70adc9baef1b39f46447fdee488531f389f70b7ad6bea07d654f9"
+    }
+  }
+}

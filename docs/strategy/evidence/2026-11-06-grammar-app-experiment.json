@@ -1,0 +1,1669 @@
+{
+  "experiment": "space-mango-v2-grammar-app-coverage",
+  "runtime": "Canvas SDK + General and Business kits",
+  "modelUsed": false,
+  "externalServicesUsed": false,
+  "widths": [
+    360,
+    760
+  ],
+  "summary": {
+    "scenarioCount": 8,
+    "successfulRenders": 16,
+    "totalRenders": 16,
+    "scenariosWithFailedChecks": [],
+    "scenariosWithGrammarValidationErrors": [],
+    "minimumMeasuredCardWidth": 235,
+    "cardsBelow220px": 0,
+    "measuredHorizontalOverflowRecords": 0
+  },
+  "scenarios": [
+    {
+      "id": "health-checkin",
+      "title": "Health check-in",
+      "category": "Wabi observed task app",
+      "question": "Can a daily check-in, activity note and recent trend share one task surface?",
+      "capabilityLevel": "Level 2 · Single-user task prototype",
+      "comparison": "Matches the observed check-in pattern: daily score, activity, note, history and progress.",
+      "astTypes": [
+        "box",
+        "button",
+        "card",
+        "chart",
+        "divider",
+        "heading",
+        "input",
+        "metric",
+        "range",
+        "row",
+        "table",
+        "tabs",
+        "textarea"
+      ],
+      "limits": [
+        "The slider emits a number for host handling; this SDK experiment does not persist health data or verify clinician guidance."
+      ],
+      "widths": [
+        {
+          "width": 360,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 19,
+          "intentCharacters": 591,
+          "nodeCount": 16,
+          "componentTypes": [
+            "box",
+            "button",
+            "card",
+            "chart",
+            "divider",
+            "heading",
+            "input",
+            "metric",
+            "range",
+            "row",
+            "table",
+            "tabs",
+            "textarea"
+          ],
+          "fields": [
+            {
+              "type": "tabs",
+              "key": "health_view"
+            },
+            {
+              "type": "range",
+              "key": "pain"
+            },
+            {
+              "type": "input",
+              "key": "minutes"
+            },
+            {
+              "type": "textarea",
+              "key": "notes"
+            },
+            {
+              "type": "table",
+              "key": "page_node_16"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Save check-in",
+              "action": "health.checkin.save"
+            }
+          ],
+          "actionsEmitted": [
+            "health.checkin.save"
+          ],
+          "a11yNodeCount": 40,
+          "canvasHeight": 1085,
+          "cardWidths": [
+            360
+          ],
+          "minimumCardWidth": 360,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 328,
+              "children": [
+                {
+                  "type": "metric",
+                  "x": 16,
+                  "y": 186,
+                  "width": 328,
+                  "height": 64
+                },
+                {
+                  "type": "metric",
+                  "x": 16,
+                  "y": 262,
+                  "width": 328,
+                  "height": 64
+                }
+              ]
+            },
+            {
+              "width": 328,
+              "children": [
+                {
+                  "type": "range",
+                  "x": 16,
+                  "y": 338,
+                  "width": 328,
+                  "height": 72
+                },
+                {
+                  "type": "input",
+                  "x": 16,
+                  "y": 422,
+                  "width": 328,
+                  "height": 42
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        },
+        {
+          "width": 760,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 19,
+          "intentCharacters": 591,
+          "nodeCount": 16,
+          "componentTypes": [
+            "box",
+            "button",
+            "card",
+            "chart",
+            "divider",
+            "heading",
+            "input",
+            "metric",
+            "range",
+            "row",
+            "table",
+            "tabs",
+            "textarea"
+          ],
+          "fields": [
+            {
+              "type": "tabs",
+              "key": "health_view"
+            },
+            {
+              "type": "range",
+              "key": "pain"
+            },
+            {
+              "type": "input",
+              "key": "minutes"
+            },
+            {
+              "type": "textarea",
+              "key": "notes"
+            },
+            {
+              "type": "table",
+              "key": "page_node_16"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Save check-in",
+              "action": "health.checkin.save"
+            }
+          ],
+          "actionsEmitted": [
+            "health.checkin.save"
+          ],
+          "a11yNodeCount": 40,
+          "canvasHeight": 917,
+          "cardWidths": [
+            760
+          ],
+          "minimumCardWidth": 760,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 728,
+              "children": [
+                {
+                  "type": "metric",
+                  "x": 16,
+                  "y": 164,
+                  "width": 358,
+                  "height": 64
+                },
+                {
+                  "type": "metric",
+                  "x": 386,
+                  "y": 164,
+                  "width": 358,
+                  "height": 64
+                }
+              ]
+            },
+            {
+              "width": 728,
+              "children": [
+                {
+                  "type": "range",
+                  "x": 16,
+                  "y": 240,
+                  "width": 358,
+                  "height": 72
+                },
+                {
+                  "type": "input",
+                  "x": 386,
+                  "y": 255,
+                  "width": 358,
+                  "height": 42
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        }
+      ]
+    },
+    {
+      "id": "trip-planner",
+      "title": "Trip planner",
+      "category": "Wabi public use case",
+      "question": "Can a trip plan keep budget, itinerary, bookings and next actions together?",
+      "capabilityLevel": "Level 2 · Single-user task prototype",
+      "comparison": "Covers a small itinerary, budget summary, search, bookings and invite action.",
+      "astTypes": [
+        "badge",
+        "button",
+        "card",
+        "heading",
+        "list",
+        "metric",
+        "progress",
+        "row",
+        "search",
+        "table",
+        "tabs"
+      ],
+      "limits": [
+        "No maps, live availability, booking execution or shared traveler state."
+      ],
+      "widths": [
+        {
+          "width": 360,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 17,
+          "intentCharacters": 468,
+          "nodeCount": 14,
+          "componentTypes": [
+            "badge",
+            "button",
+            "card",
+            "heading",
+            "list",
+            "metric",
+            "progress",
+            "row",
+            "search",
+            "table",
+            "tabs"
+          ],
+          "fields": [
+            {
+              "type": "search",
+              "key": "trip_query"
+            },
+            {
+              "type": "tabs",
+              "key": "trip_section"
+            },
+            {
+              "type": "list",
+              "key": "page_node_10"
+            },
+            {
+              "type": "table",
+              "key": "page_node_11"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Invite traveler",
+              "action": "trip.invite"
+            },
+            {
+              "label": "Export plan",
+              "action": "trip.export"
+            }
+          ],
+          "actionsEmitted": [
+            "trip.invite",
+            "trip.export"
+          ],
+          "a11yNodeCount": 29,
+          "canvasHeight": 804,
+          "cardWidths": [
+            360
+          ],
+          "minimumCardWidth": 360,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 328,
+              "children": [
+                {
+                  "type": "metric",
+                  "x": 16,
+                  "y": 96,
+                  "width": 328,
+                  "height": 64
+                },
+                {
+                  "type": "progress",
+                  "x": 16,
+                  "y": 172,
+                  "width": 328,
+                  "height": 34
+                }
+              ]
+            },
+            {
+              "width": 328,
+              "children": [
+                {
+                  "type": "button",
+                  "x": 16,
+                  "y": 692,
+                  "width": 328,
+                  "height": 42
+                },
+                {
+                  "type": "button",
+                  "x": 16,
+                  "y": 746,
+                  "width": 328,
+                  "height": 42
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        },
+        {
+          "width": 760,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 17,
+          "intentCharacters": 468,
+          "nodeCount": 14,
+          "componentTypes": [
+            "badge",
+            "button",
+            "card",
+            "heading",
+            "list",
+            "metric",
+            "progress",
+            "row",
+            "search",
+            "table",
+            "tabs"
+          ],
+          "fields": [
+            {
+              "type": "search",
+              "key": "trip_query"
+            },
+            {
+              "type": "tabs",
+              "key": "trip_section"
+            },
+            {
+              "type": "list",
+              "key": "page_node_10"
+            },
+            {
+              "type": "table",
+              "key": "page_node_11"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Invite traveler",
+              "action": "trip.invite"
+            },
+            {
+              "label": "Export plan",
+              "action": "trip.export"
+            }
+          ],
+          "actionsEmitted": [
+            "trip.invite",
+            "trip.export"
+          ],
+          "a11yNodeCount": 29,
+          "canvasHeight": 676,
+          "cardWidths": [
+            760
+          ],
+          "minimumCardWidth": 760,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 728,
+              "children": [
+                {
+                  "type": "metric",
+                  "x": 16,
+                  "y": 96,
+                  "width": 358,
+                  "height": 64
+                },
+                {
+                  "type": "progress",
+                  "x": 386,
+                  "y": 111,
+                  "width": 358,
+                  "height": 34
+                }
+              ]
+            },
+            {
+              "width": 728,
+              "children": [
+                {
+                  "type": "button",
+                  "x": 16,
+                  "y": 634,
+                  "width": 149,
+                  "height": 42
+                },
+                {
+                  "type": "button",
+                  "x": 177,
+                  "y": 634,
+                  "width": 118,
+                  "height": 42
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        }
+      ]
+    },
+    {
+      "id": "meeting-notes",
+      "title": "Meeting notes",
+      "category": "Wabi Explore example",
+      "question": "Can meeting notes, decisions and follow-up actions fit one compact surface?",
+      "capabilityLevel": "Level 2 · Single-user task prototype",
+      "comparison": "Combines editable notes, action items, follow-up state and named save/share actions.",
+      "astTypes": [
+        "badge",
+        "button",
+        "card",
+        "checkbox",
+        "heading",
+        "input",
+        "list",
+        "metric",
+        "row",
+        "textarea"
+      ],
+      "limits": [
+        "No transcript/audio ingestion or collaborative editing."
+      ],
+      "widths": [
+        {
+          "width": 360,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 17,
+          "intentCharacters": 479,
+          "nodeCount": 14,
+          "componentTypes": [
+            "badge",
+            "button",
+            "card",
+            "checkbox",
+            "heading",
+            "input",
+            "list",
+            "metric",
+            "row",
+            "textarea"
+          ],
+          "fields": [
+            {
+              "type": "input",
+              "key": "meeting_title"
+            },
+            {
+              "type": "textarea",
+              "key": "meeting_notes"
+            },
+            {
+              "type": "list",
+              "key": "page_node_10"
+            },
+            {
+              "type": "checkbox",
+              "key": "send_summary"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Save notes",
+              "action": "meeting.save"
+            },
+            {
+              "label": "Share summary",
+              "action": "meeting.share"
+            }
+          ],
+          "actionsEmitted": [
+            "meeting.save",
+            "meeting.share"
+          ],
+          "a11yNodeCount": 18,
+          "canvasHeight": 778,
+          "cardWidths": [
+            360
+          ],
+          "minimumCardWidth": 360,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 328,
+              "children": [
+                {
+                  "type": "metric",
+                  "x": 16,
+                  "y": 150,
+                  "width": 328,
+                  "height": 64
+                },
+                {
+                  "type": "metric",
+                  "x": 16,
+                  "y": 226,
+                  "width": 328,
+                  "height": 64
+                }
+              ]
+            },
+            {
+              "width": 328,
+              "children": [
+                {
+                  "type": "button",
+                  "x": 16,
+                  "y": 666,
+                  "width": 328,
+                  "height": 42
+                },
+                {
+                  "type": "button",
+                  "x": 16,
+                  "y": 720,
+                  "width": 328,
+                  "height": 42
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        },
+        {
+          "width": 760,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 17,
+          "intentCharacters": 479,
+          "nodeCount": 14,
+          "componentTypes": [
+            "badge",
+            "button",
+            "card",
+            "checkbox",
+            "heading",
+            "input",
+            "list",
+            "metric",
+            "row",
+            "textarea"
+          ],
+          "fields": [
+            {
+              "type": "input",
+              "key": "meeting_title"
+            },
+            {
+              "type": "textarea",
+              "key": "meeting_notes"
+            },
+            {
+              "type": "list",
+              "key": "page_node_10"
+            },
+            {
+              "type": "checkbox",
+              "key": "send_summary"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Save notes",
+              "action": "meeting.save"
+            },
+            {
+              "label": "Share summary",
+              "action": "meeting.share"
+            }
+          ],
+          "actionsEmitted": [
+            "meeting.save",
+            "meeting.share"
+          ],
+          "a11yNodeCount": 18,
+          "canvasHeight": 632,
+          "cardWidths": [
+            760
+          ],
+          "minimumCardWidth": 760,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 728,
+              "children": [
+                {
+                  "type": "metric",
+                  "x": 16,
+                  "y": 150,
+                  "width": 358,
+                  "height": 64
+                },
+                {
+                  "type": "metric",
+                  "x": 386,
+                  "y": 150,
+                  "width": 358,
+                  "height": 64
+                }
+              ]
+            },
+            {
+              "width": 728,
+              "children": [
+                {
+                  "type": "button",
+                  "x": 16,
+                  "y": 590,
+                  "width": 110,
+                  "height": 42
+                },
+                {
+                  "type": "button",
+                  "x": 138,
+                  "y": 590,
+                  "width": 133,
+                  "height": 42
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        }
+      ]
+    },
+    {
+      "id": "crm-review",
+      "title": "CRM review",
+      "category": "Business app",
+      "question": "Can the grammar cover a small business dashboard and record workflow?",
+      "capabilityLevel": "Level 2 · Single-user task prototype",
+      "comparison": "Exercises collections, search, metrics, chart/table pairing and record action.",
+      "astTypes": [
+        "button",
+        "card",
+        "chart",
+        "heading",
+        "list",
+        "metric",
+        "row",
+        "search",
+        "table",
+        "tabs"
+      ],
+      "limits": [
+        "No CRM service, record authorization or write receipt; actions are emitted for a host to handle."
+      ],
+      "widths": [
+        {
+          "width": 360,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 15,
+          "intentCharacters": 471,
+          "nodeCount": 12,
+          "componentTypes": [
+            "button",
+            "card",
+            "chart",
+            "heading",
+            "list",
+            "metric",
+            "row",
+            "search",
+            "table",
+            "tabs"
+          ],
+          "fields": [
+            {
+              "type": "search",
+              "key": "account_query"
+            },
+            {
+              "type": "tabs",
+              "key": "account_view"
+            },
+            {
+              "type": "table",
+              "key": "page_node_8"
+            },
+            {
+              "type": "list",
+              "key": "page_node_11"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Add account",
+              "action": "crm.account.create"
+            }
+          ],
+          "actionsEmitted": [
+            "crm.account.create"
+          ],
+          "a11yNodeCount": 33,
+          "canvasHeight": 920,
+          "cardWidths": [
+            360
+          ],
+          "minimumCardWidth": 360,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 328,
+              "children": [
+                {
+                  "type": "metric",
+                  "x": 16,
+                  "y": 58,
+                  "width": 328,
+                  "height": 64
+                },
+                {
+                  "type": "metric",
+                  "x": 16,
+                  "y": 134,
+                  "width": 328,
+                  "height": 64
+                }
+              ]
+            },
+            {
+              "width": 328,
+              "children": [
+                {
+                  "type": "chart",
+                  "x": 16,
+                  "y": 490,
+                  "width": 328,
+                  "height": 180
+                },
+                {
+                  "type": "list",
+                  "x": 16,
+                  "y": 682,
+                  "width": 328,
+                  "height": 168
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        },
+        {
+          "width": 760,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 15,
+          "intentCharacters": 471,
+          "nodeCount": 12,
+          "componentTypes": [
+            "button",
+            "card",
+            "chart",
+            "heading",
+            "list",
+            "metric",
+            "row",
+            "search",
+            "table",
+            "tabs"
+          ],
+          "fields": [
+            {
+              "type": "search",
+              "key": "account_query"
+            },
+            {
+              "type": "tabs",
+              "key": "account_view"
+            },
+            {
+              "type": "table",
+              "key": "page_node_8"
+            },
+            {
+              "type": "list",
+              "key": "page_node_11"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Add account",
+              "action": "crm.account.create"
+            }
+          ],
+          "actionsEmitted": [
+            "crm.account.create"
+          ],
+          "a11yNodeCount": 33,
+          "canvasHeight": 636,
+          "cardWidths": [
+            760
+          ],
+          "minimumCardWidth": 760,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 728,
+              "children": [
+                {
+                  "type": "metric",
+                  "x": 16,
+                  "y": 58,
+                  "width": 358,
+                  "height": 64
+                },
+                {
+                  "type": "metric",
+                  "x": 386,
+                  "y": 58,
+                  "width": 358,
+                  "height": 64
+                }
+              ]
+            },
+            {
+              "width": 728,
+              "children": [
+                {
+                  "type": "chart",
+                  "x": 16,
+                  "y": 402,
+                  "width": 358,
+                  "height": 180
+                },
+                {
+                  "type": "list",
+                  "x": 386,
+                  "y": 408,
+                  "width": 358,
+                  "height": 168
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        }
+      ]
+    },
+    {
+      "id": "shared-task",
+      "title": "Shared task + conversation",
+      "category": "Wabi collaboration comparison",
+      "question": "Can one screen hold a task plan beside its conversation?",
+      "capabilityLevel": "Level 2 · UI shell with emitted actions; no shared-service behavior",
+      "comparison": "Tests Wabi’s co-located task/chat pattern using current generic components.",
+      "astTypes": [
+        "badge",
+        "button",
+        "card",
+        "heading",
+        "list",
+        "progress",
+        "row",
+        "textarea"
+      ],
+      "limits": [
+        "Messages are plain rows, without avatars, timestamps or message bubbles.",
+        "No member identity, membership checks, persistence, presence, realtime updates or invitation service."
+      ],
+      "widths": [
+        {
+          "width": 360,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 18,
+          "intentCharacters": 362,
+          "nodeCount": 14,
+          "componentTypes": [
+            "badge",
+            "button",
+            "card",
+            "heading",
+            "list",
+            "progress",
+            "row",
+            "textarea"
+          ],
+          "fields": [
+            {
+              "type": "list",
+              "key": "page_node_7"
+            },
+            {
+              "type": "list",
+              "key": "page_node_12"
+            },
+            {
+              "type": "textarea",
+              "key": "reply_draft"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Share task",
+              "action": "task.share"
+            },
+            {
+              "label": "Send reply",
+              "action": "message.send"
+            }
+          ],
+          "actionsEmitted": [
+            "task.share",
+            "message.send"
+          ],
+          "a11yNodeCount": 21,
+          "canvasHeight": 888,
+          "cardWidths": [
+            360,
+            328,
+            328
+          ],
+          "minimumCardWidth": 328,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 328,
+              "children": [
+                {
+                  "type": "card",
+                  "x": 16,
+                  "y": 58,
+                  "width": 328,
+                  "height": 376
+                },
+                {
+                  "type": "card",
+                  "x": 16,
+                  "y": 446,
+                  "width": 328,
+                  "height": 426
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        },
+        {
+          "width": 760,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 18,
+          "intentCharacters": 362,
+          "nodeCount": 14,
+          "componentTypes": [
+            "badge",
+            "button",
+            "card",
+            "heading",
+            "list",
+            "progress",
+            "row",
+            "textarea"
+          ],
+          "fields": [
+            {
+              "type": "list",
+              "key": "page_node_7"
+            },
+            {
+              "type": "list",
+              "key": "page_node_12"
+            },
+            {
+              "type": "textarea",
+              "key": "reply_draft"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Share task",
+              "action": "task.share"
+            },
+            {
+              "label": "Send reply",
+              "action": "message.send"
+            }
+          ],
+          "actionsEmitted": [
+            "task.share",
+            "message.send"
+          ],
+          "a11yNodeCount": 21,
+          "canvasHeight": 448,
+          "cardWidths": [
+            760,
+            358,
+            358
+          ],
+          "minimumCardWidth": 358,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 728,
+              "children": [
+                {
+                  "type": "card",
+                  "x": 16,
+                  "y": 65,
+                  "width": 358,
+                  "height": 376
+                },
+                {
+                  "type": "card",
+                  "x": 386,
+                  "y": 58,
+                  "width": 358,
+                  "height": 390
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        }
+      ]
+    },
+    {
+      "id": "project-board",
+      "title": "Project board",
+      "category": "Wabi task app comparison",
+      "question": "Can a launch board show the work across stages and create a follow-up?",
+      "capabilityLevel": "Level 2 · Single-user task prototype",
+      "comparison": "Covers a three-stage board with lists, progress and a named create action; flexible row cards wrap on phone widths.",
+      "astTypes": [
+        "badge",
+        "button",
+        "card",
+        "heading",
+        "list",
+        "progress",
+        "row",
+        "tabs"
+      ],
+      "limits": [
+        "Actions are emitted for a host; there is no project database, assignment service or multiuser state."
+      ],
+      "widths": [
+        {
+          "width": 360,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 23,
+          "intentCharacters": 425,
+          "nodeCount": 18,
+          "componentTypes": [
+            "badge",
+            "button",
+            "card",
+            "heading",
+            "list",
+            "progress",
+            "row",
+            "tabs"
+          ],
+          "fields": [
+            {
+              "type": "tabs",
+              "key": "board_view"
+            },
+            {
+              "type": "list",
+              "key": "page_node_8"
+            },
+            {
+              "type": "list",
+              "key": "page_node_12"
+            },
+            {
+              "type": "list",
+              "key": "page_node_16"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Add a task",
+              "action": "project.task.create"
+            }
+          ],
+          "actionsEmitted": [
+            "project.task.create"
+          ],
+          "a11yNodeCount": 29,
+          "canvasHeight": 1028,
+          "cardWidths": [
+            360,
+            328,
+            328,
+            328
+          ],
+          "minimumCardWidth": 328,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 328,
+              "children": [
+                {
+                  "type": "card",
+                  "x": 16,
+                  "y": 148,
+                  "width": 328,
+                  "height": 252
+                },
+                {
+                  "type": "card",
+                  "x": 16,
+                  "y": 412,
+                  "width": 328,
+                  "height": 282
+                },
+                {
+                  "type": "card",
+                  "x": 16,
+                  "y": 706,
+                  "width": 328,
+                  "height": 252
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        },
+        {
+          "width": 760,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 23,
+          "intentCharacters": 425,
+          "nodeCount": 18,
+          "componentTypes": [
+            "badge",
+            "button",
+            "card",
+            "heading",
+            "list",
+            "progress",
+            "row",
+            "tabs"
+          ],
+          "fields": [
+            {
+              "type": "tabs",
+              "key": "board_view"
+            },
+            {
+              "type": "list",
+              "key": "page_node_8"
+            },
+            {
+              "type": "list",
+              "key": "page_node_12"
+            },
+            {
+              "type": "list",
+              "key": "page_node_16"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Add a task",
+              "action": "project.task.create"
+            }
+          ],
+          "actionsEmitted": [
+            "project.task.create"
+          ],
+          "a11yNodeCount": 29,
+          "canvasHeight": 484,
+          "cardWidths": [
+            760,
+            235,
+            235,
+            235
+          ],
+          "minimumCardWidth": 235,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 728,
+              "children": [
+                {
+                  "type": "card",
+                  "x": 16,
+                  "y": 163,
+                  "width": 235,
+                  "height": 252
+                },
+                {
+                  "type": "card",
+                  "x": 263,
+                  "y": 148,
+                  "width": 235,
+                  "height": 282
+                },
+                {
+                  "type": "card",
+                  "x": 509,
+                  "y": 163,
+                  "width": 235,
+                  "height": 252
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        }
+      ]
+    },
+    {
+      "id": "email-inbox",
+      "title": "Email inbox",
+      "category": "Wabi Explore example comparison",
+      "question": "Can a focused inbox keep a message list, selected message and reply action together?",
+      "capabilityLevel": "Level 2 · Single-user task prototype",
+      "comparison": "Tests an inbox-and-detail surface using collections, transient search, message context and reply action.",
+      "astTypes": [
+        "box",
+        "button",
+        "card",
+        "heading",
+        "list",
+        "row",
+        "search",
+        "tabs"
+      ],
+      "limits": [
+        "Search is transient in this fixture; there is no mailbox connector, message thread state, sending, or shared conversation."
+      ],
+      "widths": [
+        {
+          "width": 360,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 17,
+          "intentCharacters": 342,
+          "nodeCount": 13,
+          "componentTypes": [
+            "box",
+            "button",
+            "card",
+            "heading",
+            "list",
+            "row",
+            "search",
+            "tabs"
+          ],
+          "fields": [
+            {
+              "type": "tabs",
+              "key": "mail_view"
+            },
+            {
+              "type": "search",
+              "key": "mail_query"
+            },
+            {
+              "type": "list",
+              "key": "page_node_8"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Reply",
+              "action": "mail.reply"
+            }
+          ],
+          "actionsEmitted": [
+            "mail.reply"
+          ],
+          "a11yNodeCount": 20,
+          "canvasHeight": 694,
+          "cardWidths": [
+            360,
+            328,
+            328
+          ],
+          "minimumCardWidth": 328,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 328,
+              "children": [
+                {
+                  "type": "card",
+                  "x": 16,
+                  "y": 164,
+                  "width": 328,
+                  "height": 238
+                },
+                {
+                  "type": "card",
+                  "x": 16,
+                  "y": 414,
+                  "width": 328,
+                  "height": 264
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        },
+        {
+          "width": 760,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 17,
+          "intentCharacters": 342,
+          "nodeCount": 13,
+          "componentTypes": [
+            "box",
+            "button",
+            "card",
+            "heading",
+            "list",
+            "row",
+            "search",
+            "tabs"
+          ],
+          "fields": [
+            {
+              "type": "tabs",
+              "key": "mail_view"
+            },
+            {
+              "type": "search",
+              "key": "mail_query"
+            },
+            {
+              "type": "list",
+              "key": "page_node_8"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Reply",
+              "action": "mail.reply"
+            }
+          ],
+          "actionsEmitted": [
+            "mail.reply"
+          ],
+          "a11yNodeCount": 20,
+          "canvasHeight": 428,
+          "cardWidths": [
+            760,
+            358,
+            358
+          ],
+          "minimumCardWidth": 358,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 728,
+              "children": [
+                {
+                  "type": "card",
+                  "x": 16,
+                  "y": 177,
+                  "width": 358,
+                  "height": 238
+                },
+                {
+                  "type": "card",
+                  "x": 386,
+                  "y": 164,
+                  "width": 358,
+                  "height": 264
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        }
+      ]
+    },
+    {
+      "id": "order-ops",
+      "title": "Order operations",
+      "category": "Commerce app comparison",
+      "question": "Can an order detail surface show its status, line items and next operation?",
+      "capabilityLevel": "Level 2 · Single-user task prototype",
+      "comparison": "Covers order status, totals, a line-item table, fulfillment progress and explicit host events.",
+      "astTypes": [
+        "badge",
+        "button",
+        "card",
+        "heading",
+        "metric",
+        "progress",
+        "row",
+        "table"
+      ],
+      "limits": [
+        "No inventory, payment, shipping or refund service is connected; both buttons only emit named host events."
+      ],
+      "widths": [
+        {
+          "width": 360,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 14,
+          "intentCharacters": 308,
+          "nodeCount": 11,
+          "componentTypes": [
+            "badge",
+            "button",
+            "card",
+            "heading",
+            "metric",
+            "progress",
+            "row",
+            "table"
+          ],
+          "fields": [
+            {
+              "type": "table",
+              "key": "page_node_8"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Mark shipped",
+              "action": "order.ship"
+            },
+            {
+              "label": "Request refund",
+              "action": "order.refund"
+            }
+          ],
+          "actionsEmitted": [
+            "order.ship",
+            "order.refund"
+          ],
+          "a11yNodeCount": 24,
+          "canvasHeight": 604,
+          "cardWidths": [
+            360
+          ],
+          "minimumCardWidth": 360,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 328,
+              "children": [
+                {
+                  "type": "metric",
+                  "x": 16,
+                  "y": 96,
+                  "width": 328,
+                  "height": 64
+                },
+                {
+                  "type": "metric",
+                  "x": 16,
+                  "y": 172,
+                  "width": 328,
+                  "height": 64
+                }
+              ]
+            },
+            {
+              "width": 328,
+              "children": [
+                {
+                  "type": "button",
+                  "x": 16,
+                  "y": 492,
+                  "width": 328,
+                  "height": 42
+                },
+                {
+                  "type": "button",
+                  "x": 16,
+                  "y": 546,
+                  "width": 328,
+                  "height": 42
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        },
+        {
+          "width": 760,
+          "valid": true,
+          "grammarValid": true,
+          "layoutErrors": [],
+          "tokens": 14,
+          "intentCharacters": 308,
+          "nodeCount": 11,
+          "componentTypes": [
+            "badge",
+            "button",
+            "card",
+            "heading",
+            "metric",
+            "progress",
+            "row",
+            "table"
+          ],
+          "fields": [
+            {
+              "type": "table",
+              "key": "page_node_8"
+            }
+          ],
+          "buttons": [
+            {
+              "label": "Mark shipped",
+              "action": "order.ship"
+            },
+            {
+              "label": "Request refund",
+              "action": "order.refund"
+            }
+          ],
+          "actionsEmitted": [
+            "order.ship",
+            "order.refund"
+          ],
+          "a11yNodeCount": 24,
+          "canvasHeight": 422,
+          "cardWidths": [
+            760
+          ],
+          "minimumCardWidth": 760,
+          "narrowCards": 0,
+          "rowLayouts": [
+            {
+              "width": 728,
+              "children": [
+                {
+                  "type": "metric",
+                  "x": 16,
+                  "y": 96,
+                  "width": 358,
+                  "height": 64
+                },
+                {
+                  "type": "metric",
+                  "x": 386,
+                  "y": 96,
+                  "width": 358,
+                  "height": 64
+                }
+              ]
+            },
+            {
+              "width": 728,
+              "children": [
+                {
+                  "type": "button",
+                  "x": 16,
+                  "y": 380,
+                  "width": 125,
+                  "height": 42
+                },
+                {
+                  "type": "button",
+                  "x": 153,
+                  "y": 380,
+                  "width": 141,
+                  "height": 42
+                }
+              ]
+            }
+          ],
+          "horizontalOverflowRecords": 0
+        }
+      ]
+    }
+  ]
+}

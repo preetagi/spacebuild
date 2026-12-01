@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zero-DOM Virtual Layout Runtime — Dynamic Canvas Scaling Testbench</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap');
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .resizer-handle:hover, .resizer-handle.resizing {
+      background-color: #6366f1;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-4 md:p-8">
+
+  <!-- Header -->
+  <header class="max-w-7xl mx-auto mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+    <div>
+      <div class="flex items-center gap-3">
+        <span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs px-2.5 py-1 rounded-full font-semibold tracking-wide">ZERO-DOM</span>
+        <span class="bg-indigo-500/10 text-indigo-400 border border-indigo-500/30 text-xs px-2.5 py-1 rounded-full font-semibold tracking-wide">DYNAMIC SCALING</span>
+        <h1 class="text-xl md:text-2xl font-bold tracking-tight text-white">Virtual Layout Scaling & 120 FPS Benchmark</h1>
+      </div>
+      <p class="text-sm text-slate-400 mt-1">Dynamically scale canvas width to test real-time arithmetic text re-wrapping & microsecond layout reflow.</p>
+    </div>
+    <div class="flex items-center gap-3">
+      <button id="btnStressTest" onclick="toggleStressTest()" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition shadow-sm">
+        <span id="stressIcon">⚡</span>
+        <span id="stressLabel">Start 120 FPS Stress Test</span>
+      </button>
+      <div id="statusBadge" class="flex items-center gap-2 bg-slate-900 border border-slate-700/80 px-3 py-1.5 rounded-lg text-xs mono text-slate-300">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        Runtime Ready
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Grid -->
+  <main class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Left Column: Intent Stream Input & Scenarios (5 cols) -->
+    <div class="lg:col-span-5 flex flex-col gap-4">
+      
+      <!-- Scenario Selector -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 shadow-sm">
+        <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2 block">Quick Scenarios</label>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <button onclick="loadScenario('transfer')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-lg text-left transition border border-slate-700/60 flex items-center gap-2">
+            <span>💳</span> Bank Transfer
+          </button>
+          <button onclick="loadScenario('kpi')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-lg text-left transition border border-slate-700/60 flex items-center gap-2">
+            <span>📊</span> Analytics KPI
+          </button>
+          <button onclick="loadScenario('settings')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-lg text-left transition border border-slate-700/60 flex items-center gap-2">
+            <span>⚙️</span> Settings Form
+          </button>
+          <button onclick="loadScenario('receipt')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-lg text-left transition border border-slate-700/60 flex items-center gap-2">
+            <span>🍕</span> Delivery Receipt
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Stream Editor -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col flex-1">
+        <div class="flex items-center justify-between mb-2">
+          <label for="intentInput" class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <span>Intent Stream Input</span>
+            <span class="text-slate-500 font-normal">(Editable)</span>
+          </label>
+          <span id="tokenCount" class="text-xs mono bg-slate-800 text-indigo-400 px-2 py-0.5 rounded">0 tokens</span>
+        </div>
+        <textarea id="intentInput" rows="5" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs mono text-emerald-300 focus:outline-none focus:border-indigo-500 transition resize-y leading-relaxed" placeholder="card-[ heading-'Title';1 button-'Action';act ]"></textarea>
+
+        <!-- Live Telemetry Stats -->
+        <div class="grid grid-cols-4 gap-2 mt-4 text-center">
+          <div class="bg-slate-950 border border-slate-800/80 p-2 rounded-lg">
+            <div class="text-[9px] uppercase tracking-wider text-slate-500 font-medium">Width</div>
+            <div id="statWidth" class="text-sm font-bold text-slate-200 mono mt-0.5">460 px</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800/80 p-2 rounded-lg">
+            <div class="text-[9px] uppercase tracking-wider text-slate-500 font-medium">Latency</div>
+            <div id="statLatency" class="text-sm font-bold text-emerald-400 mono mt-0.5">0.00 µs</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800/80 p-2 rounded-lg">
+            <div class="text-[9px] uppercase tracking-wider text-slate-500 font-medium">Throughput</div>
+            <div id="statFps" class="text-sm font-bold text-indigo-400 mono mt-0.5">> 120 FPS</div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800/80 p-2 rounded-lg">
+            <div class="text-[9px] uppercase tracking-wider text-slate-500 font-medium">Frame Time</div>
+            <div id="statFrameTime" class="text-sm font-bold text-cyan-400 mono mt-0.5">0.003 ms</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interaction Event Log -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Interaction Dispatcher Log</span>
+          <button onclick="clearEventLog()" class="text-[11px] text-slate-500 hover:text-slate-300">Clear</button>
+        </div>
+        <div id="eventLog" class="bg-slate-950 border border-slate-800 rounded-lg p-3 h-24 overflow-y-auto text-xs mono text-slate-400 space-y-1">
+          <div class="text-slate-600 italic">Click on rendered buttons/inputs in the canvas to dispatch events...</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right Column: Visual Canvas & Dynamic Scaling Controls (7 cols) -->
+    <div class="lg:col-span-7 flex flex-col gap-4">
+
+      <!-- Dynamic Scaling Controller Bar -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Dynamic Viewport Scaling</span>
+            <span id="scaleLabel" class="text-xs mono font-bold text-indigo-400">460 px</span>
+          </div>
+          <!-- Device Presets -->
+          <div class="flex items-center gap-1.5 text-xs">
+            <button onclick="setViewportWidth(320)" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded border border-slate-700/60 text-slate-300">320px (Mobile)</button>
+            <button onclick="setViewportWidth(420)" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded border border-slate-700/60 text-slate-300">420px (Phablet)</button>
+            <button onclick="setViewportWidth(580)" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded border border-slate-700/60 text-slate-300">580px (Tablet)</button>
+            <button onclick="setViewportWidth(720)" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded border border-slate-700/60 text-slate-300">720px (Desktop)</button>
+          </div>
+        </div>
+
+        <!-- Scaling Slider -->
+        <div class="flex items-center gap-3">
+          <span class="text-xs mono text-slate-500">280px</span>
+          <input type="range" id="widthSlider" min="280" max="760" value="460" class="w-full accent-indigo-500 cursor-pointer h-2 bg-slate-950 rounded-lg">
+          <span class="text-xs mono text-slate-500">760px</span>
+        </div>
+      </div>
+
+      <!-- Canvas Viewport Box -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Virtual Canvas Output</span>
+            <span id="canvasDims" class="text-xs mono text-slate-500">460px &times; 0px</span>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <label class="flex items-center gap-1.5 cursor-pointer text-slate-300 select-none">
+              <input type="checkbox" id="toggleOverlay" checked class="rounded bg-slate-800 border-slate-700 text-indigo-500 focus:ring-0">
+              <span>Show Bounding Outlines</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- The Canvas Container with interactive right resize handle -->
+        <div class="relative bg-slate-950 border border-slate-800/90 rounded-lg overflow-x-auto overflow-y-hidden flex items-start justify-start p-4 min-h-[380px]">
+          <div id="canvasWrapper" class="relative transition-[width] duration-75 ease-out" style="width: 460px;">
+            <canvas id="virtualCanvas" class="cursor-pointer shadow-lg rounded-lg block"></canvas>
+            <!-- Draggable Right Handle -->
+            <div id="dragHandle" title="Drag to scale canvas width" class="resizer-handle absolute top-0 -right-2 bottom-0 w-3 cursor-ew-resize flex items-center justify-center group z-20">
+              <div class="w-1 h-8 bg-slate-600 group-hover:bg-indigo-400 rounded-full"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabbed Inspector: Bounding Array vs Accessible Tree -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-3">
+          <div class="flex gap-4 text-xs font-semibold">
+            <button id="tabBtnCoords" onclick="switchTab('coords')" class="text-indigo-400 border-b-2 border-indigo-400 pb-1">Bounding Coordinates [X, Y, W, H]</button>
+            <button id="tabBtnA11y" onclick="switchTab('a11y')" class="text-slate-400 hover:text-slate-200 pb-1">Accessibility Mirror (AccessKit)</button>
+          </div>
+          <span id="inspectorCount" class="text-xs mono text-slate-500">0 records</span>
+        </div>
+
+        <!-- Coordinates Table -->
+        <div id="tabCoords" class="max-h-48 overflow-y-auto">
+          <table class="w-full text-left text-xs mono">
+            <thead>
+              <tr class="text-slate-500 border-b border-slate-800">
+                <th class="pb-1.5">ID</th>
+                <th class="pb-1.5">Type</th>
+                <th class="pb-1.5">X</th>
+                <th class="pb-1.5">Y</th>
+                <th class="pb-1.5">Width</th>
+                <th class="pb-1.5">Height</th>
+                <th class="pb-1.5">Content / Label</th>
+              </tr>
+            </thead>
+            <tbody id="coordsTableBody" class="divide-y divide-slate-800/60 text-slate-300">
+            </tbody>
+          </table>
+        </div>
+
+        <!-- A11y Tree View -->
+        <div id="tabA11y" class="max-h-48 overflow-y-auto hidden">
+          <div id="a11yTreeView" class="text-xs mono space-y-1 text-slate-300 p-1"></div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Client Virtual Layout Runtime Script -->
+  <script>
+    const SCENARIOS = {
+      transfer: "card-[ heading-'Confirm Bank Transfer';1 row-[ resource-'avatar';'Alex Vance';usr_9821 box-'Send $400.00 to Alex Vance at Chase Bank?' ] row-[ button-'Approve Transfer';confirm_tx;primary button-'Cancel';abort_tx;secondary ] ]",
+      kpi: "card-[ heading-'Quarterly KPI';2 badge-'Q4 Active';success metric-'Total ARR';'$1,250,000';+24% progress-'Goal Attainment';82;100 divider button-'View Full Report';open_report;ghost ]",
+      settings: "card-[ heading-'Account Settings';1 row-[ input-'Enter corporate email';user_email;email toggle-'Email Alerts';alerts;true ] row-[ button-'Save Preferences';save_prefs;primary button-'Discard';discard_prefs;secondary ] ]",
+      receipt: "box-'Order Delivered' resource-'icon';'Success Checkmark';icon_check box-'Total: $24.50 from Pizza Hut' resource-'receipt_pdf';'Download Invoice';file_0821 button-'Contact Support';open_chat"
+    };
+
+    let currentViewportWidth = 460;
+    let isStressTesting = false;
+    let stressAnimationId = null;
+    let stressDirection = 1;
+
+    // --- Parser & Lexer Implementation ---
+    function parseTokens(input) {
+      const tokens = [];
+      let idx = 0;
+      const len = input.length;
+
+      while (idx < len) {
+        while (idx < len && /\s/.test(input[idx])) idx++;
+        if (idx >= len) break;
+
+        const rem = input.slice(idx);
+        if (rem.startsWith(']')) {
+          tokens.push({ type: 'CONTAINER_END', raw: ']' });
+          idx++;
+          continue;
+        }
+        if (rem.startsWith('card-[')) { tokens.push({ type: 'CARD_START' }); idx += 6; continue; }
+        if (rem.startsWith('row-[')) { tokens.push({ type: 'ROW_START' }); idx += 5; continue; }
+        if (rem.startsWith('col-[')) { tokens.push({ type: 'COL_START' }); idx += 5; continue; }
+        if (rem.startsWith('divider')) { tokens.push({ type: 'DIVIDER' }); idx += 7; continue; }
+
+        const prefixes = [
+          { p: 'heading-', type: 'HEADING', max: 2 },
+          { p: 'box-', type: 'BOX', max: 1 },
+          { p: 'button-', type: 'BUTTON', max: 3 },
+          { p: 'resource-', type: 'RESOURCE', max: 3 },
+          { p: 'badge-', type: 'BADGE', max: 2 },
+          { p: 'input-', type: 'INPUT', max: 3 },
+          { p: 'toggle-', type: 'TOGGLE', max: 3 },
+          { p: 'select-', type: 'SELECT', max: 3 },
+          { p: 'metric-', type: 'METRIC', max: 3 },
+          { p: 'progress-', type: 'PROGRESS', max: 3 },
+        ];
+
+        let matched = null;
+        for (const spec of prefixes) {
+          if (rem.startsWith(spec.p)) { matched = spec; break; }
+        }
+
+        if (!matched) { idx++; continue; }
+
+        let cursor = idx + matched.p.length;
+        const parts = [];
+        for (let i = 0; i < matched.max; i++) {
+          if (i > 0) {
+            if (input[cursor] === ';') cursor++;
+            else break;
+          }
+          if (cursor >= len) break;
+          if (input[cursor] === "'" || input[cursor] === '"') {
+            const q = input[cursor++];
+            let s = '';
+            while (cursor < len && input[cursor] !== q) {
+              if (input[cursor] === '\\' && cursor + 1 < len) { s += input[cursor+1]; cursor += 2; }
+              else { s += input[cursor++]; }
+            }
+            if (cursor < len && input[cursor] === q) cursor++;
+            parts.push(s);
+          } else {
+            let s = '';
+            while (cursor < len && input[cursor] !== ';' && input[cursor] !== ']' && !/\s/.test(input[cursor])) {
+              s += input[cursor++];
+            }
+            parts.push(s);
+          }
+        }
+        tokens.push({ type: matched.type, parts });
+        idx = cursor;
+      }
+      return tokens;
+    }
+
+    function buildAST(tokens) {
+      const root = [];
+      const stack = [];
+      let idCount = 0;
+
+      for (const tok of tokens) {
+        if (tok.type === 'CARD_START' || tok.type === 'ROW_START' || tok.type === 'COL_START') {
+          const type = tok.type === 'CARD_START' ? 'card' : tok.type === 'ROW_START' ? 'row' : 'col';
+          const container = { id: `node_${++idCount}`, type, children: [] };
+          if (stack.length > 0) stack[stack.length - 1].children.push(container);
+          else root.push(container);
+          stack.push(container);
+          continue;
+        }
+        if (tok.type === 'CONTAINER_END') {
+          if (stack.length > 0) stack.pop();
+          continue;
+        }
+
+        const id = `node_${++idCount}`;
+        let node = null;
+        const p = tok.parts || [];
+        switch (tok.type) {
+          case 'HEADING': node = { id, type: 'heading', content: p[0]||'', level: parseInt(p[1])||1 }; break;
+          case 'BOX': node = { id, type: 'box', content: p[0]||'' }; break;
+          case 'BUTTON': node = { id, type: 'button', label: p[0]||'', action: p[1]||'default_action', variant: p[2]||'primary' }; break;
+          case 'RESOURCE': node = { id, type: 'resource', resourceType: p[0]||'generic', label: p[1]||'', id: p[2]||'' }; break;
+          case 'BADGE': node = { id, type: 'badge', label: p[0]||'', variant: p[1]||'neutral' }; break;
+          case 'INPUT': node = { id, type: 'input', placeholder: p[0]||'', fieldKey: p[1]||'', inputType: p[2]||'text' }; break;
+          case 'TOGGLE': node = { id, type: 'toggle', label: p[0]||'', fieldKey: p[1]||'', checked: p[2]==='true' }; break;
+          case 'SELECT': node = { id, type: 'select', label: p[0]||'', fieldKey: p[1]||'', options: (p[2]||'').split(',') }; break;
+          case 'METRIC': node = { id, type: 'metric', label: p[0]||'', value: p[1]||'0', delta: p[2] }; break;
+          case 'PROGRESS': node = { id, type: 'progress', label: p[0]||'', current: parseFloat(p[1])||0, max: parseFloat(p[2])||100 }; break;
+          case 'DIVIDER': node = { id, type: 'divider' }; break;
+        }
+        if (node) {
+          if (stack.length > 0) stack[stack.length - 1].children.push(node);
+          else root.push(node);
+        }
+      }
+      return root;
+    }
+
+    // --- Math-First Zero-DOM Text Measurement with Word + Character Break-Word ---
+    function measureTextLines(text, font, maxW, lineHeight) {
+      if (!measureTextLines.ctx) {
+        const c = document.createElement('canvas');
+        measureTextLines.ctx = c.getContext('2d');
+      }
+      const ctx = measureTextLines.ctx;
+      ctx.font = font;
+
+      const safeMaxW = Math.max(30, maxW);
+      const words = (text || '').split(' ');
+      const lines = [];
+      let currentLine = '';
+
+      for (let i = 0; i < words.length; i++) {
+        const word = words[i];
+        const wordWidth = ctx.measureText(word).width;
+
+        // If a single unbroken word exceeds maxW, break it character by character
+        if (wordWidth > safeMaxW) {
+          if (currentLine) {
+            lines.push(currentLine);
+            currentLine = '';
+          }
+          let chunk = '';
+          for (const char of word) {
+            if (ctx.measureText(chunk + char).width > safeMaxW) {
+              if (chunk) lines.push(chunk);
+              chunk = char;
+            } else {
+              chunk += char;
+            }
+          }
+          if (chunk) currentLine = chunk;
+          continue;
+        }
+
+        const candidate = currentLine ? `${currentLine} ${word}` : word;
+        if (ctx.measureText(candidate).width > safeMaxW) {
+          if (currentLine) lines.push(currentLine);
+          currentLine = word;
+        } else {
+          currentLine = candidate;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+      const safeLines = lines.length > 0 ? lines : [''];
+
+      let maxLineWidth = 0;
+      for (const l of safeLines) {
+        const w = ctx.measureText(l).width;
+        if (w > maxLineWidth) maxLineWidth = w;
+      }
+
+      return {
+        width: Math.min(safeMaxW, maxLineWidth),
+        height: Math.max(lineHeight, safeLines.length * lineHeight),
+        lineCount: safeLines.length,
+        lines: safeLines
+      };
+    }
+
+    function compileLayout(nodes, offsetX, offsetY, availableWidth, direction = 'column') {
+      const records = [];
+      const gap = 12;
+
+      if (direction === 'row') {
+        const count = Math.max(1, nodes.length);
+        const totalGap = gap * (count - 1);
+        const usableW = Math.max(60, availableWidth - totalGap);
+
+        // Content-aware flex allocation
+        const isFixed = (n) => n.type === 'resource' || n.type === 'badge' || n.type === 'button';
+        let fixedW = 0;
+        let flexCount = 0;
+        const itemWidths = [];
+
+        for (const n of nodes) {
+          if (isFixed(n)) {
+            let w = 110;
+            if (n.type === 'resource' && n.resourceType === 'avatar') w = 130;
+            else if (n.type === 'button') w = Math.max(88, (n.label || '').length * 8.5 + 34);
+            else if (n.type === 'badge') w = Math.min(130, (n.label || '').length * 7 + 22);
+            itemWidths.push(w);
+            fixedW += w;
+          } else {
+            itemWidths.push(-1);
+            flexCount++;
+          }
+        }
+
+        const remainingFlexW = Math.max(60 * flexCount, usableW - fixedW);
+        const flexW = flexCount > 0 ? Math.floor(remainingFlexW / flexCount) : Math.floor(usableW / count);
+
+        let curX = offsetX;
+        let maxH = 0;
+
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          const w = itemWidths[i] > 0 ? itemWidths[i] : flexW;
+          const rec = compileSingleNode(n, curX, offsetY, w);
+          records.push(rec);
+          curX += w + gap;
+          maxH = Math.max(maxH, rec.bounds[3]);
+        }
+        return { records, width: availableWidth, height: maxH };
+      }
+
+      let curY = offsetY;
+      let maxW = 0;
+
+      for (const node of nodes) {
+        if (node.type === 'card') {
+          const pad = 16;
+          const innerW = availableWidth - pad * 2;
+          const inner = compileLayout(node.children, offsetX + pad, curY + pad, innerW, 'column');
+          const cardH = inner.height + pad * 2;
+          const rec = { id: node.id, type: 'card', bounds: [offsetX, curY, availableWidth, cardH], children: inner.records };
+          records.push(rec);
+          curY += cardH + gap;
+          maxW = Math.max(maxW, availableWidth);
+          continue;
+        }
+        if (node.type === 'row') {
+          const inner = compileLayout(node.children, offsetX, curY, availableWidth, 'row');
+          const rec = { id: node.id, type: 'row', bounds: [offsetX, curY, availableWidth, inner.height], children: inner.records };
+          records.push(rec);
+          curY += inner.height + gap;
+          maxW = Math.max(maxW, availableWidth);
+          continue;
+        }
+        if (node.type === 'col') {
+          const inner = compileLayout(node.children, offsetX, curY, availableWidth, 'column');
+          const rec = { id: node.id, type: 'col', bounds: [offsetX, curY, availableWidth, inner.height], children: inner.records };
+          records.push(rec);
+          curY += inner.height + gap;
+          maxW = Math.max(maxW, availableWidth);
+          continue;
+        }
+
+        const rec = compileSingleNode(node, offsetX, curY, availableWidth);
+        records.push(rec);
+        curY += rec.bounds[3] + gap;
+        maxW = Math.max(maxW, rec.bounds[2]);
+      }
+
+      const totalH = Math.max(0, curY - (nodes.length > 0 ? gap : 0) - offsetY);
+      return { records, width: maxW, height: totalH };
+    }
+
+    function compileSingleNode(node, x, y, availW) {
+      switch (node.type) {
+        case 'heading': {
+          const sz = node.level === 1 ? 18 : 16;
+          const font = `bold ${sz}px Inter, sans-serif`;
+          const lineHeight = Math.round(sz * 1.35);
+          const textMeas = measureTextLines(node.content, font, availW - 8, lineHeight);
+          return {
+            id: node.id,
+            type: 'heading',
+            bounds: [x, y, availW, textMeas.height + 10],
+            text: node.content,
+            level: node.level,
+            lines: textMeas.lines,
+            lineHeight
+          };
+        }
+        case 'box': {
+          const font = '13px Inter, sans-serif';
+          const lineHeight = 19;
+          const textMeas = measureTextLines(node.content, font, availW - 24, lineHeight);
+          const h = textMeas.height + 18;
+          return {
+            id: node.id,
+            type: 'box',
+            bounds: [x, y, availW, h],
+            text: node.content,
+            lines: textMeas.lines,
+            lineHeight
+          };
+        }
+        case 'button': {
+          const textMeas = measureTextLines(node.label, 'bold 13px Inter', availW, 18);
+          const w = Math.max(88, textMeas.width + 32);
+          return { id: node.id, type: 'button', bounds: [x, y, w, 40], text: node.label, action: node.action, variant: node.variant };
+        }
+        case 'badge': {
+          const textMeas = measureTextLines(node.label, '12px Inter', availW, 16);
+          const w = Math.min(availW, textMeas.width + 20);
+          return { id: node.id, type: 'badge', bounds: [x, y, w, 26], text: node.label, variant: node.variant };
+        }
+        case 'resource': {
+          const w = node.resourceType === 'avatar' ? Math.min(availW, 160) : availW;
+          const h = node.resourceType.includes('pdf') ? 56 : 46;
+          return { id: node.id, type: 'resource', bounds: [x, y, w, h], text: node.label, resourceType: node.resourceType };
+        }
+        case 'input': {
+          return { id: node.id, type: 'input', bounds: [x, y, availW, 42], text: node.placeholder, fieldKey: node.fieldKey };
+        }
+        case 'toggle': {
+          return { id: node.id, type: 'toggle', bounds: [x, y, availW, 36], text: node.label, checked: node.checked };
+        }
+        case 'metric': {
+          return { id: node.id, type: 'metric', bounds: [x, y, availW, 62], label: node.label, value: node.value, delta: node.delta };
+        }
+        case 'progress': {
+          return { id: node.id, type: 'progress', bounds: [x, y, availW, 34], text: node.label, current: node.current, max: node.max };
+        }
+        case 'divider': {
+          return { id: node.id, type: 'divider', bounds: [x, y, availW, 2] };
+        }
+        default:
+          return { id: node.id, type: node.type, bounds: [x, y, availW, 36] };
+      }
+    }
+
+    // --- Canvas Rendering Engine ---
+    let currentLayout = null;
+
+    function renderCanvas(records, width, height) {
+      const canvas = document.getElementById('virtualCanvas');
+      const dpr = window.devicePixelRatio || 1;
+      const targetW = Math.max(280, width);
+      const targetH = Math.max(120, height + 16);
+
+      canvas.width = targetW * dpr;
+      canvas.height = targetH * dpr;
+      canvas.style.width = targetW + 'px';
+      canvas.style.height = targetH + 'px';
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      // Background
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, 0, targetW, targetH);
+
+      const showBounds = document.getElementById('toggleOverlay').checked;
+
+      function drawRecord(r) {
+        const [x, y, w, h] = r.bounds;
+
+        if (r.type === 'card') {
+          ctx.fillStyle = '#111827';
+          ctx.strokeStyle = '#1f2937';
+          ctx.lineWidth = 1;
+          roundRect(ctx, x, y, w, h, 12, true, true);
+        } else if (r.type === 'heading') {
+          ctx.fillStyle = '#f8fafc';
+          const headingSize = r.level === 1 ? 18 : 16;
+          ctx.font = `bold ${headingSize}px Inter, sans-serif`;
+          const lines = r.lines || [r.text];
+          const lh = r.lineHeight || 22;
+          for (let i = 0; i < lines.length; i++) {
+            ctx.fillText(lines[i], x + 4, y + 18 + i * lh);
+          }
+        } else if (r.type === 'box') {
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = '#334155';
+          roundRect(ctx, x, y, w, h, 8, true, true);
+          ctx.fillStyle = '#f1f5f9';
+          ctx.font = '13px Inter, sans-serif';
+          const lines = r.lines || [r.text];
+          const lh = r.lineHeight || 19;
+          for (let i = 0; i < lines.length; i++) {
+            ctx.fillText(lines[i], x + 12, y + 20 + i * lh);
+          }
+        } else if (r.type === 'button') {
+          ctx.fillStyle = r.variant === 'danger' ? '#dc2626' : r.variant === 'secondary' ? '#334155' : r.variant === 'ghost' ? '#1e293b' : '#2563eb';
+          ctx.strokeStyle = '#3b82f6';
+          roundRect(ctx, x, y, w, h, 8, true, r.variant !== 'ghost');
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 13px Inter, sans-serif';
+          ctx.fillText(r.text, x + 16, y + 24);
+        } else if (r.type === 'badge') {
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = r.variant === 'success' ? '#10b981' : r.variant === 'danger' ? '#ef4444' : '#64748b';
+          roundRect(ctx, x, y, w, h, 13, true, true);
+          ctx.fillStyle = r.variant === 'success' ? '#34d399' : '#94a3b8';
+          ctx.font = '12px Inter, sans-serif';
+          ctx.fillText(r.text, x + 10, y + 17);
+        } else if (r.type === 'metric') {
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = '#334155';
+          roundRect(ctx, x, y, w, h, 8, true, true);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '11px Inter, sans-serif';
+          ctx.fillText(r.label || '', x + 12, y + 20);
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 20px Inter, sans-serif';
+          ctx.fillText(r.value || '', x + 12, y + 46);
+          if (r.delta) {
+            ctx.fillStyle = '#10b981';
+            ctx.font = 'bold 12px Inter, sans-serif';
+            ctx.fillText(r.delta, x + w - 55, y + 46);
+          }
+        } else if (r.type === 'progress') {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '12px Inter, sans-serif';
+          ctx.fillText(r.text, x, y + 12);
+          ctx.fillStyle = '#1e293b';
+          roundRect(ctx, x, y + 18, w, 8, 4, true, false);
+          const ratio = Math.max(0, Math.min(1, r.current / r.max));
+          ctx.fillStyle = '#10b981';
+          roundRect(ctx, x, y + 18, w * ratio, 8, 4, true, false);
+        } else if (r.type === 'input') {
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = '#334155';
+          roundRect(ctx, x, y, w, h, 8, true, true);
+          ctx.fillStyle = '#64748b';
+          ctx.font = '13px Inter, sans-serif';
+          ctx.fillText(r.text, x + 12, y + 26);
+        } else if (r.type === 'toggle') {
+          ctx.fillStyle = '#f1f5f9';
+          ctx.font = '13px Inter, sans-serif';
+          ctx.fillText(r.text, x + 44, y + 22);
+          ctx.fillStyle = r.checked ? '#10b981' : '#334155';
+          roundRect(ctx, x, y + 6, 36, 20, 10, true, false);
+          ctx.fillStyle = '#ffffff';
+          roundRect(ctx, r.checked ? x + 18 : x + 2, y + 8, 16, 16, 8, true, false);
+        } else if (r.type === 'divider') {
+          ctx.strokeStyle = '#334155';
+          ctx.beginPath();
+          ctx.moveTo(x, y + 1);
+          ctx.lineTo(x + w, y + 1);
+          ctx.stroke();
+        } else if (r.type === 'resource') {
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = '#334155';
+          roundRect(ctx, x, y, w, h, 8, true, true);
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '13px Inter, sans-serif';
+          ctx.fillText(`[${r.resourceType?.toUpperCase()}] ${r.text}`, x + 12, y + 28);
+        }
+
+        if (showBounds && r.type !== 'card') {
+          ctx.strokeStyle = 'rgba(99, 102, 241, 0.45)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.strokeRect(x, y, w, h);
+          ctx.setLineDash([]);
+        }
+
+        if (r.children) {
+          for (const c of r.children) drawRecord(c);
+        }
+      }
+
+      for (const rec of records) drawRecord(rec);
+    }
+
+    function roundRect(ctx, x, y, w, h, r, fill, stroke) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      if (fill) ctx.fill();
+      if (stroke) ctx.stroke();
+    }
+
+    // --- Main Dynamic Execution Function ---
+    function executeLive() {
+      const input = document.getElementById('intentInput').value.trim();
+      const width = currentViewportWidth;
+
+      const t0 = performance.now();
+      const tokens = parseTokens(input);
+      const ast = buildAST(tokens);
+      const layout = compileLayout(ast, 0, 0, width);
+      const t1 = performance.now();
+
+      const deltaMs = t1 - t0;
+      const micros = (deltaMs * 1000).toFixed(2);
+      currentLayout = layout;
+
+      // Update UI Telemetry
+      document.getElementById('tokenCount').innerText = `${tokens.length} tokens`;
+      document.getElementById('statWidth').innerText = `${width} px`;
+      document.getElementById('statLatency').innerText = `${micros} µs`;
+      document.getElementById('statFrameTime').innerText = `${deltaMs.toFixed(3)} ms`;
+      document.getElementById('scaleLabel').innerText = `${width} px`;
+      document.getElementById('canvasDims').innerText = `${layout.width}px × ${layout.height}px`;
+
+      // Update wrapper width
+      document.getElementById('canvasWrapper').style.width = `${width}px`;
+
+      renderCanvas(layout.records, layout.width, layout.height);
+      populateInspector(layout.records);
+    }
+
+    function setViewportWidth(w) {
+      currentViewportWidth = w;
+      document.getElementById('widthSlider').value = w;
+      executeLive();
+    }
+
+    // Slider listener
+    document.getElementById('widthSlider').addEventListener('input', (e) => {
+      setViewportWidth(parseInt(e.target.value, 10));
+    });
+
+    // --- Draggable Right Handle ---
+    const dragHandle = document.getElementById('dragHandle');
+    let isDragging = false;
+    let startX = 0;
+    let startWidth = 0;
+
+    dragHandle.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      startX = e.clientX;
+      startWidth = currentViewportWidth;
+      dragHandle.classList.add('resizing');
+      document.body.style.cursor = 'ew-resize';
+      e.preventDefault();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const diff = e.clientX - startX;
+      const newWidth = Math.max(280, Math.min(760, startWidth + diff));
+      setViewportWidth(newWidth);
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (isDragging) {
+        isDragging = false;
+        dragHandle.classList.remove('resizing');
+        document.body.style.cursor = 'default';
+      }
+    });
+
+    // --- 120 FPS Continuous Stress Test / Oscillate Mode ---
+    function toggleStressTest() {
+      isStressTesting = !isStressTesting;
+      const btn = document.getElementById('btnStressTest');
+      const icon = document.getElementById('stressIcon');
+      const label = document.getElementById('stressLabel');
+
+      if (isStressTesting) {
+        btn.classList.replace('bg-indigo-600', 'bg-rose-600');
+        btn.classList.replace('hover:bg-indigo-500', 'hover:bg-rose-500');
+        icon.innerText = '⏹';
+        label.innerText = 'Stop 120 FPS Stress Test';
+        runStressLoop();
+      } else {
+        btn.classList.replace('bg-rose-600', 'bg-indigo-600');
+        btn.classList.replace('hover:bg-rose-500', 'hover:bg-indigo-500');
+        icon.innerText = '⚡';
+        label.innerText = 'Start 120 FPS Stress Test';
+        if (stressAnimationId) cancelAnimationFrame(stressAnimationId);
+      }
+    }
+
+    function runStressLoop() {
+      if (!isStressTesting) return;
+
+      let w = currentViewportWidth;
+      const speed = 3.5;
+
+      if (w >= 740) stressDirection = -1;
+      else if (w <= 300) stressDirection = 1;
+
+      w += speed * stressDirection;
+      currentViewportWidth = Math.round(w);
+      document.getElementById('widthSlider').value = currentViewportWidth;
+
+      executeLive();
+
+      stressAnimationId = requestAnimationFrame(runStressLoop);
+    }
+
+    function flattenRecords(records, list = []) {
+      for (const r of records) {
+        list.push(r);
+        if (r.children) flattenRecords(r.children, list);
+      }
+      return list;
+    }
+
+    function populateInspector(records) {
+      const flat = flattenRecords(records);
+      document.getElementById('inspectorCount').innerText = `${flat.length} records`;
+
+      // Coords Table
+      const tbody = document.getElementById('coordsTableBody');
+      tbody.innerHTML = flat.map(r => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="py-1 text-slate-500">${r.id}</td>
+          <td class="py-1 text-indigo-400 font-semibold">${r.type}</td>
+          <td class="py-1 text-emerald-400">${r.bounds[0]}</td>
+          <td class="py-1 text-emerald-400">${r.bounds[1]}</td>
+          <td class="py-1">${r.bounds[2]}</td>
+          <td class="py-1">${r.bounds[3]}</td>
+          <td class="py-1 text-slate-400 truncate max-w-[140px]">${r.text || r.label || r.action || '-'}</td>
+        </tr>
+      `).join('');
+
+      // A11y Tree
+      const treeView = document.getElementById('a11yTreeView');
+      treeView.innerHTML = flat.map(r => {
+        const role = r.type === 'button' ? 'button' : r.type === 'heading' ? 'heading' : r.type === 'input' ? 'textbox' : r.type === 'toggle' ? 'switch' : r.type === 'progress' ? 'meter' : r.type === 'card' ? 'group' : 'text';
+        return `<div class="pl-2 border-l border-slate-800">
+          <span class="text-indigo-400 font-bold">[${role}]</span> 
+          <span class="text-slate-200">${r.text || r.label || r.id}</span>
+          ${r.action ? `<span class="text-emerald-400 ml-2">(Action: ${r.action})</span>` : ''}
+        </div>`;
+      }).join('');
+    }
+
+    function loadScenario(name) {
+      if (SCENARIOS[name]) {
+        document.getElementById('intentInput').value = SCENARIOS[name];
+        executeLive();
+      }
+    }
+
+    function switchTab(tab) {
+      const tabCoords = document.getElementById('tabCoords');
+      const tabA11y = document.getElementById('tabA11y');
+      const btnCoords = document.getElementById('tabBtnCoords');
+      const btnA11y = document.getElementById('tabBtnA11y');
+
+      if (tab === 'coords') {
+        tabCoords.classList.remove('hidden');
+        tabA11y.classList.add('hidden');
+        btnCoords.className = 'text-indigo-400 border-b-2 border-indigo-400 pb-1';
+        btnA11y.className = 'text-slate-400 hover:text-slate-200 pb-1';
+      } else {
+        tabCoords.classList.add('hidden');
+        tabA11y.classList.remove('hidden');
+        btnA11y.className = 'text-indigo-400 border-b-2 border-indigo-400 pb-1';
+        btnCoords.className = 'text-slate-400 hover:text-slate-200 pb-1';
+      }
+    }
+
+    function clearEventLog() {
+      document.getElementById('eventLog').innerHTML = '<div class="text-slate-600 italic">Click on rendered buttons/inputs in the canvas to dispatch events...</div>';
+    }
+
+    // Canvas Pointer Hit Testing
+    const canvas = document.getElementById('virtualCanvas');
+    canvas.addEventListener('click', (e) => {
+      if (!currentLayout) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      const flat = flattenRecords(currentLayout.records);
+      for (const r of flat) {
+        const [rx, ry, rw, rh] = r.bounds;
+        if (x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) {
+          if (r.type === 'button') {
+            logEvent(`🎯 Action Triggered: [${r.action}] from Button "${r.text}"`);
+            return;
+          } else if (r.type === 'toggle') {
+            r.checked = !r.checked;
+            logEvent(`🔘 Toggle Changed: "${r.text}" &rarr; ${r.checked}`);
+            renderCanvas(currentLayout.records, currentLayout.width, currentLayout.height);
+            return;
+          } else if (r.type === 'input') {
+            logEvent(`📝 Input Focused: Field [${r.fieldKey}]`);
+            return;
+          }
+        }
+      }
+    });
+
+    function logEvent(msg) {
+      const log = document.getElementById('eventLog');
+      const time = new Date().toLocaleTimeString();
+      const item = document.createElement('div');
+      item.innerHTML = `<span class="text-slate-600">[${time}]</span> ${msg}`;
+      log.prepend(item);
+    }
+
+    document.getElementById('intentInput').addEventListener('input', executeLive);
+    document.getElementById('toggleOverlay').addEventListener('change', () => {
+      if (currentLayout) renderCanvas(currentLayout.records, currentLayout.width, currentLayout.height);
+    });
+
+    // Initial load
+    loadScenario('transfer');
+  </script>
+</body>
+</html>

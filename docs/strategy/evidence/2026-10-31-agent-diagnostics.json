@@ -1,0 +1,63 @@
+{
+  "mode": "local synthetic fetch injection; no live provider calls",
+  "request": {
+    "promptChars": 6639,
+    "schemaChars": 2429,
+    "maxTokens": 4000,
+    "providerPreferences": null,
+    "reasoningControl": null,
+    "includesDisconnectedGoogleInstructions": true,
+    "schemaIntentConstraint": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 262144
+    }
+  },
+  "fixture": {
+    "screens": 4,
+    "routes": 7,
+    "actions": 10,
+    "outputChars": 3501,
+    "valid": true
+  },
+  "malformedGrammar": {
+    "result": {
+      "valid": false,
+      "issues": [
+        "Surface proposal could not be compiled into a valid flow."
+      ]
+    },
+    "correctionPrompt": "Your response failed validation. Correct it and return a complete replacement object matching the original structured-output schema. Issues:\nSurface proposal could not be compiled into a valid flow."
+  },
+  "invalidThenProviderFailure": {
+    "failureKind": "provider",
+    "issues": [
+      "OpenRouter returned 502: synthetic upstream failure"
+    ],
+    "outcomes": [
+      "invalid",
+      "provider-error"
+    ]
+  },
+  "reasoningOnlyLength": {
+    "failureKind": "provider",
+    "issues": [
+      "OpenRouter returned no streamed content."
+    ]
+  },
+  "validObjectWithLengthFinish": {
+    "valid": true,
+    "hasFinishReasonInMetrics": false
+  },
+  "successfulAttemptMetadata": {
+    "keys": [
+      "number",
+      "durationMs",
+      "promptChars",
+      "firstTokenMs",
+      "outcome"
+    ],
+    "hasUsage": false,
+    "hasResolvedModel": false
+  }
+}

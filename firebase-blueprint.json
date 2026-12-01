@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "SpaceRoom": {
+      "title": "SpaceRoom",
+      "description": "Realtime collaboration room anchor for a Space Mango Space, storing authorized member Firebase UIDs without PII.",
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string",
+          "description": "Identifier of the Cloud SQL Space this realtime room belongs to."
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase UID of the user who initialized this realtime room."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list of Firebase UIDs participating in realtime sync for this Space.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the room was initialized."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when membership was last updated."
+        }
+      },
+      "required": ["spaceId", "ownerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "SpacePresence": {
+      "title": "SpacePresence",
+      "description": "Live collaborator presence heartbeat within a Space room (no email or PII).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase UID of the online collaborator."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name shown in the presence stack."
+        },
+        "avatarInitials": {
+          "type": "string",
+          "description": "1-4 character initials badge for the collaborator."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the collaborator is actively connected."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest presence heartbeat."
+        }
+      },
+      "required": ["userId", "displayName", "avatarInitials", "active", "lastSeenAt"]
+    },
+    "SpaceViewport": {
+      "title": "SpaceViewport",
+      "description": "View-together focus state for a collaborator in a Space room.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase UID of the collaborator broadcasting viewport focus."
+        },
+        "focusedCardId": {
+          "type": "string",
+          "description": "Currently focused Card identifier (empty string when unfocused)."
+        },
+        "activeViewMap": {
+          "type": "object",
+          "description": "Map of cardId to active viewId."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest viewport broadcast."
+        }
+      },
+      "required": ["userId", "focusedCardId", "activeViewMap", "updatedAt"]
+    },
+    "SpaceSignal": {
+      "title": "SpaceSignal",
+      "description": "Immutable lightweight invalidation signal notifying collaborators to refresh Space data from Cloud SQL.",
+      "type": "object",
+      "properties": {
+        "senderUid": {
+          "type": "string",
+          "description": "Firebase UID of the collaborator who emitted the signal."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Short reason code for refresh (e.g. record_saved, draft_published, doc_saved)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the signal was created."
+        }
+      },
+      "required": ["senderUid", "reason", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/spaceRooms/{spaceId}": {
+      "schema": { "$ref": "#/entities/SpaceRoom" },
+      "description": "Realtime room membership registry for a Space."
+    },
+    "/spaceRooms/{spaceId}/presence/{userId}": {
+      "schema": { "$ref": "#/entities/SpacePresence" },
+      "description": "Live collaborator presence documents scoped to a Space room."
+    },
+    "/spaceRooms/{spaceId}/viewports/{userId}": {
+      "schema": { "$ref": "#/entities/SpaceViewport" },
+      "description": "View-together viewport focus documents scoped to a Space room."
+    },
+    "/spaceRooms/{spaceId}/signals/{signalId}": {
+      "schema": { "$ref": "#/entities/SpaceSignal" },
+      "description": "Append-only data-change notification signals scoped to a Space room."
+    }
+  }
+}

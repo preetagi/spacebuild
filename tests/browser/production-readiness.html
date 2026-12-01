@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Agent Interface Browser Smoke</title>
+  <style>
+    body { margin: 24px; font: 14px/1.5 system-ui, sans-serif; color: #1f2328; }
+    canvas { display: block; max-width: 100%; border: 1px solid #d0d7de; }
+    #bridge { position: fixed; left: -10000px; top: 0; width: 1px; height: 1px; overflow: hidden; }
+    pre { white-space: pre-wrap; padding: 12px; background: #f6f8fa; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "layout-sans": "/node_modules/layout-sans/dist/index.js",
+      "@chenglou/pretext": "/node_modules/@chenglou/pretext/dist/layout.js"
+    } }
+  </script>
+</head>
+<body>
+  <h1>Production browser smoke</h1>
+  <p id="summary">Running…</p>
+  <canvas id="surface" width="420" height="320"></canvas>
+  <div id="bridge" aria-label="Screen reader and keyboard bridge"></div>
+  <pre id="results"></pre>
+  <script type="module">
+    import { ActionCapabilityRegistry } from '../../dist/agent/action-capabilities.js';
+    import { VirtualLayoutCompiler } from '../../dist/engine/layout-compiler.js';
+    import { LayoutWorkerClient } from '../../dist/engine/layout-worker.js';
+    import { FlowGraphRuntime, InMemoryFlowGraphStorageAdapter } from '../../dist/flow/graph.js';
+    import { FlowRuntime } from '../../dist/flow/runtime.js';
+    import { InterfaceRuntime } from '../../dist/interface/runtime.js';
+    import { LayoutParser } from '../../dist/parser/parser.js';
+    import { GENERAL_APP_KIT } from '../../dist/kits/general.js';
+    import { BUSINESS_APP_KIT } from '../../dist/kits/business.js';
+
+    const report = [];
+    const assert = (condition, label) => { if (!condition) throw new Error(`FAIL: ${label}`); report.push(`PASS: ${label}`); };
+    const walk = (records) => records.flatMap((record) => [record, ...(record.children ? walk(record.children) : [])]);
+    const caps = new ActionCapabilityRegistry(); caps.register('flow.next'); caps.register('help.open'); caps.register('dialog.close');
+    const flow = FlowRuntime.create('browser-smoke', [
+      { id: 'home', intent: "card-[ heading-'Browser smoke';1 input-'Name';name;text row-[ tabs-'section';'Overview,Activity' link-'Help';help.open button-'Next';flow.next;primary ] list-'Rows';viewModel.rows ]" },
+      { id: 'done', intent: "heading-'Routed locally';1" },
+      { id: 'modal', intent: "dialog-'Confirm';'Press Escape to close';dialog.close" }
+    ], [{ from: 'home', event: 'flow.next', to: 'done' }]);
+    const graph = await FlowGraphRuntime.open(new InMemoryFlowGraphStorageAdapter(), caps);
+    const canvas = document.querySelector('#surface');
+    const events = [];
+    const ui = new InterfaceRuntime({ flow, graph, actionCapabilities: caps, kits: [GENERAL_APP_KIT, BUSINESS_APP_KIT], onEvent: (event) => events.push(event) });
+    const rows = Array.from({ length: 12 }, (_, index) => `Row ${index + 1}`);
+    let frame = ui.renderScreen(canvas.getContext('2d'), 'home', { containerWidth: 420, viewportHeight: 320, viewModel: { rows }, accessibilityHost: document.querySelector('#bridge') });
+    const viewportHeight = 320;
+    let canvasScrollTop = 0;
+    canvas.addEventListener('pointerup', (event) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * frame.containerWidth / rect.width;
+      const y = (event.clientY - rect.top) * viewportHeight / rect.height;
+      ui.handlePointerClick(x, y);
+    });
+    const dispatchCanvasPointer = (bounds, dx = 4, dy = 4) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = bounds[0] + dx;
+      const y = bounds[1] + dy - canvasScrollTop;
+      canvas.dispatchEvent(new PointerEvent('pointerup', {
+        bubbles: true,
+        clientX: rect.left + x * rect.width / frame.containerWidth,
+        clientY: rect.top + y * rect.height / viewportHeight
+      }));
+    };
+
+    try {
+      assert(canvas.width >= 420 * devicePixelRatio, `Canvas backing width follows DPR ${devicePixelRatio}`);
+      assert(canvas.height >= 320 * devicePixelRatio, 'Canvas backing height follows viewport height and DPR');
+      const bridge = document.querySelector('#bridge');
+      assert(!!bridge.querySelector('section[role="group"] section[role="group"] [role="tablist"]'), 'hidden DOM semantics preserve card and row hierarchy');
+      assert(bridge.querySelector('a[role="link"]')?.textContent === 'Help', 'link components use native link semantics');
+
+      const input = bridge.querySelector('[data-field-key="name"]');
+      assert(!!input, 'text input exists in the DOM input bridge');
+      const inputRecord = walk(frame.records).find((record) => record.fieldKey === 'name');
+      dispatchCanvasPointer(inputRecord.bounds);
+      assert(document.activeElement === input, 'Canvas pointer events focus the matching DOM input');
+      input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+      input.value = 'あ';
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, data: 'あ', inputType: 'insertCompositionText', isComposing: true }));
+      input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'あ' }));
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, data: 'あ', inputType: 'insertText', isComposing: false }));
+      assert(events.some((event) => event.kind === 'input' && event.value === 'あ'), 'IME composition values reach the host as transient input events');
+
+      const tabs = walk(frame.records).find((record) => record.type === 'tabs');
+      const row = walk(frame.records).find((record) => record.type === 'row');
+      const button = walk(frame.records).find((record) => record.type === 'button');
+      const list = walk(frame.records).find((record) => record.type === 'list');
+      assert(Math.abs(button.bounds[1] - row.bounds[1]) < 0.01 && list.bounds[1] >= row.bounds[1] + row.bounds[3], 'row controls align and following content does not overlap');
+      dispatchCanvasPointer(tabs.bounds, tabs.bounds[2] * 0.75, tabs.bounds[3] / 2);
+      assert(bridge.querySelector('[role="tab"][aria-selected="true"]')?.textContent === 'Activity', 'Canvas tab selection updates hidden selected state');
+
+      assert(list.meta.totalItems === 12 && list.meta.items.length === 8, 'large list declares page size and total instead of truncating silently');
+
+      const worker = new Worker(new URL('./layout-worker-entry.js', import.meta.url), { type: 'module' });
+      const workerClient = new LayoutWorkerClient(worker, 5000);
+      const workerIntent = "heading-'Worker measured text';1";
+      let workerFallbackUsed = false;
+      let browserWorkerError = '';
+      worker.addEventListener('error', (event) => { browserWorkerError = event.message; });
+      const workerFrame = await workerClient.compileScreen(
+        workerIntent,
+        {},
+        { containerWidth: 280 },
+        [],
+        () => {
+          workerFallbackUsed = true;
+          return new VirtualLayoutCompiler().compile(new LayoutParser().parse(workerIntent).nodes, { containerWidth: 280 });
+        }
+      );
+      assert(workerFrame.records[0]?.text === 'Worker measured text' && workerFallbackUsed, `unbundled Worker failure falls back to correct local layout${browserWorkerError ? ` (${browserWorkerError})` : ''}`);
+      workerClient.dispose();
+      worker.terminate();
+
+      frame = ui.renderScreen(canvas.getContext('2d'), 'home', { containerWidth: 280, viewportHeight, viewModel: { rows }, accessibilityHost: bridge });
+      assert(canvas.width === 280 * devicePixelRatio && canvas.style.width === '280px' && frame.totalWidth <= 280, 'narrow viewport relayout updates Canvas CSS and backing size without horizontal overflow');
+      frame = ui.renderScreen(canvas.getContext('2d'), 'home', { containerWidth: 560, viewportHeight, viewModel: { rows }, accessibilityHost: bridge });
+      assert(canvas.width === 560 * devicePixelRatio && canvas.style.width === '560px' && frame.totalWidth <= 560, 'wide viewport relayout updates Canvas CSS and backing size');
+
+      const focusReturn = document.createElement('button'); focusReturn.textContent = 'Return focus'; document.body.appendChild(focusReturn); focusReturn.focus();
+      frame = ui.renderScreen(canvas.getContext('2d'), 'modal', { containerWidth: 360, viewportHeight, accessibilityHost: bridge });
+      await Promise.resolve();
+      const dialog = bridge.querySelector('[role="dialog"][aria-modal="true"]');
+      assert(!!dialog && document.activeElement === dialog, 'modal bridge exposes dialog semantics and receives focus');
+      dialog.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
+      assert(events.some((event) => event.kind === 'action' && event.name === 'dialog.close'), 'Escape emits the registered dialog close event');
+      frame = ui.renderScreen(canvas.getContext('2d'), 'home', { containerWidth: 420, viewportHeight, viewModel: { rows }, accessibilityHost: bridge });
+      assert(document.activeElement === focusReturn, 'closing modal restores focus to the prior host control');
+      focusReturn.remove();
+
+      const resizedButton = walk(frame.records).find((record) => record.type === 'button');
+      dispatchCanvasPointer(resizedButton.bounds);
+      assert(ui.getCurrentFrame().records[0].text === 'Routed locally', 'known route redraws locally in Canvas');
+      await ui.flushGraphUpdates();
+      assert(graph.readSnapshot().activeFlow.screenId === 'done', 'active flow graph follows local route');
+      assert(graph.readSnapshot().actions.some((action) => action.actionName === 'flow.next'), 'registered button action is recorded');
+      assert(!JSON.stringify(graph.readSnapshot()).includes('あ'), 'IME value is absent from persistent graph data');
+      document.querySelector('#summary').textContent = `PASS — ${navigator.userAgent}`;
+    } catch (error) {
+      report.push(error.stack || String(error)); document.querySelector('#summary').textContent = 'FAIL';
+    } finally {
+      document.querySelector('#results').textContent = report.join('\n');
+      ui.dispose();
+    }
+  </script>
+</body>
+</html>

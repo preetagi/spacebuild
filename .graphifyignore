@@ -1,0 +1,22 @@
+# Dependencies, generated assets, private local state, and recovery copies.
+.graphify-venv/
+graphify-out/
+node_modules/
+dist/
+build/
+.git/
+.vercel/
+output/
+backups/
+coverage/
+.playwright-cli/
+.taste-skill/
+.env*
+*.pem
+*.key
+*.crt
+apps/fluid-workspace/certs/
+apps/fluid-workspace/data/
+supabase/.temp/
+supabase/snippets/
+package-lock.json

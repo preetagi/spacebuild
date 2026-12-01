@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Space Mango · Appearance profiles</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f3f1;color:#202322;font:15px/1.5 system-ui,sans-serif}main{max-width:1440px;margin:auto;padding:32px 24px}h1{font-size:28px;letter-spacing:-.025em;margin:0 0 8px}p{margin:0 0 24px;max-width:70ch;color:#505652}.examples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.example{min-width:0}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}h2{font-size:16px;font-weight:600;margin:0}select{font:inherit;background:white;border:1px solid #b8bdb9;padding:6px;border-radius:4px;color:inherit}canvas{display:block;width:100%;background:white}.code{font:13px ui-monospace,monospace;margin:12px 0;color:#414842}.status{min-height:24px;margin-top:12px;color:#424b44}select:focus-visible{outline:2px solid #304e3c;outline-offset:3px}@media(max-width:1000px){.examples{grid-template-columns:1fr}main{max-width:680px;padding:24px}.example{margin-bottom:16px}}.bridge{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+<script type="importmap">{"imports":{"layout-sans":"/node_modules/layout-sans/dist/index.js","@chenglou/pretext":"/node_modules/@chenglou/pretext/dist/layout.js"}}</script>
+</head>
+<body><main><h1>One line. A different character.</h1><p>Three local app fixtures rendered by the same grammar runtime. Change a preset to compare its type, spacing, surfaces, and controls. No model calls or saved records.</p><div class="examples" id="examples"></div></main>
+<script type="module">
+import {ActionCapabilityRegistry, FlowRuntime, InterfaceRuntime, APP_THEME_PRESETS} from '../dist/index.js';
+import {GENERAL_APP_KIT} from '../dist/kits/general.js';
+import {BUSINESS_APP_KIT} from '../dist/kits/business.js';
+const fixtures = [
+ {id:'books', title:'Book Lending',theme:'linen',intent:"col-[ heading-'Books on your shelf';1 box-'Keep your favorite stories close, and your loans in view.' row-[ metric-'Books';0 metric-'On loan';0 ] tabs-filter;'All books,Available,On loan' icon-book;'Books' heading-'Your shelf is waiting';2 box-'Add your first book to start tracking loans.' button-'Add a book';add;primary ]"},
+ {id:'music',title:'Band Setlist',theme:'studio',intent:"col-[ heading-'Your next gig';1 box-'Choose songs for the moments that matter.' button-'Add a song';add;primary divider icon-music;'Music' heading-'Your setlist starts here';2 box-'A great night starts with the first song.' list-'Songs';viewModel.songs ]"},
+ {id:'health',title:'Health Tracker',theme:'mono',intent:"col-[ heading-'Your health, your pace';1 box-'A little progress is still progress.' divider tabs-section;'Workouts,Vitals' heading-'Workout log';2 box-'Ready when you are.' icon-activity;'Movement' heading-'Your next small win';2 box-'Log a workout, walk, dance, or rehab session.' button-'Log your first workout';add;primary ]"},
+];
+window.appearanceResults=[];
+for(const f of fixtures){
+ const article=document.createElement('article');article.className='example';
+ const head=document.createElement('header');const title=document.createElement('h2');title.textContent=f.title;
+ const select=document.createElement('select');select.setAttribute('aria-label',f.title+' theme');
+ for(const [value,preset] of Object.entries(APP_THEME_PRESETS)){const option=document.createElement('option');option.value=value;option.textContent=preset.label;select.append(option);}select.value=f.theme;
+ head.append(title,select);const canvas=document.createElement('canvas');canvas.style.width='100%';canvas.setAttribute('aria-label',f.title+' preview');
+ const code=document.createElement('div');code.className='code';const status=document.createElement('div');status.className='status';status.setAttribute('role','status');
+ const bridge=document.createElement('div');bridge.className='bridge';article.append(head,canvas,code,status,bridge);document.querySelector('#examples').append(article);
+ let runtime;const actions=new ActionCapabilityRegistry();actions.register('add');const flow=FlowRuntime.create('appearance_'+f.id,[{id:'home',intent:f.intent}],[],{validation:{actions,requireRegisteredActions:true}});
+ const draw=()=>{runtime?.dispose();const width=article.clientWidth;runtime=new InterfaceRuntime({flow,appTheme:select.value,kits:[GENERAL_APP_KIT,BUSINESS_APP_KIT],actionCapabilities:actions,onEvent:e=>{status.textContent=e.kind==='action'?'Add action received. This preview does not save records.':`Selected: ${e.value ?? e.name}`;}});const ctx=canvas.getContext('2d');const frame=runtime.renderScreen(ctx,'home',{containerWidth:width,viewModel:{songs:[]}});const ratio=devicePixelRatio||1;canvas.width=width*ratio;canvas.height=(frame.containerHeight+40)*ratio;canvas.style.height=(frame.containerHeight+40)+'px';ctx.setTransform(ratio,0,0,ratio,0,0);runtime.renderScreen(ctx,'home',{containerWidth:width,viewModel:{songs:[]},accessibilityHost:bridge});code.textContent=`"theme": "${select.value}"`;window.appearanceResults=window.appearanceResults.filter(r=>r.id!==f.id);window.appearanceResults.push({id:f.id,theme:select.value,width,height:frame.containerHeight});};
+ select.addEventListener('change',draw);new ResizeObserver(draw).observe(article);
+ canvas.addEventListener('click',e=>{const b=canvas.getBoundingClientRect();runtime.handlePointerClick(e.clientX-b.left,e.clientY-b.top);});
+}
+</script></body></html>

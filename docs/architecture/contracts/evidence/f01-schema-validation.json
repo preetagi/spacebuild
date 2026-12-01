@@ -1,0 +1,185 @@
+{
+  "scope": "Reference specification structural validation only; semantic enforcement and runtime behavior are not tested.",
+  "recorded_at": "2026-10-31T13:33:19.831442+00:00",
+  "python": "3.12.3",
+  "validator": "jsonschema 4.23.0",
+  "dialect": "JSON Schema Draft 2020-12",
+  "offline_references": true,
+  "format_assertions": true,
+  "schema_count": 9,
+  "case_count": 26,
+  "passed": 26,
+  "failed": 0,
+  "semantic_cases_status": "20 specified, not executed",
+  "artifact_sha256": {
+    "applet-binding.schema.json": "965b035b0709b98c1d1786d2290c114a4a4d846c8a43aa99da1605cf96740f00",
+    "calendar-event.schema.json": "bf3cd977dda3eda78c1037a2c01610f5d4243b66fe8cca29d4450bc58e3dbf17",
+    "calendar-result.schema.json": "5a59cd82e5c505e649d24af4135906512c6afe78dd3c9f6349001c3511dac7d5",
+    "command.schema.json": "b0061821a674c6f3da00c0f23ae488ef155ffa1234d01983b019ebc9abb2e92b",
+    "commitment.schema.json": "c96da60f12db6c236dcd5ab7145216de2a99c14b47ae7597e41eb95fab84c0f5",
+    "common.schema.json": "ff936658a43775adcf8fbe12f38b54d3bc435f685a7735c78aabdc42c854a9f4",
+    "execution-run.schema.json": "b806a8e4d16e46030c27f915c8886e2576a937e59a9a392492102f8b7a8d6813",
+    "relationship.schema.json": "60c99c25d82da55f8ff00b407b133d22e145ae1b47dc72dbc9310b241e0363e1",
+    "resource.schema.json": "f953087930d3b76e956c8798699a5bc24a8032952ea84aa1113844b5920105ca",
+    "semantic-cases.json": "fa91fcbf3b4cb82c25db86e5bc5b6cc6929067d71aca7793bb821ba4c721d034",
+    "structural-cases.json": "bf9bfc0dcfcfb6d80fa98acb51c4637f14d7d6bd1c8ba1bf58fd466eabfcfc31"
+  },
+  "results": [
+    {
+      "id": "local-resource",
+      "expected_valid": true,
+      "actual_valid": true,
+      "passed": true
+    },
+    {
+      "id": "external-resource",
+      "expected_valid": true,
+      "actual_valid": true,
+      "passed": true
+    },
+    {
+      "id": "complete-intent",
+      "expected_valid": true,
+      "actual_valid": true,
+      "passed": true
+    },
+    {
+      "id": "binding",
+      "expected_valid": true,
+      "actual_valid": true,
+      "passed": true
+    },
+    {
+      "id": "relationship",
+      "expected_valid": true,
+      "actual_valid": true,
+      "passed": true
+    },
+    {
+      "id": "execution",
+      "expected_valid": true,
+      "actual_valid": true,
+      "passed": true
+    },
+    {
+      "id": "calendar-result",
+      "expected_valid": true,
+      "actual_valid": true,
+      "passed": true
+    },
+    {
+      "id": "create-intent",
+      "expected_valid": true,
+      "actual_valid": true,
+      "passed": true
+    },
+    {
+      "id": "reschedule-intent",
+      "expected_valid": true,
+      "actual_valid": true,
+      "passed": true
+    },
+    {
+      "id": "completed-resource",
+      "expected_valid": true,
+      "actual_valid": true,
+      "passed": true
+    },
+    {
+      "id": "fresh-empty-with-coverage",
+      "expected_valid": true,
+      "actual_valid": true,
+      "passed": true
+    },
+    {
+      "id": "unavailable-not-empty-success",
+      "expected_valid": true,
+      "actual_valid": true,
+      "passed": true
+    },
+    {
+      "id": "extra-authority",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true
+    },
+    {
+      "id": "version-string",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true
+    },
+    {
+      "id": "missing-version",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true
+    },
+    {
+      "id": "unknown-operation",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true
+    },
+    {
+      "id": "undeclared-v2",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true
+    },
+    {
+      "id": "external-without-source",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true
+    },
+    {
+      "id": "local-with-external-authority",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true
+    },
+    {
+      "id": "invalid-date",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true
+    },
+    {
+      "id": "completed-without-time",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true
+    },
+    {
+      "id": "command-field-injection",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true
+    },
+    {
+      "id": "invalid-pin",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true
+    },
+    {
+      "id": "missing-calendar-freshness",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true
+    },
+    {
+      "id": "unavailable-claims-complete",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true
+    },
+    {
+      "id": "denied-exposes-records",
+      "expected_valid": false,
+      "actual_valid": false,
+      "passed": true
+    }
+  ]
+}

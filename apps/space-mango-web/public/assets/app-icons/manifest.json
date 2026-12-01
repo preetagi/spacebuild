@@ -1,0 +1,605 @@
+{
+  "version": 1,
+  "icons": [
+    {
+      "id": "cooking",
+      "color": "#90390F",
+      "family": "everyday",
+      "src": "/assets/app-icons/cooking.svg"
+    },
+    {
+      "id": "recipes",
+      "color": "#D0AA82",
+      "family": "everyday",
+      "src": "/assets/app-icons/recipes.svg"
+    },
+    {
+      "id": "groceries",
+      "color": "#0E5E30",
+      "family": "everyday",
+      "src": "/assets/app-icons/groceries.svg"
+    },
+    {
+      "id": "dining",
+      "color": "#F97F62",
+      "family": "everyday",
+      "src": "/assets/app-icons/dining.svg"
+    },
+    {
+      "id": "coffee",
+      "color": "#9F5930",
+      "family": "everyday",
+      "src": "/assets/app-icons/coffee.svg"
+    },
+    {
+      "id": "baking",
+      "color": "#F59687",
+      "family": "everyday",
+      "src": "/assets/app-icons/baking.svg"
+    },
+    {
+      "id": "meal-planning",
+      "color": "#086156",
+      "family": "everyday",
+      "src": "/assets/app-icons/meal-planning.svg"
+    },
+    {
+      "id": "hydration",
+      "color": "#5A9EB4",
+      "family": "everyday",
+      "src": "/assets/app-icons/hydration.svg"
+    },
+    {
+      "id": "nutrition",
+      "color": "#558316",
+      "family": "everyday",
+      "src": "/assets/app-icons/nutrition.svg"
+    },
+    {
+      "id": "food-delivery",
+      "color": "#BC480A",
+      "family": "everyday",
+      "src": "/assets/app-icons/food-delivery.svg"
+    },
+    {
+      "id": "fitness",
+      "color": "#1162C1",
+      "family": "everyday",
+      "src": "/assets/app-icons/fitness.svg"
+    },
+    {
+      "id": "yoga",
+      "color": "#8F62A1",
+      "family": "everyday",
+      "src": "/assets/app-icons/yoga.svg"
+    },
+    {
+      "id": "walking",
+      "color": "#5F9F79",
+      "family": "everyday",
+      "src": "/assets/app-icons/walking.svg"
+    },
+    {
+      "id": "cycling",
+      "color": "#814436",
+      "family": "everyday",
+      "src": "/assets/app-icons/cycling.svg"
+    },
+    {
+      "id": "hiking",
+      "color": "#345630",
+      "family": "everyday",
+      "src": "/assets/app-icons/hiking.svg"
+    },
+    {
+      "id": "swimming",
+      "color": "#1D5595",
+      "family": "everyday",
+      "src": "/assets/app-icons/swimming.svg"
+    },
+    {
+      "id": "sleep",
+      "color": "#4B3D78",
+      "family": "everyday",
+      "src": "/assets/app-icons/sleep.svg"
+    },
+    {
+      "id": "meditation",
+      "color": "#5C2442",
+      "family": "everyday",
+      "src": "/assets/app-icons/meditation.svg"
+    },
+    {
+      "id": "wellness",
+      "color": "#0D533C",
+      "family": "everyday",
+      "src": "/assets/app-icons/wellness.svg"
+    },
+    {
+      "id": "personal-care",
+      "color": "#D3987D",
+      "family": "everyday",
+      "src": "/assets/app-icons/personal-care.svg"
+    },
+    {
+      "id": "travel",
+      "color": "#0F7172",
+      "family": "everyday",
+      "src": "/assets/app-icons/travel.svg"
+    },
+    {
+      "id": "flights",
+      "color": "#F89777",
+      "family": "everyday",
+      "src": "/assets/app-icons/flights.svg"
+    },
+    {
+      "id": "accommodation",
+      "color": "#B76717",
+      "family": "everyday",
+      "src": "/assets/app-icons/accommodation.svg"
+    },
+    {
+      "id": "road-trips",
+      "color": "#2080C2",
+      "family": "everyday",
+      "src": "/assets/app-icons/road-trips.svg"
+    },
+    {
+      "id": "beach",
+      "color": "#F28166",
+      "family": "everyday",
+      "src": "/assets/app-icons/beach.svg"
+    },
+    {
+      "id": "camping",
+      "color": "#9B9A38",
+      "family": "everyday",
+      "src": "/assets/app-icons/camping.svg"
+    },
+    {
+      "id": "outdoors",
+      "color": "#096D3F",
+      "family": "everyday",
+      "src": "/assets/app-icons/outdoors.svg"
+    },
+    {
+      "id": "gardening",
+      "color": "#9A411B",
+      "family": "everyday",
+      "src": "/assets/app-icons/gardening.svg"
+    },
+    {
+      "id": "pets",
+      "color": "#B37618",
+      "family": "everyday",
+      "src": "/assets/app-icons/pets.svg"
+    },
+    {
+      "id": "animal-care",
+      "color": "#734E8D",
+      "family": "everyday",
+      "src": "/assets/app-icons/animal-care.svg"
+    },
+    {
+      "id": "home",
+      "color": "#75664B",
+      "family": "everyday",
+      "src": "/assets/app-icons/home.svg"
+    },
+    {
+      "id": "cleaning",
+      "color": "#14A095",
+      "family": "everyday",
+      "src": "/assets/app-icons/cleaning.svg"
+    },
+    {
+      "id": "laundry",
+      "color": "#4785B0",
+      "family": "everyday",
+      "src": "/assets/app-icons/laundry.svg"
+    },
+    {
+      "id": "repairs",
+      "color": "#8E4721",
+      "family": "everyday",
+      "src": "/assets/app-icons/repairs.svg"
+    },
+    {
+      "id": "decor",
+      "color": "#CC5A5C",
+      "family": "everyday",
+      "src": "/assets/app-icons/decor.svg"
+    },
+    {
+      "id": "moving",
+      "color": "#E59B4B",
+      "family": "everyday",
+      "src": "/assets/app-icons/moving.svg"
+    },
+    {
+      "id": "childcare",
+      "color": "#36836A",
+      "family": "everyday",
+      "src": "/assets/app-icons/childcare.svg"
+    },
+    {
+      "id": "family",
+      "color": "#874466",
+      "family": "everyday",
+      "src": "/assets/app-icons/family.svg"
+    },
+    {
+      "id": "gifting",
+      "color": "#99221C",
+      "family": "everyday",
+      "src": "/assets/app-icons/gifting.svg"
+    },
+    {
+      "id": "celebrations",
+      "color": "#55318A",
+      "family": "everyday",
+      "src": "/assets/app-icons/celebrations.svg"
+    },
+    {
+      "id": "reading",
+      "color": "#552341",
+      "family": "everyday",
+      "src": "/assets/app-icons/reading.svg"
+    },
+    {
+      "id": "music",
+      "color": "#1E5A57",
+      "family": "everyday",
+      "src": "/assets/app-icons/music.svg"
+    },
+    {
+      "id": "art",
+      "color": "#B93F63",
+      "family": "everyday",
+      "src": "/assets/app-icons/art.svg"
+    },
+    {
+      "id": "crafts",
+      "color": "#A64717",
+      "family": "everyday",
+      "src": "/assets/app-icons/crafts.svg"
+    },
+    {
+      "id": "photography",
+      "color": "#314C79",
+      "family": "everyday",
+      "src": "/assets/app-icons/photography.svg"
+    },
+    {
+      "id": "movies",
+      "color": "#584229",
+      "family": "everyday",
+      "src": "/assets/app-icons/movies.svg"
+    },
+    {
+      "id": "games",
+      "color": "#8F191A",
+      "family": "everyday",
+      "src": "/assets/app-icons/games.svg"
+    },
+    {
+      "id": "sports",
+      "color": "#9C350C",
+      "family": "everyday",
+      "src": "/assets/app-icons/sports.svg"
+    },
+    {
+      "id": "personal-budgeting",
+      "color": "#076241",
+      "family": "everyday",
+      "src": "/assets/app-icons/personal-budgeting.svg"
+    },
+    {
+      "id": "learning",
+      "color": "#286DBE",
+      "family": "everyday",
+      "src": "/assets/app-icons/learning.svg"
+    },
+    {
+      "id": "email",
+      "color": "#121875",
+      "family": "apps",
+      "src": "/assets/app-icons/email.svg"
+    },
+    {
+      "id": "scheduling",
+      "color": "#FD6740",
+      "family": "apps",
+      "src": "/assets/app-icons/scheduling.svg"
+    },
+    {
+      "id": "messaging",
+      "color": "#088357",
+      "family": "apps",
+      "src": "/assets/app-icons/messaging.svg"
+    },
+    {
+      "id": "documents",
+      "color": "#C6A983",
+      "family": "apps",
+      "src": "/assets/app-icons/documents.svg"
+    },
+    {
+      "id": "spreadsheet",
+      "color": "#12723A",
+      "family": "apps",
+      "src": "/assets/app-icons/spreadsheet.svg"
+    },
+    {
+      "id": "presentations",
+      "color": "#EB9016",
+      "family": "apps",
+      "src": "/assets/app-icons/presentations.svg"
+    },
+    {
+      "id": "tasks",
+      "color": "#874BDB",
+      "family": "apps",
+      "src": "/assets/app-icons/tasks.svg"
+    },
+    {
+      "id": "notes",
+      "color": "#F5A918",
+      "family": "apps",
+      "src": "/assets/app-icons/notes.svg"
+    },
+    {
+      "id": "files",
+      "color": "#0BAFB7",
+      "family": "apps",
+      "src": "/assets/app-icons/files.svg"
+    },
+    {
+      "id": "cloud-storage",
+      "color": "#2881D4",
+      "family": "apps",
+      "src": "/assets/app-icons/cloud-storage.svg"
+    },
+    {
+      "id": "coding",
+      "color": "#241B72",
+      "family": "apps",
+      "src": "/assets/app-icons/coding.svg"
+    },
+    {
+      "id": "terminal",
+      "color": "#4A5B44",
+      "family": "apps",
+      "src": "/assets/app-icons/terminal.svg"
+    },
+    {
+      "id": "database",
+      "color": "#0BB5CF",
+      "family": "apps",
+      "src": "/assets/app-icons/database.svg"
+    },
+    {
+      "id": "automation",
+      "color": "#F07D33",
+      "family": "apps",
+      "src": "/assets/app-icons/automation.svg"
+    },
+    {
+      "id": "ai-agent",
+      "color": "#845BA8",
+      "family": "apps",
+      "src": "/assets/app-icons/ai-agent.svg"
+    },
+    {
+      "id": "research",
+      "color": "#0F6E72",
+      "family": "apps",
+      "src": "/assets/app-icons/research.svg"
+    },
+    {
+      "id": "analytics",
+      "color": "#085ACB",
+      "family": "apps",
+      "src": "/assets/app-icons/analytics.svg"
+    },
+    {
+      "id": "dashboard",
+      "color": "#467DA4",
+      "family": "apps",
+      "src": "/assets/app-icons/dashboard.svg"
+    },
+    {
+      "id": "projects",
+      "color": "#EA853C",
+      "family": "apps",
+      "src": "/assets/app-icons/projects.svg"
+    },
+    {
+      "id": "collaboration",
+      "color": "#794391",
+      "family": "apps",
+      "src": "/assets/app-icons/collaboration.svg"
+    },
+    {
+      "id": "meetings",
+      "color": "#062679",
+      "family": "apps",
+      "src": "/assets/app-icons/meetings.svg"
+    },
+    {
+      "id": "contacts",
+      "color": "#22864A",
+      "family": "apps",
+      "src": "/assets/app-icons/contacts.svg"
+    },
+    {
+      "id": "crm",
+      "color": "#85113D",
+      "family": "apps",
+      "src": "/assets/app-icons/crm.svg"
+    },
+    {
+      "id": "support",
+      "color": "#265D0E",
+      "family": "apps",
+      "src": "/assets/app-icons/support.svg"
+    },
+    {
+      "id": "marketing",
+      "color": "#AD4F13",
+      "family": "apps",
+      "src": "/assets/app-icons/marketing.svg"
+    },
+    {
+      "id": "sales",
+      "color": "#239351",
+      "family": "apps",
+      "src": "/assets/app-icons/sales.svg"
+    },
+    {
+      "id": "payments",
+      "color": "#885FEF",
+      "family": "apps",
+      "src": "/assets/app-icons/payments.svg"
+    },
+    {
+      "id": "invoicing",
+      "color": "#6AB88E",
+      "family": "apps",
+      "src": "/assets/app-icons/invoicing.svg"
+    },
+    {
+      "id": "finance",
+      "color": "#365E95",
+      "family": "apps",
+      "src": "/assets/app-icons/finance.svg"
+    },
+    {
+      "id": "commerce",
+      "color": "#B32F1D",
+      "family": "apps",
+      "src": "/assets/app-icons/commerce.svg"
+    },
+    {
+      "id": "design",
+      "color": "#9B1D3E",
+      "family": "apps",
+      "src": "/assets/app-icons/design.svg"
+    },
+    {
+      "id": "gallery",
+      "color": "#19B7B9",
+      "family": "apps",
+      "src": "/assets/app-icons/gallery.svg"
+    },
+    {
+      "id": "video",
+      "color": "#8B4ECA",
+      "family": "apps",
+      "src": "/assets/app-icons/video.svg"
+    },
+    {
+      "id": "audio",
+      "color": "#CB6613",
+      "family": "apps",
+      "src": "/assets/app-icons/audio.svg"
+    },
+    {
+      "id": "publishing",
+      "color": "#0D8FAD",
+      "family": "apps",
+      "src": "/assets/app-icons/publishing.svg"
+    },
+    {
+      "id": "forms",
+      "color": "#9A6FC2",
+      "family": "apps",
+      "src": "/assets/app-icons/forms.svg"
+    },
+    {
+      "id": "feedback",
+      "color": "#E99D1B",
+      "family": "apps",
+      "src": "/assets/app-icons/feedback.svg"
+    },
+    {
+      "id": "booking",
+      "color": "#E04533",
+      "family": "apps",
+      "src": "/assets/app-icons/booking.svg"
+    },
+    {
+      "id": "time-tracking",
+      "color": "#0E77D9",
+      "family": "apps",
+      "src": "/assets/app-icons/time-tracking.svg"
+    },
+    {
+      "id": "bookmarks",
+      "color": "#B12422",
+      "family": "apps",
+      "src": "/assets/app-icons/bookmarks.svg"
+    },
+    {
+      "id": "security",
+      "color": "#0C6841",
+      "family": "apps",
+      "src": "/assets/app-icons/security.svg"
+    },
+    {
+      "id": "passwords",
+      "color": "#CF9824",
+      "family": "apps",
+      "src": "/assets/app-icons/passwords.svg"
+    },
+    {
+      "id": "settings",
+      "color": "#1B6A6A",
+      "family": "apps",
+      "src": "/assets/app-icons/settings.svg"
+    },
+    {
+      "id": "integrations",
+      "color": "#457E76",
+      "family": "apps",
+      "src": "/assets/app-icons/integrations.svg"
+    },
+    {
+      "id": "api",
+      "color": "#1568BE",
+      "family": "apps",
+      "src": "/assets/app-icons/api.svg"
+    },
+    {
+      "id": "monitoring",
+      "color": "#308038",
+      "family": "apps",
+      "src": "/assets/app-icons/monitoring.svg"
+    },
+    {
+      "id": "notifications",
+      "color": "#C16E0B",
+      "family": "apps",
+      "src": "/assets/app-icons/notifications.svg"
+    },
+    {
+      "id": "navigation",
+      "color": "#119276",
+      "family": "apps",
+      "src": "/assets/app-icons/navigation.svg"
+    },
+    {
+      "id": "browser",
+      "color": "#1168C0",
+      "family": "apps",
+      "src": "/assets/app-icons/browser.svg"
+    },
+    {
+      "id": "knowledge-base",
+      "color": "#5F3278",
+      "family": "apps",
+      "src": "/assets/app-icons/knowledge-base.svg"
+    }
+  ]
+}

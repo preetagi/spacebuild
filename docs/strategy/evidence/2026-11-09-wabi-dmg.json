@@ -1,0 +1,374 @@
+{
+  "date": "2026-11-09",
+  "target": "Wabi-mac-arm64.dmg",
+  "scope": "Static read-only package identity; no runtime data-entry claim",
+  "records": [
+    {
+      "key": "wabiDmgInventory",
+      "evidence": {
+        "evidence_id": "ev_913bbf47f0a5f254efa9cc6e8b6540055f56a41943790c3b2aac5f80352c0c51",
+        "subject": {
+          "name": "Wabi-mac-arm64.dmg",
+          "digest": {
+            "sha256": "b4e986303c90006fab7225afee8241bc25487f4eac283ba4e5d71387e2c144dc"
+          },
+          "local_path": "/Users/harpreetkohli/Downloads/Wabi-mac-arm64.dmg",
+          "format": "dmg",
+          "architecture": null
+        },
+        "provider": {
+          "id": "rea-analysis-view",
+          "name": "REA analysis view projection",
+          "version": "1"
+        },
+        "analysis_profile": null,
+        "predicate_type": "rea.analysis-view",
+        "operation": "inspect_analysis_view",
+        "parameters": {
+          "parent_evidence_id": "ev_86067e4001d0877ef14c7943c303ca59eef716249794d9b732b69f4a2fb28be7",
+          "view": {
+            "kind": "summary"
+          }
+        },
+        "raw_result": null,
+        "normalized_result": {
+          "kind": "summary",
+          "view": {
+            "kind": "summary"
+          },
+          "parent_evidence_id": "ev_86067e4001d0877ef14c7943c303ca59eef716249794d9b732b69f4a2fb28be7",
+          "parent_operation": "inspect_artifact",
+          "parent_digest": "86067e4001d0877ef14c7943c303ca59eef716249794d9b732b69f4a2fb28be7",
+          "view_digest": "9002e71b5a6856266e21b3691609b3ebae7f61204917cdd7b6c0e0332aa49da7",
+          "artifact": {
+            "path": "/Users/harpreetkohli/Downloads/Wabi-mac-arm64.dmg",
+            "sha256": "b4e986303c90006fab7225afee8241bc25487f4eac283ba4e5d71387e2c144dc"
+          },
+          "coverage": {
+            "status": "complete-within-view",
+            "examined": 1622,
+            "total": 1622,
+            "next_offset": null,
+            "exhausted": true
+          },
+          "limitations": [
+            "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics."
+          ],
+          "unknowns": [
+            "Inventory does not establish application runtime behavior or complete format-specific analysis."
+          ],
+          "summary": {
+            "source_coverage": {
+              "scope": "container-entries",
+              "status": "complete"
+            },
+            "manifest": {
+              "manifest_id": "agm_71c1ab2c5c6a055eada56fbb359f91bf545c45e37fe57b5514b46f2ac8c40dee",
+              "root_artifact_id": "art_45506caee850cbeb6ffc3e4667030facbeb36aea66a0e5e1a5ef3a551bdefd9f",
+              "root_sha256": "b4e986303c90006fab7225afee8241bc25487f4eac283ba4e5d71387e2c144dc",
+              "root_format": "dmg",
+              "graph_sha256": "0f7112193a5236268db47ef82cfdcf0eaa4c632d0b6746bad34231a4e890a390",
+              "node_count": 515,
+              "occurrence_count": 561,
+              "edge_count": 546
+            },
+            "available_counts": {
+              "nodes": 515,
+              "occurrences": 561,
+              "edges": 546,
+              "integrity_contradictions": 0
+            },
+            "observed_entry_kind_counts": {
+              "file": 458,
+              "directory": 89,
+              "symlink": 14,
+              "slice": 0
+            },
+            "source_complete": true,
+            "inventory_evidence_ids": [
+              "ev_7792f34f3d90c00de77c8a8e0a9c7bc1ace6c708bbb6216ad19c90351d029d9f"
+            ],
+            "inspection": {
+              "coverage": {
+                "status": "complete-within-substeps",
+                "substeps_completed": 1,
+                "observations_retained": 1,
+                "observations_omitted": 0,
+                "hypotheses_retained": 0,
+                "hypotheses_omitted": 0,
+                "unexplored_branches_retained": 0,
+                "unexplored_branches_omitted": 0,
+                "next_probes_retained": 0,
+                "next_probes_omitted": 0
+              },
+              "unexplored_branches": []
+            },
+            "limitation_count": 1
+          }
+        },
+        "confidence": "derived",
+        "authority": "shipped-artifact",
+        "environment": null,
+        "limitations": [
+          "Inspection derives bounded static hypotheses and next probes; it does not execute the artifact or claim format-specific semantics."
+        ],
+        "relationship_coverage": null,
+        "locations": [
+          {
+            "kind": "artifact-path",
+            "path": "/Users/harpreetkohli/Downloads/Wabi-mac-arm64.dmg"
+          }
+        ],
+        "evidence_links": [
+          "ev_86067e4001d0877ef14c7943c303ca59eef716249794d9b732b69f4a2fb28be7"
+        ]
+      }
+    },
+    {
+      "key": "wabiDmgPackage",
+      "evidence": {
+        "evidence_id": "ev_63764900be36e3b5c9bc35e8a186f0d42b7a3c615774f2d32ab512967407837f",
+        "subject": {
+          "name": "Wabi-mac-arm64.dmg",
+          "digest": {
+            "sha256": "b4e986303c90006fab7225afee8241bc25487f4eac283ba4e5d71387e2c144dc"
+          },
+          "local_path": "/Users/harpreetkohli/Downloads/Wabi-mac-arm64.dmg",
+          "format": "dmg",
+          "architecture": null
+        },
+        "provider": {
+          "id": "rea-analysis-view",
+          "name": "REA analysis view projection",
+          "version": "1"
+        },
+        "analysis_profile": null,
+        "predicate_type": "rea.analysis-view",
+        "operation": "inspect_analysis_view",
+        "parameters": {
+          "parent_evidence_id": "ev_7792f34f3d90c00de77c8a8e0a9c7bc1ace6c708bbb6216ad19c90351d029d9f",
+          "view": {
+            "kind": "inventory",
+            "offset": 0,
+            "limit": 8,
+            "collection": "occurrences",
+            "logical_paths": [
+              "Wabi-mac-arm64.dmg/Wabi/Wabi.app/Contents/Resources/app.asar",
+              "Wabi-mac-arm64.dmg/Wabi/Wabi.app/Contents/Info.plist"
+            ],
+            "fields": [
+              "logical_path",
+              "artifact_id",
+              "artifact_format",
+              "source_path",
+              "declared_size",
+              "format_metadata"
+            ]
+          }
+        },
+        "raw_result": null,
+        "normalized_result": {
+          "kind": "inventory",
+          "view": {
+            "kind": "inventory",
+            "offset": 0,
+            "limit": 8,
+            "collection": "occurrences",
+            "logical_paths": [
+              "Wabi-mac-arm64.dmg/Wabi/Wabi.app/Contents/Resources/app.asar",
+              "Wabi-mac-arm64.dmg/Wabi/Wabi.app/Contents/Info.plist"
+            ],
+            "fields": [
+              "logical_path",
+              "artifact_id",
+              "artifact_format",
+              "source_path",
+              "declared_size",
+              "format_metadata"
+            ]
+          },
+          "source_coverage": {
+            "scope": "container-entries",
+            "status": "complete"
+          },
+          "manifest": {
+            "manifest_id": "agm_71c1ab2c5c6a055eada56fbb359f91bf545c45e37fe57b5514b46f2ac8c40dee",
+            "root_artifact_id": "art_45506caee850cbeb6ffc3e4667030facbeb36aea66a0e5e1a5ef3a551bdefd9f",
+            "root_sha256": "b4e986303c90006fab7225afee8241bc25487f4eac283ba4e5d71387e2c144dc",
+            "root_format": "dmg",
+            "graph_sha256": "0f7112193a5236268db47ef82cfdcf0eaa4c632d0b6746bad34231a4e890a390",
+            "node_count": 515,
+            "occurrence_count": 561,
+            "edge_count": 546
+          },
+          "inventory_evidence_ids": [
+            "ev_7792f34f3d90c00de77c8a8e0a9c7bc1ace6c708bbb6216ad19c90351d029d9f"
+          ],
+          "source_complete": true,
+          "items": [
+            {
+              "occurrence_id": "occ_7a5778bb2a33141af8d048b71a8439f07deebffa0a109fde3de1f4c76fc7fe15",
+              "artifact_id": "art_f9a872204b3e146b93d8a3309b92e55de6ba84b3f13c014c14afd25463305ba3",
+              "parent_occurrence_id": "occ_f33a7c99fe9f5ad7433666e38ce6124a9a9640891104d0f35146bfb2dcff374a",
+              "logical_path": "Wabi-mac-arm64.dmg/Wabi/Wabi.app/Contents/Info.plist",
+              "artifact_format": "plist",
+              "declared_size": 5407
+            },
+            {
+              "occurrence_id": "occ_7fc599d06654ba51f28ba22842e8cdda8748c2ccc15bd48828a805898f8d2106",
+              "artifact_id": "art_d96e0a18f39cb89978b2f809bcff7ce0df2e0e822f7ce3089c0da4a8a6dab15a",
+              "parent_occurrence_id": "occ_a16b877066a7fbfb98f338e299a4ab2c62bfde91a6cf5305bf5354ebb658b6db",
+              "logical_path": "Wabi-mac-arm64.dmg/Wabi/Wabi.app/Contents/Resources/app.asar",
+              "artifact_format": "asar",
+              "declared_size": 46139818
+            }
+          ],
+          "parent_evidence_id": "ev_7792f34f3d90c00de77c8a8e0a9c7bc1ace6c708bbb6216ad19c90351d029d9f",
+          "parent_operation": "inventory_artifact",
+          "parent_digest": "7792f34f3d90c00de77c8a8e0a9c7bc1ace6c708bbb6216ad19c90351d029d9f",
+          "view_digest": "9516dfb406e92c2a5a1a46f0293f335dcc15b420cc807dd1be2ea0b5d88f9400",
+          "artifact": {
+            "path": "/Users/harpreetkohli/Downloads/Wabi-mac-arm64.dmg",
+            "sha256": "b4e986303c90006fab7225afee8241bc25487f4eac283ba4e5d71387e2c144dc"
+          },
+          "coverage": {
+            "status": "page",
+            "examined": 2,
+            "total": 2,
+            "next_offset": null,
+            "exhausted": true
+          },
+          "limitations": [],
+          "unknowns": [
+            "Inventory does not establish application runtime behavior or complete format-specific analysis."
+          ]
+        },
+        "confidence": "derived",
+        "authority": "shipped-artifact",
+        "environment": null,
+        "limitations": [],
+        "relationship_coverage": null,
+        "locations": [
+          {
+            "kind": "artifact-path",
+            "path": "/Users/harpreetkohli/Downloads/Wabi-mac-arm64.dmg"
+          }
+        ],
+        "evidence_links": [
+          "ev_7792f34f3d90c00de77c8a8e0a9c7bc1ace6c708bbb6216ad19c90351d029d9f"
+        ]
+      }
+    },
+    {
+      "key": "wabiDmgAsarIdentity",
+      "evidence": {
+        "evidence_id": "ev_8113136e993f6f0098c805562ebae6d28949f7fd90ec73de698e0b0cf6813f05",
+        "subject": {
+          "name": "Wabi-mac-arm64.dmg",
+          "digest": {
+            "sha256": "b4e986303c90006fab7225afee8241bc25487f4eac283ba4e5d71387e2c144dc"
+          },
+          "local_path": "/Users/harpreetkohli/Downloads/Wabi-mac-arm64.dmg",
+          "format": "dmg",
+          "architecture": null
+        },
+        "provider": {
+          "id": "rea-analysis-view",
+          "name": "REA analysis view projection",
+          "version": "1"
+        },
+        "analysis_profile": null,
+        "predicate_type": "rea.analysis-view",
+        "operation": "inspect_analysis_view",
+        "parameters": {
+          "parent_evidence_id": "ev_7792f34f3d90c00de77c8a8e0a9c7bc1ace6c708bbb6216ad19c90351d029d9f",
+          "view": {
+            "kind": "inventory",
+            "offset": 0,
+            "limit": 2,
+            "collection": "nodes",
+            "artifact_ids": [
+              "art_d96e0a18f39cb89978b2f809bcff7ce0df2e0e822f7ce3089c0da4a8a6dab15a"
+            ]
+          }
+        },
+        "raw_result": null,
+        "normalized_result": {
+          "kind": "inventory",
+          "view": {
+            "kind": "inventory",
+            "offset": 0,
+            "limit": 2,
+            "collection": "nodes",
+            "artifact_ids": [
+              "art_d96e0a18f39cb89978b2f809bcff7ce0df2e0e822f7ce3089c0da4a8a6dab15a"
+            ]
+          },
+          "source_coverage": {
+            "scope": "container-entries",
+            "status": "complete"
+          },
+          "manifest": {
+            "manifest_id": "agm_71c1ab2c5c6a055eada56fbb359f91bf545c45e37fe57b5514b46f2ac8c40dee",
+            "root_artifact_id": "art_45506caee850cbeb6ffc3e4667030facbeb36aea66a0e5e1a5ef3a551bdefd9f",
+            "root_sha256": "b4e986303c90006fab7225afee8241bc25487f4eac283ba4e5d71387e2c144dc",
+            "root_format": "dmg",
+            "graph_sha256": "0f7112193a5236268db47ef82cfdcf0eaa4c632d0b6746bad34231a4e890a390",
+            "node_count": 515,
+            "occurrence_count": 561,
+            "edge_count": 546
+          },
+          "inventory_evidence_ids": [
+            "ev_7792f34f3d90c00de77c8a8e0a9c7bc1ace6c708bbb6216ad19c90351d029d9f"
+          ],
+          "source_complete": true,
+          "items": [
+            {
+              "artifact_id": "art_d96e0a18f39cb89978b2f809bcff7ce0df2e0e822f7ce3089c0da4a8a6dab15a",
+              "format": "file",
+              "sha256": "ae1c62578237f18699341fb15359e86b9fec8884de8bfdbfe3484e7a8580fda3",
+              "size": 46139818,
+              "media_type": null,
+              "architecture": null,
+              "content_state": "embedded",
+              "limitations": []
+            }
+          ],
+          "parent_evidence_id": "ev_7792f34f3d90c00de77c8a8e0a9c7bc1ace6c708bbb6216ad19c90351d029d9f",
+          "parent_operation": "inventory_artifact",
+          "parent_digest": "7792f34f3d90c00de77c8a8e0a9c7bc1ace6c708bbb6216ad19c90351d029d9f",
+          "view_digest": "f9207c05ebea612fad29f73ac2e38e1e2225566af9409425307bbc561a9771cd",
+          "artifact": {
+            "path": "/Users/harpreetkohli/Downloads/Wabi-mac-arm64.dmg",
+            "sha256": "b4e986303c90006fab7225afee8241bc25487f4eac283ba4e5d71387e2c144dc"
+          },
+          "coverage": {
+            "status": "page",
+            "examined": 1,
+            "total": 1,
+            "next_offset": null,
+            "exhausted": true
+          },
+          "limitations": [],
+          "unknowns": [
+            "Inventory does not establish application runtime behavior or complete format-specific analysis."
+          ]
+        },
+        "confidence": "derived",
+        "authority": "shipped-artifact",
+        "environment": null,
+        "limitations": [],
+        "relationship_coverage": null,
+        "locations": [
+          {
+            "kind": "artifact-path",
+            "path": "/Users/harpreetkohli/Downloads/Wabi-mac-arm64.dmg"
+          }
+        ],
+        "evidence_links": [
+          "ev_7792f34f3d90c00de77c8a8e0a9c7bc1ace6c708bbb6216ad19c90351d029d9f"
+        ]
+      }
+    }
+  ]
+}

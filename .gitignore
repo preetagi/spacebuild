@@ -1,0 +1,21 @@
+node_modules
+dist
+packages/*/dist
+apps/space-mango-web/dist
+.DS_Store
+apps/fluid-workspace/data/
+apps/fluid-workspace/.env.local
+apps/fluid-workspace/.env.*.local
+output/
+
+# Private workspace recovery snapshots
+backups/
+.vercel
+.env*
+!.env.example
+.playwright-cli/
+.taste-skill/
+
+# Local Graphify tooling and generated code index
+.graphify-venv/
+graphify-out/

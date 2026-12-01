@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Space Mango · Grammar lab</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ground: #f9fbfc;
+      --surface: #fff;
+      --raised: #f4f6f8;
+      --active: #ebedee;
+      --border: #e8eaec;
+      --rule: #f0f1f2;
+      --text: #131416;
+      --muted: #5d5f60;
+      --quiet: #767879;
+      --mango: #b96c06;
+      --mango-soft: #f8ead3;
+      --positive: #1e7b4f;
+      --radius-sheet: 16px;
+      --radius-card: 8px;
+      --gap: 20px;
+      --pad: 24px;
+      font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background: var(--ground);
+    }
+    * { box-sizing: border-box; }
+    body { min-width: 320px; margin: 0; min-height: 100vh; }
+    button, summary { font: inherit; }
+    button { color: inherit; }
+    .shell { min-height: 100vh; display: grid; grid-template: 48px 1fr / 228px 1fr; }
+    .topbar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; }
+    .brand-mark { width: 20px; height: 20px; display: grid; place-items: center; border: 1.5px solid var(--mango); border-radius: 50%; color: var(--mango); font-size: 11px; font-weight: 650; }
+    .top-meta { color: var(--muted); font-size: 12px; }
+    .sidebar { padding: 20px 12px; }
+    .side-label { margin: 0 10px 8px; color: var(--quiet); font-size: 12px; }
+    .scenario-nav { display: grid; gap: 2px; }
+    .scenario-link { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); text-align: left; cursor: pointer; }
+    .scenario-link:hover { background: #f1f2f2; color: var(--text); }
+    .scenario-link[aria-current="page"] { background: var(--active); color: var(--text); font-weight: 550; }
+    .scenario-link small { color: var(--quiet); font-size: 11px; font-weight: 400; }
+    .side-note { margin: 24px 10px 0; padding-top: 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+    .sheet { min-width: 0; min-height: calc(100vh - 56px); margin: 0 8px 8px 0; padding: var(--pad); border: 1px solid var(--border); border-radius: var(--radius-sheet); background: var(--surface); }
+    .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--rule); }
+    .title-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+    .category-label { color: var(--muted); font-size: 12px; }
+    h1 { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 550; letter-spacing: -.02em; }
+    .intro { max-width: 680px; margin: 8px 0 0; color: var(--muted); }
+    .status { flex: none; padding: 4px 8px; border-radius: 99px; background: #edf5ef; color: #245f3d; font-size: 12px; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 320px); gap: var(--gap); align-items: start; padding-top: 20px; }
+    .preview-column { min-width: 0; }
+    .preview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    h2 { margin: 0; font-size: 16px; font-weight: 550; }
+    .width-switch { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--ground); }
+    .width-switch button { min-height: 30px; padding: 4px 9px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; }
+    .width-switch button[aria-pressed="true"] { background: var(--surface); color: var(--text); }
+    .canvas-well { min-width: 0; max-height: min(78vh, 940px); overflow: auto; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--raised); }
+    canvas { display: block; max-width: none; border: 1px solid var(--border); background: #fff; }
+    .preview-caption { display: flex; justify-content: space-between; gap: 12px; padding-top: 9px; color: var(--muted); font-size: 12px; }
+    .info-column { display: grid; gap: 18px; }
+    .info-block { padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
+    .info-block h2 { margin-bottom: 7px; }
+    .info-block p { margin: 0; color: var(--muted); }
+    .comparison { padding: 10px 12px; border-left: 2px solid var(--mango); background: #fbf8f2; color: var(--text) !important; }
+    .gap-list { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
+    .gap-list li + li { margin-top: 5px; }
+    .facts { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; margin: 10px 0 0; font-variant-numeric: tabular-nums; }
+    .facts dt { color: var(--muted); }
+    .facts dd { margin: 0; text-align: right; }
+    details { border-top: 1px solid var(--rule); padding-top: 10px; }
+    summary { color: var(--text); cursor: pointer; font-weight: 500; }
+    pre { max-height: 220px; margin: 10px 0 0; padding: 10px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--ground); color: #343638; font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .events { display: grid; gap: 7px; margin: 10px 0 0; padding: 0; list-style: none; }
+    .events li { padding: 8px 9px; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); overflow-wrap: anywhere; }
+    .events li strong { color: var(--text); font-weight: 550; }
+    .empty-event { border-style: dashed !important; }
+    .footnote { margin: 20px 0 0; color: var(--quiet); font-size: 12px; }
+    #bridge { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    :focus-visible { outline: 2px solid var(--mango); outline-offset: 2px; }
+    @media (max-width: 900px) {
+      .shell { grid-template-columns: 190px minmax(0, 1fr); }
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .info-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .shell { display: flex; flex-direction: column; }
+      .topbar { min-height: 48px; }
+      .top-meta { display: none; }
+      .sidebar { padding: 8px 12px 0; }
+      .side-label, .side-note { display: none; }
+      .scenario-nav { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 8px; }
+      .scenario-link { flex: 0 0 auto; width: auto; min-height: 36px; }
+      .scenario-link small { display: none; }
+      .sheet { min-height: calc(100vh - 100px); margin: 0; padding: 18px 14px; border-radius: 14px 14px 0 0; }
+      .page-head { align-items: flex-start; }
+      .status { display: none; }
+      .workspace { gap: 18px; }
+      .info-column { grid-template-columns: 1fr; }
+      .canvas-well { max-height: 70vh; padding: 10px; }
+      .preview-caption { flex-direction: column; gap: 2px; }
+    }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "layout-sans": "/node_modules/layout-sans/dist/index.js",
+      "@chenglou/pretext": "/node_modules/@chenglou/pretext/dist/layout.js"
+    } }
+  </script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">S</span><span>Space Mango <span style="color:var(--muted);font-weight:400">/ Grammar lab</span></span></div>
+      <span class="top-meta">Eight representative app surfaces · local fixture data · no model calls</span>
+    </header>
+    <aside class="sidebar" aria-label="App scenarios">
+      <p class="side-label">APP SURFACES</p>
+      <nav id="scenario-nav" class="scenario-nav"></nav>
+      <p class="side-note">Each view uses the same V2 grammar, Canvas runtime and host action boundary.</p>
+    </aside>
+    <main class="sheet">
+      <header class="page-head">
+        <div>
+          <div class="title-line"><h1 id="scenario-title">Loading app surfaces</h1><span class="category-label" id="scenario-category">Grammar experiment</span></div>
+          <p class="intro" id="scenario-description"></p>
+        </div>
+        <span class="status" id="validation-status">Validating</span>
+      </header>
+      <div class="workspace">
+        <section class="preview-column" aria-labelledby="preview-heading">
+          <div class="preview-head">
+            <h2 id="preview-heading">Rendered app</h2>
+            <div class="width-switch" role="group" aria-label="Preview width">
+              <button type="button" data-width="360" aria-pressed="false">360 phone</button>
+              <button type="button" data-width="760" aria-pressed="true">760 wide</button>
+            </div>
+          </div>
+          <div class="canvas-well"><canvas id="surface" aria-label="Rendered app preview"></canvas></div>
+          <div class="preview-caption"><span id="render-summary"></span><span>Click a control to emit its host event.</span></div>
+        </section>
+        <aside class="info-column" aria-label="Experiment details">
+          <section class="info-block">
+            <h2>Compared with Wabi</h2>
+            <p class="comparison" id="scenario-comparison"></p>
+          </section>
+          <section class="info-block">
+            <h2>What this run covers</h2>
+            <dl class="facts" id="scenario-facts"></dl>
+          </section>
+          <section class="info-block">
+            <h2>Current boundary</h2>
+            <ul class="gap-list" id="scenario-limits"></ul>
+          </section>
+          <section class="info-block">
+            <h2>Host event log</h2>
+            <p>Actions leave the renderer as named events. This fixture logs them without saving or sending.</p>
+            <ul class="events" id="event-log" aria-live="polite"><li class="empty-event">No action yet.</li></ul>
+          </section>
+          <details>
+            <summary>Show intent grammar</summary>
+            <pre id="scenario-intent"></pre>
+          </details>
+        </aside>
+      </div>
+      <p class="footnote">Fixture names and values are illustrative. This is a UI and event-contract experiment, not a live-generated app or a connected service.</p>
+    </main>
+  </div>
+  <div id="bridge" aria-label="Accessible app controls"></div>
+  <script type="module">
+    import { ActionCapabilityRegistry, AgentOutputValidator, FlowRuntime, InterfaceRuntime } from '../dist/index.js';
+    import { BUSINESS_APP_KIT } from '../dist/kits/business.js';
+    import { GENERAL_APP_KIT } from '../dist/kits/general.js';
+    import { GRAMMAR_APP_SCENARIOS } from './grammar-app-scenarios.mjs';
+
+    const nav = document.querySelector('#scenario-nav');
+    const canvas = document.querySelector('#surface');
+    const ctx = canvas.getContext('2d');
+    const bridge = document.querySelector('#bridge');
+    const widths = [360, 760];
+    let width = 760;
+    let activeScenario = GRAMMAR_APP_SCENARIOS[0];
+    let runtime;
+    let eventHistory = [];
+
+    const esc = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+    const flatten = (records, result = []) => {
+      for (const record of records) { result.push(record); if (record.children) flatten(record.children, result); }
+      return result;
+    };
+
+    function createRuntime(scenario) {
+      runtime?.dispose();
+      runtime = null;
+      const actions = new ActionCapabilityRegistry();
+      for (const name of scenario.actions) actions.register(name);
+      const flow = FlowRuntime.create(scenario.id, [{ id: 'home', title: scenario.title, intent: scenario.intent }]);
+      const validation = AgentOutputValidator.validate(scenario.intent, { actions, requireRegisteredActions: true });
+      document.querySelector('#validation-status').textContent = validation.valid ? 'Grammar valid' : 'Grammar needs repair';
+      document.querySelector('#validation-status').style.background = validation.valid ? '#edf5ef' : '#fae7e4';
+      document.querySelector('#validation-status').style.color = validation.valid ? '#245f3d' : '#8b2f25';
+      if (!validation.valid) { document.querySelector('#render-summary').textContent = validation.errors.join(' · '); return null; }
+      runtime = new InterfaceRuntime({
+        flow,
+        kits: [GENERAL_APP_KIT, BUSINESS_APP_KIT],
+        actionCapabilities: actions,
+        requireRegisteredActions: true,
+        onEvent: (event) => {
+          eventHistory.unshift(event);
+          eventHistory = eventHistory.slice(0, 8);
+          renderEvents();
+        }
+      });
+      return runtime;
+    }
+
+    function renderEvents() {
+      const log = document.querySelector('#event-log');
+      if (!eventHistory.length) { log.innerHTML = '<li class="empty-event">No action yet.</li>'; return; }
+      log.innerHTML = eventHistory.map((event) => {
+        const kind = esc(event.kind || 'event');
+        const name = esc(event.name || event.fieldKey || 'input');
+        const value = event.value === undefined ? '' : ` · ${esc(event.value)}`;
+        return `<li><strong>${kind}</strong> · ${name}${value}</li>`;
+      }).join('');
+    }
+
+    function render() {
+      if (!runtime) return;
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const frame = runtime.renderScreen(ctx, 'home', {
+        containerWidth: width,
+        viewModel: activeScenario.viewModel,
+        accessibilityHost: bridge
+      });
+      if (!frame) return;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(frame.containerHeight * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${frame.containerHeight}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      runtime.renderScreen(ctx, 'home', {
+        containerWidth: width,
+        viewModel: activeScenario.viewModel,
+        accessibilityHost: bridge
+      });
+      const records = flatten(frame.records);
+      const componentCount = new Set(records.map((record) => record.type)).size;
+      document.querySelector('#render-summary').textContent = `${width}px · ${records.length} nodes · ${componentCount} component types · ${runtime.getAccessibilityTree()?.nodeCount || 0} accessible nodes`;
+    }
+
+    function selectScenario(scenario) {
+      activeScenario = scenario;
+      eventHistory = [];
+      const button = [...nav.querySelectorAll('button')].find((item) => item.dataset.scenario === scenario.id);
+      nav.querySelectorAll('button').forEach((item) => item.removeAttribute('aria-current'));
+      button?.setAttribute('aria-current', 'page');
+      document.querySelector('#scenario-category').textContent = scenario.category;
+      document.querySelector('#scenario-title').textContent = scenario.title;
+      document.querySelector('#scenario-description').textContent = scenario.question || scenario.comparison;
+      document.querySelector('#scenario-comparison').textContent = scenario.comparison;
+      document.querySelector('#scenario-intent').textContent = scenario.intent;
+      document.querySelector('#scenario-limits').innerHTML = scenario.limits.map((limit) => `<li>${esc(limit)}</li>`).join('');
+      renderEvents();
+      createRuntime(scenario);
+      render();
+      document.querySelector('#scenario-facts').innerHTML = [
+        ['Capability level', scenario.capabilityLevel],
+        ['Grammar tokens', AgentOutputValidator.validate(scenario.intent).tokenCount],
+        ['Enabled actions', scenario.actions.length],
+        ['Preview widths', widths.map((value) => `${value}px`).join(' / ')]
+      ].map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join('');
+    }
+
+    for (const scenario of GRAMMAR_APP_SCENARIOS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'scenario-link';
+      button.dataset.scenario = scenario.id;
+      button.innerHTML = `<span>${esc(scenario.title)}</span><small>›</small>`;
+      button.addEventListener('click', () => selectScenario(scenario));
+      nav.append(button);
+    }
+    document.querySelectorAll('[data-width]').forEach((button) => button.addEventListener('click', () => {
+      width = Number(button.dataset.width);
+      document.querySelectorAll('[data-width]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+      render();
+    }));
+    canvas.addEventListener('pointerup', (event) => {
+      if (!runtime) return;
+      const rect = canvas.getBoundingClientRect();
+      runtime.handlePointerClick((event.clientX - rect.left) * width / rect.width, (event.clientY - rect.top) * canvas.height / rect.height / (window.devicePixelRatio || 1));
+    });
+    window.addEventListener('resize', render);
+    selectScenario(activeScenario);
+  </script>
+</body>
+</html>

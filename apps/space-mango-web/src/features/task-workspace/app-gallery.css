@@ -1,0 +1,227 @@
+.mango-app .app-gallery {
+  --gallery-accent: #675c9a;
+  --gallery-tint: #e9e6f4;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(28px, 4vw, 52px) clamp(18px, 5vw, 72px) 48px;
+  color: var(--foreground);
+}
+
+.mango-app .gallery-heading {
+  display: flex;
+  max-width: 1160px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 28px;
+  margin: 0 auto 30px;
+}
+
+.mango-app .gallery-heading h1 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: clamp(25px, 3vw, 32px);
+  font-weight: 650;
+  letter-spacing: -.045em;
+  line-height: 1.15;
+  outline: none;
+}
+
+.mango-app .gallery-heading h1:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--ring);
+  outline-offset: 5px;
+}
+
+.mango-app .gallery-heading p {
+  margin: 8px 0 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.mango-app .gallery-search {
+  display: flex;
+  width: min(360px, 100%);
+  min-height: 46px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 13px;
+  background: var(--panel);
+  color: var(--muted-foreground);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.mango-app .gallery-search:focus-within {
+  border-color: var(--ring);
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(15 29 58 / 12%);
+}
+
+.mango-app .gallery-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+}
+
+.mango-app .gallery-search input::placeholder { color: var(--muted-foreground); opacity: 1; }
+.mango-app .gallery-search input:focus-visible { outline: none; }
+
+.mango-app .gallery-grid {
+  display: grid;
+  max-width: 1160px;
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  gap: 16px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.mango-app .gallery-grid > li { min-width: 0; }
+
+.mango-app .gallery-card {
+  --gallery-accent: #675c9a;
+  --gallery-tint: #e9e6f4;
+  display: flex;
+  width: 100%;
+  min-height: 224px;
+  height: 100%;
+  flex-direction: column;
+  padding: 21px 22px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.mango-app .gallery-card[data-app-theme="mango"] { --gallery-accent: #9a5700; --gallery-tint: #fff1da; }
+.mango-app .gallery-card[data-app-theme="paper"] { --gallery-accent: #78613d; --gallery-tint: #f2eee4; }
+.mango-app .gallery-card[data-app-theme="forest"] { --gallery-accent: #426c50; --gallery-tint: #e7f0e8; }
+.mango-app .gallery-card[data-app-theme="linen"] { --gallery-accent: #984f39; --gallery-tint: #f7e9e2; }
+.mango-app .gallery-card[data-app-theme="studio"] { --gallery-accent: #755092; --gallery-tint: #efe7f5; }
+.mango-app .gallery-card[data-app-theme="mono"] { --gallery-accent: #53627a; --gallery-tint: #edf0f3; }
+
+.mango-app .gallery-card:hover { border-color: var(--gallery-accent); background: color-mix(in srgb, var(--panel) 96%, var(--gallery-tint)); }
+.mango-app .gallery-card:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+
+.mango-app .gallery-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 17px;
+  color: var(--muted-foreground);
+}
+
+.mango-app .gallery-app-mark {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--gallery-accent) 12%, transparent);
+  border-radius: 13px;
+  background: var(--gallery-tint);
+  color: var(--gallery-accent);
+}
+
+.mango-app .gallery-app-mark img { width: 36px; height: 36px; object-fit: contain; }
+.mango-app .gallery-card-top > svg { width: 17px; height: 17px; color: var(--gallery-accent); }
+
+.mango-app .gallery-card h2 {
+  margin: 0 0 6px;
+  color: var(--foreground);
+  font-size: 17px;
+  font-weight: 640;
+  letter-spacing: -.025em;
+  line-height: 1.35;
+}
+
+.mango-app .gallery-card p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0 0 20px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.mango-app .gallery-card footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.mango-app .gallery-status { display: inline-flex; align-items: center; gap: 7px; color: var(--muted-foreground); }
+.mango-app .gallery-status::before { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #8a94a6; content: ""; }
+.mango-app .gallery-status.is-building { color: #805000; }
+.mango-app .gallery-status.is-building::before { background: var(--mango); }
+
+.mango-app .gallery-notice,
+.mango-app .gallery-retention {
+  max-width: 1160px;
+  margin: 22px auto;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.mango-app .gallery-notice[role="alert"] { color: #8b352c; }
+.mango-app .gallery-more { display: flex; min-height: 42px; margin: 24px auto; }
+
+.mango-app .gallery-empty {
+  display: flex;
+  width: min(100%, 480px);
+  min-height: 280px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  margin: 48px auto;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+.mango-app .gallery-empty > svg { width: 30px; height: 30px; color: var(--gallery-accent); }
+.mango-app .gallery-empty h2 { margin: 5px 0 0; color: var(--foreground); font-size: 20px; font-weight: 640; letter-spacing: -.035em; }
+.mango-app .gallery-empty p { max-width: 34ch; margin: 0 0 5px; font-size: 14px; line-height: 1.55; }
+.mango-app .gallery-empty > button { min-height: 44px; }
+.mango-app .gallery-retention { margin-top: 24px; font-size: 12px; }
+
+@media (max-width: 700px) {
+  .mango-app .app-gallery { padding: 24px 16px 36px; }
+  .mango-app .gallery-heading { flex-direction: column; align-items: stretch; gap: 18px; margin-bottom: 22px; }
+  .mango-app .gallery-search { width: 100%; }
+  .mango-app .gallery-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .mango-app .gallery-card { min-height: 202px; padding: 18px; }
+  .mango-app .gallery-card-top { margin-bottom: 13px; }
+  .mango-app .gallery-card p { margin-bottom: 16px; }
+  .mango-app .gallery-empty { min-height: 250px; margin: 28px auto; padding: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mango-app .gallery-card,
+  .mango-app .gallery-search { transition: none; }
+}

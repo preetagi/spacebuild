@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#FAF7F0" />
+  <title>Space Mango — A place for your ideas</title>
+  <link rel="stylesheet" href="../tokens/space-mango.css" />
+  <style>
+    *,*::before,*::after{box-sizing:border-box}
+    body{margin:0}
+    .nav{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:28px 0}
+    .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--sm-space);font-weight:800;font-size:23px;letter-spacing:-.04em}
+    .brand img{width:48px;height:48px;object-fit:contain;border-radius:50%}
+    .navlinks{display:flex;align-items:center;gap:34px}
+    .navlinks a{color:var(--sm-space);text-decoration:none;font-weight:600;font-size:15px}
+    .hero{display:grid;grid-template-columns:1fr 1.05fr;align-items:center;min-height:650px;gap:32px;padding:40px 0 90px}
+    .hero-copy{position:relative;z-index:2}
+    .eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:800;color:var(--sm-body)}
+    .hero h1{font-size:clamp(3.5rem,6.3vw,6.5rem);line-height:.99;letter-spacing:-.06em;margin:20px 0 24px}
+    .hero p{font-size:clamp(1.1rem,1.6vw,1.3rem);line-height:1.6;max-width:39ch;color:var(--sm-body)}
+    .actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:28px}
+    .hero-art{margin:0;align-self:stretch;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:34px;min-width:0}
+    .hero-art img{width:100%;height:100%;min-height:430px;object-fit:cover;object-position:65% center;display:block}
+    .proof{background:var(--sm-white);border-top:1px solid var(--sm-border);padding:58px 0 80px}
+    .proof h2{font-size:clamp(2rem,3.5vw,3.25rem);letter-spacing:-.04em;line-height:1.08;margin:0 0 15px}
+    .proof p{max-width:65ch;color:var(--sm-body);line-height:1.7}
+    .story{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center}
+    .story img{width:100%;display:block;border-radius:20px;border:1px solid var(--sm-border)}
+    .footnote{font-size:13px;color:var(--sm-body)}
+    @media(max-width:780px){
+      .navlinks a:not(.sm-button){display:none}
+      .hero{grid-template-columns:1fr;padding:34px 0 58px;gap:20px;min-height:unset}
+      .hero h1{font-size:clamp(3.2rem,12vw,5.3rem)}
+      .hero-art img{min-height:auto;aspect-ratio:16/9}
+      .story{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body class="sm-page">
+  <header class="sm-container nav">
+    <a href="#top" class="brand"><img src="../assets/illustrations/original-mango-planet.webp" alt=""/>Space Mango</a>
+    <nav class="navlinks" aria-label="Primary">
+      <a href="#why">The idea</a><a href="#how">How it works</a><a href="#how" class="sm-button sm-button-secondary">Explore the idea</a>
+    </nav>
+  </header>
+  <main id="top">
+    <section class="sm-container hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <span class="eyebrow">Your world. Your space.</span>
+        <h1 id="hero-title">Your life doesn't fit in a chat.</h1>
+        <p>Your own space for everything you want to do. A place that takes shape around you, brings your world together, and grows with you.</p>
+        <div class="actions">
+          <a class="sm-button sm-button-primary" href="#how">See how it takes shape</a>
+          <a class="sm-button sm-button-secondary" href="#why">Why we're building this</a>
+        </div>
+      </div>
+      <figure class="hero-art"><img src="../assets/scenes/01-mango-planet-hero.webp" alt="A warm orange mango-shaped planet encircled by a navy orbit above soft clouds" /></figure>
+    </section>
+    <section class="proof" id="why">
+      <div class="sm-container story" id="how">
+        <div>
+          <span class="eyebrow">The shift</span>
+          <h2>Start with what you want.</h2>
+          <p>You shouldn't have to find the right app before you can begin. Describe your idea, give it a space, and keep refining it as the plan changes.</p>
+          <p class="footnote">Illustrative product concept. Show actual current capabilities when publishing a live website.</p>
+        </div>
+        <img src="../assets/scenes/03-idea-to-space.webp" alt="An illustration of a simple idea taking shape into useful task and calendar panels" />
+      </div>
+    </section>
+  </main>
+</body>
+</html>

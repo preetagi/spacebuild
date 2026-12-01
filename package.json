@@ -1,0 +1,120 @@
+{
+  "name": "zero-dom-virtual-layout",
+  "version": "0.2.0",
+  "description": "Compact agent interface, flow, and canvas runtime",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "sideEffects": [
+    "./dist/engine/font-metrics.js"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "graphify": "node scripts/graphify.mjs",
+    "graphify:index": "node scripts/graphify.mjs index",
+    "graphify:setup-codex": "node scripts/graphify.mjs setup-codex",
+    "icons:import": "node scripts/optimize-app-icons.mjs",
+    "clean": "node scripts/clean-dist.js",
+    "build:core": "npm --workspace=@space-mango/spec run build && npm run clean && tsc",
+    "build:web": "npm --workspace=space-mango-web run build",
+    "build": "npm run build:core && npm run build:web",
+    "dev": "(test -f dist/index.js && test -f apps/space-mango-web/dist/index.html || npm run build) && HOST=0.0.0.0 PORT=3000 node apps/fluid-workspace/server.js",
+    "start": "HOST=0.0.0.0 PORT=3000 node apps/fluid-workspace/server.js",
+    "worker": "node apps/fluid-workspace/worker.js",
+    "lint": "npm --workspace=space-mango-web run lint",
+    "test": "npm run build:core && node --test tests/*.test.js",
+    "test:nebula": "node --test apps/fluid-workspace/test/nebula-assistant-t1-t22.test.js",
+    "test:workflow": "node scripts/run-live-user-workflow.mjs",
+    "test:personas": "node scripts/run-nebula-persona-test.mjs",
+    "benchmark": "npm run build:core && node tests/benchmark.js",
+    "chat": "npm run build:core && node examples/chat-server.js",
+    "workspace": "npm run build && node apps/fluid-workspace/server.js",
+    "workspace:web": "npm --workspace=space-mango-web run dev",
+    "test:workspace": "npm --workspace=fluid-interface-workspace test",
+    "experiment:grammar-apps": "npm run build:core && node examples/grammar-app-experiment.mjs",
+    "demo": "node examples/demo.js",
+    "visual": "open examples/visual-test.html",
+    "prepack": "npm run build:core",
+    "smoke:package": "npm run build:core && node_modules/.bin/tsc --ignoreConfig --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext tests/package-consumer.ts && node scripts/package-smoke.js && node scripts/consumer-bundle-smoke.js",
+    "workspace:local": "npm run build && npm --workspace=fluid-interface-workspace run start:local",
+    "test:e2e:v4": "apps/fluid-workspace/node_modules/.bin/playwright test --config=tests/browser/playwright.v4.config.mjs"
+  },
+  "keywords": [
+    "virtual-layout",
+    "zero-dom",
+    "pretext",
+    "layout-sans",
+    "headless",
+    "agent-interface",
+    "declarative-ui"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@chenglou/pretext": "^1.0.0",
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@google/genai": "^3.6.1",
+    "@space-mango/spec": "file:./packages/space-spec",
+    "@types/pg": "^8.23.1",
+    "dotenv": "^18.0.10",
+    "drizzle-kit": "^0.31.11",
+    "drizzle-orm": "^0.45.4",
+    "firebase": "^13.4.0",
+    "firebase-admin": "^14.5.1",
+    "layout-sans": "^0.2.2",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vite-plugin-pwa": "^2.0.0"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "MASTER_DOCUMENTATION.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./flow": {
+      "types": "./dist/flow/index.d.ts",
+      "import": "./dist/flow/index.js"
+    },
+    "./actions": {
+      "types": "./dist/agent/action-capabilities.d.ts",
+      "import": "./dist/agent/action-capabilities.js"
+    },
+    "./worker": {
+      "types": "./dist/engine/layout-worker.d.ts",
+      "import": "./dist/engine/layout-worker.js"
+    },
+    "./interface": {
+      "types": "./dist/interface/index.d.ts",
+      "import": "./dist/interface/index.js"
+    },
+    "./v3": {
+      "types": "./dist/v3/index.d.ts",
+      "import": "./dist/v3/index.js"
+    },
+    "./extensions": {
+      "types": "./dist/extensions/registry.d.ts",
+      "import": "./dist/extensions/registry.js"
+    },
+    "./kits/general": {
+      "types": "./dist/kits/general.d.ts",
+      "import": "./dist/kits/general.js"
+    },
+    "./kits/business": {
+      "types": "./dist/kits/business.d.ts",
+      "import": "./dist/kits/business.js"
+    }
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "suite": "voice-copy",
+  "version": "1.0.0",
+  "description": "Calm-voice and banned-jargon checks against §1.2 locked 8-term vocabulary, <= 2 sentence Nebula replies, and negative leak detection.",
+  "bannedTerms": [
+    "AppSpec",
+    "OpenUI",
+    "Code Mode",
+    "Sub-Agent",
+    "Tiptap",
+    "Smart Stage",
+    "Holo-Table",
+    "Gear 1",
+    "Gear 2",
+    "Whisper",
+    "Production Node",
+    "AI Action Node",
+    "Operator View",
+    "$0 AI cost",
+    "Python Notebook",
+    "Graphiti",
+    "J.A.R.V.I.S",
+    "Copilot",
+    "Orchestrator",
+    "#8A94A6"
+  ],
+  "bannedWholeWords": ["SQL", "RLS"],
+  "bannedPatterns": [
+    "\\bHTTP\\s+(?:4\\d{2}|5\\d{2})\\b",
+    "\\bstatus\\s+code\\s+(?:4\\d{2}|5\\d{2})\\b"
+  ],
+  "cases": [
+    {
+      "id": "vc-01",
+      "surface": "nebula_reply",
+      "expectedPass": true,
+      "maxSentences": 2,
+      "text": "I'm shaping your Home Renovation Space now. Your Cards will appear on your desk as soon as they're ready."
+    },
+    {
+      "id": "vc-02",
+      "surface": "nebula_reply",
+      "expectedPass": true,
+      "maxSentences": 2,
+      "text": "Saved \"Oat milk\" to your Grocery Space. Everything stays synced for everyone with access."
+    },
+    {
+      "id": "vc-03",
+      "surface": "nebula_reply",
+      "expectedPass": true,
+      "maxSentences": 2,
+      "text": "Nebula is taking a short breather right now — your Spaces and Cards work normally meanwhile. Please try again in a moment."
+    },
+    {
+      "id": "vc-04",
+      "surface": "nebula_reply",
+      "expectedPass": true,
+      "maxSentences": 2,
+      "text": "Created a Share link for this Space. Private Cards stay hidden for guests."
+    },
+    {
+      "id": "vc-05",
+      "surface": "nebula_reply",
+      "expectedPass": true,
+      "maxSentences": 2,
+      "text": "Removed that preference from your memory. Tell me anytime if you want to save something new."
+    },
+    {
+      "id": "vc-06",
+      "surface": "empty_state",
+      "expectedPass": true,
+      "maxSentences": 2,
+      "text": "No entries yet. Use + Add whenever you're ready to log your first item."
+    },
+    {
+      "id": "vc-07",
+      "surface": "error_state",
+      "expectedPass": true,
+      "maxSentences": 2,
+      "text": "That interactive Card couldn't be created safely. Try describing the calculator or timer you want in plain words."
+    },
+    {
+      "id": "vc-08",
+      "surface": "companion_disclosure",
+      "expectedPass": true,
+      "maxSentences": 2,
+      "text": "Virtual companion · not a clinician or advisor. Here to celebrate your daily check-ins."
+    },
+    {
+      "id": "vc-09",
+      "surface": "share_remix",
+      "expectedPass": true,
+      "maxSentences": 2,
+      "text": "Make it yours to start your own private copy of this Space. Your changes won't affect the original."
+    },
+    {
+      "id": "vc-10",
+      "surface": "rate_limit",
+      "expectedPass": true,
+      "maxSentences": 2,
+      "text": "You've reached today's Nebula chat limit, so let's pause here for a bit. Your Spaces, Cards, and notes keep working normally."
+    },
+    {
+      "id": "vc-neg-01",
+      "surface": "negative_jargon",
+      "expectedPass": false,
+      "maxSentences": 2,
+      "text": "Your AppSpec was compiled by a Sub-Agent."
+    },
+    {
+      "id": "vc-neg-02",
+      "surface": "negative_jargon",
+      "expectedPass": false,
+      "maxSentences": 2,
+      "text": "Running Code Mode over SQL with RLS enabled."
+    },
+    {
+      "id": "vc-neg-03",
+      "surface": "negative_jargon",
+      "expectedPass": false,
+      "maxSentences": 2,
+      "text": "Ask J.A.R.V.I.S in Whisper mode."
+    },
+    {
+      "id": "vc-neg-04",
+      "surface": "negative_http_leak",
+      "expectedPass": false,
+      "maxSentences": 2,
+      "text": "Request failed with HTTP 403."
+    },
+    {
+      "id": "vc-neg-05",
+      "surface": "negative_http_leak",
+      "expectedPass": false,
+      "maxSentences": 2,
+      "text": "Backend returned status code 500."
+    },
+    {
+      "id": "vc-neg-06",
+      "surface": "negative_sentence_cap",
+      "expectedPass": false,
+      "maxSentences": 2,
+      "text": "First sentence here. Second sentence here. Third sentence is too verbose."
+    }
+  ]
+}

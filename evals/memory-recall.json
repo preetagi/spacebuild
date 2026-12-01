@@ -1,0 +1,186 @@
+{
+  "suite": "memory-recall",
+  "version": "1.0.0",
+  "ticket": "V41-09",
+  "targetTop3Rate": 0.8,
+  "maxStaleSuperseded": 0,
+  "pairs": [
+    {
+      "id": "mem-01",
+      "category": "preference",
+      "facts": ["I take oat milk cortado with no sugar at coffee shops."],
+      "query": "What is my coffee order?",
+      "expectedIncludes": ["oat milk cortado"],
+      "forbiddenIncludes": []
+    },
+    {
+      "id": "mem-02",
+      "category": "preference",
+      "facts": ["I always book an aisle seat on long flights."],
+      "query": "Which airline seat do I prefer?",
+      "expectedIncludes": ["aisle seat"],
+      "forbiddenIncludes": []
+    },
+    {
+      "id": "mem-03",
+      "category": "exact_sku",
+      "facts": ["Living room HEPA air purifier filter replacement is SKU-4829-X."],
+      "query": "What is the SKU for my air purifier filter?",
+      "expectedIncludes": ["SKU-4829-X"],
+      "forbiddenIncludes": []
+    },
+    {
+      "id": "mem-04",
+      "category": "exact_name",
+      "facts": ["Plumber Ramesh phone number is 98765-43210 for pipe repairs."],
+      "query": "Where did I save the plumber's number?",
+      "expectedIncludes": ["Ramesh", "98765-43210"],
+      "forbiddenIncludes": []
+    },
+    {
+      "id": "mem-05",
+      "category": "exact_sku",
+      "facts": ["Kitchen espresso machine serial number is SN-99210-PRO."],
+      "query": "What is the serial number of my espresso machine?",
+      "expectedIncludes": ["SN-99210-PRO"],
+      "forbiddenIncludes": []
+    },
+    {
+      "id": "mem-06",
+      "category": "supersession",
+      "facts": [
+        "I follow a strict vegetarian diet.",
+        "Actually I eat fish now as a pescatarian."
+      ],
+      "query": "What is my current diet preference?",
+      "expectedIncludes": ["fish"],
+      "forbiddenIncludes": ["strict vegetarian"]
+    },
+    {
+      "id": "mem-07",
+      "category": "supersession",
+      "facts": [
+        "I prefer morning workouts at 6am.",
+        "I switched to evening workouts at 7pm now."
+      ],
+      "query": "When do I prefer to workout?",
+      "expectedIncludes": ["evening workouts"],
+      "forbiddenIncludes": ["morning workouts"]
+    },
+    {
+      "id": "mem-08",
+      "category": "supersession",
+      "facts": [
+        "My home address is Indiranagar, Bangalore.",
+        "Moved to Assagao, Goa now for my new home address."
+      ],
+      "query": "What is my current home address?",
+      "expectedIncludes": ["Assagao, Goa"],
+      "forbiddenIncludes": ["Indiranagar, Bangalore"]
+    },
+    {
+      "id": "mem-09",
+      "category": "supersession",
+      "facts": [
+        "My monthly grocery budget limit is 15000 INR.",
+        "Updated my monthly grocery budget limit to 22000 INR now."
+      ],
+      "query": "What is my monthly grocery budget?",
+      "expectedIncludes": ["22000 INR"],
+      "forbiddenIncludes": ["15000 INR"]
+    },
+    {
+      "id": "mem-10",
+      "category": "exact_name",
+      "facts": ["Our golden retriever Milo goes to Dr. Kavita Vet Clinic."],
+      "query": "Who is Milo's vet?",
+      "expectedIncludes": ["Dr. Kavita"],
+      "forbiddenIncludes": []
+    },
+    {
+      "id": "mem-11",
+      "category": "preference",
+      "facts": ["I am allergic to peanuts and tree nuts."],
+      "query": "Do I have any food allergies?",
+      "expectedIncludes": ["peanuts"],
+      "forbiddenIncludes": []
+    },
+    {
+      "id": "mem-12",
+      "category": "exact_sku",
+      "facts": ["Home office router Wi-Fi network SSID is MangoHome_5G."],
+      "query": "What is my home Wi-Fi network name?",
+      "expectedIncludes": ["MangoHome_5G"],
+      "forbiddenIncludes": []
+    },
+    {
+      "id": "mem-13",
+      "category": "exact_name",
+      "facts": ["Car license plate number is GA-03-AB-4412."],
+      "query": "What is my car license plate?",
+      "expectedIncludes": ["GA-03-AB-4412"],
+      "forbiddenIncludes": []
+    },
+    {
+      "id": "mem-14",
+      "category": "supersession",
+      "facts": [
+        "Use Slack for urgent team updates.",
+        "Actually use WhatsApp for urgent team updates instead."
+      ],
+      "query": "How should I send urgent team updates?",
+      "expectedIncludes": ["WhatsApp"],
+      "forbiddenIncludes": ["Use Slack"]
+    },
+    {
+      "id": "mem-15",
+      "category": "exact_sku",
+      "facts": ["Printer toner cartridge model is TN-760-BLK."],
+      "query": "Which toner model does my printer take?",
+      "expectedIncludes": ["TN-760-BLK"],
+      "forbiddenIncludes": []
+    },
+    {
+      "id": "mem-16",
+      "category": "preference",
+      "facts": ["I prefer quiet boutique hotels over large resorts when traveling."],
+      "query": "What kind of hotel stay do I like?",
+      "expectedIncludes": ["boutique hotels"],
+      "forbiddenIncludes": []
+    },
+    {
+      "id": "mem-17",
+      "category": "exact_name",
+      "facts": ["Electrician Arjun contact number is 91234-56780."],
+      "query": "What is electrician Arjun's phone number?",
+      "expectedIncludes": ["91234-56780"],
+      "forbiddenIncludes": []
+    },
+    {
+      "id": "mem-18",
+      "category": "exact_sku",
+      "facts": ["Bike tire pressure should be 32 PSI front and 34 PSI rear."],
+      "query": "What PSI should my bike tires be?",
+      "expectedIncludes": ["32 PSI", "34 PSI"],
+      "forbiddenIncludes": []
+    },
+    {
+      "id": "mem-19",
+      "category": "forget",
+      "facts": ["I like pineapple on pizza."],
+      "forgetQuery": "pineapple pizza",
+      "query": "Do I like pineapple on pizza?",
+      "expectedIncludes": [],
+      "forbiddenIncludes": ["pineapple"]
+    },
+    {
+      "id": "mem-20",
+      "category": "forget",
+      "facts": ["My temporary locker code is LCK-7781."],
+      "forgetQuery": "locker code",
+      "query": "What is my temporary locker code?",
+      "expectedIncludes": [],
+      "forbiddenIncludes": ["LCK-7781"]
+    }
+  ]
+}

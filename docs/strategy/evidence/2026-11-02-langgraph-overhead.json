@@ -1,0 +1,21 @@
+{
+  "recorded_at": "2026-11-02T00:11:23.788Z",
+  "node": "v20.12.1",
+  "fixture": "mock connector; zero resources; calendar disconnected; local PostgreSQL; completed HTTP JSON response including activation/checkpoint; browser rendering excluded",
+  "samples": 20,
+  "firstRequestMs": {
+    "direct": 69.7235,
+    "langgraph": 100.61737500000004
+  },
+  "results": {
+    "direct": {
+      "p50Ms": 6.191290999999978,
+      "p95Ms": 8.640250000000037
+    },
+    "langgraph": {
+      "p50Ms": 38.79441700000007,
+      "p95Ms": 56.969250000000045
+    }
+  },
+  "liveModelMeasured": false
+}

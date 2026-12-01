@@ -1,0 +1,404 @@
+{
+  "date": "2026-11-06",
+  "experiment": "live-surface-generation-first-pass",
+  "prompt": "Build a simple plant-care journal. Track each plant name and room, watering date, care notes, and show which plants need attention. Let me add and update plants.",
+  "keySource": "apps/fluid-workspace/.env.local; value intentionally omitted",
+  "externalActionsExecuted": false,
+  "successfulProposals": 3,
+  "attempts": [
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "mode": "tools",
+      "status": "deadline",
+      "deadlineMs": 20000,
+      "details": "No proposal returned before the configured deadline."
+    },
+    {
+      "model": "cohere/north-mini-code:free",
+      "mode": "tools",
+      "status": "provider-error",
+      "generationMs": 4149,
+      "finishReason": "error",
+      "usage": {
+        "promptTokens": 2784,
+        "completionTokens": 738,
+        "reasoningTokens": 474,
+        "reportedCost": 0
+      }
+    },
+    {
+      "model": "google/gemma-4-26b-a4b-it:free",
+      "mode": "tools",
+      "status": "http-400",
+      "generationMs": 974,
+      "details": "The current endpoint did not accept the tool request."
+    },
+    {
+      "model": "openrouter/free",
+      "mode": "schema",
+      "resolvedModel": "nvidia/nemotron-3.5-super-vl:free",
+      "status": "deadline",
+      "deadlineMs": 30000
+    },
+    {
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "mode": "schema",
+      "status": "output-limit",
+      "generationMs": 7222,
+      "completionTokenLimit": 4000,
+      "usage": {
+        "promptTokens": 1526,
+        "completionTokens": 4000,
+        "reasoningTokens": 3017,
+        "reportedCost": 0
+      }
+    },
+    {
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "mode": "schema",
+      "completionTokenLimit": 7000,
+      "status": "http-429",
+      "generationMs": 2062
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "mode": "tools",
+      "status": "deadline",
+      "deadlineMs": 30000,
+      "details": "A full 30-second attempt returned no proposal."
+    },
+    {
+      "model": "xingchen-agi/xing4.0-29b-a4b:free",
+      "mode": "schema",
+      "status": "http-429",
+      "details": "The provider rate-limited the request."
+    },
+    {
+      "model": "liquid/lfm-2.5-2.6b:free",
+      "mode": "schema",
+      "generationFormat": "task",
+      "reasoningEffort": "none",
+      "status": "http-400",
+      "generationMs": 362,
+      "details": "OpenRouter rejected the request; current public catalog metadata marks reasoning as mandatory for this model."
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "mode": "tools",
+      "generationFormat": "task",
+      "reasoningEffort": "none",
+      "status": "deadline",
+      "deadlineMs": 30000,
+      "generationMs": 29841,
+      "completionTokenLimit": 1800,
+      "details": "The catalog-supported no-reasoning request still returned no proposal before the deadline."
+    },
+    {
+      "model": "recursive/flint-v1.0:free",
+      "mode": "json_object",
+      "generationFormat": "task",
+      "completionTokenLimit": 3000,
+      "status": "output-limit",
+      "finishReason": "length",
+      "usage": {
+        "promptTokens": 1453,
+        "completionTokens": 3000,
+        "reasoningTokens": 3561,
+        "reportedCost": 0
+      },
+      "details": "Response was incomplete JSON and did not compile as a TaskSpec."
+    },
+    {
+      "model": "recursive/flint-v1.0:free",
+      "mode": "json_object",
+      "generationFormat": "task",
+      "completionTokenLimit": 7000,
+      "status": "deadline",
+      "deadlineMs": 30000,
+      "details": "The request returned no complete proposal before the deadline."
+    },
+    {
+      "model": "recursive/flint-v1.0:free",
+      "mode": "json_object",
+      "generationFormat": "task",
+      "completionTokenLimit": 12000,
+      "deadlineMs": 90000,
+      "status": "accepted",
+      "finishReason": "stop",
+      "usage": {
+        "promptTokens": 1453,
+        "completionTokens": 6475,
+        "reasoningTokens": 7094,
+        "reportedCost": 0
+      },
+      "compilation": {
+        "format": "TaskSpec",
+        "resources": 1,
+        "screens": 3
+      },
+      "details": "Non-streaming probe returned a complete JSON TaskSpec that passed the host compiler."
+    },
+    {
+      "model": "recursive/flint-v1.0:free",
+      "mode": "json",
+      "generationFormat": "task",
+      "completionTokenLimit": 12000,
+      "deadlineMs": 90000,
+      "status": "response-limit",
+      "generationMs": 44640,
+      "transportLimitBytes": 2097152,
+      "details": "The streaming request exceeded the host response limit while reasoning was included in the stream."
+    },
+    {
+      "model": "recursive/flint-v1.0:free",
+      "mode": "json",
+      "generationFormat": "task",
+      "completionTokenLimit": 12000,
+      "deadlineMs": 90000,
+      "status": "accepted",
+      "finishReason": "stop",
+      "generationMs": 59653,
+      "usage": {
+        "prompt_tokens": 1464,
+        "completion_tokens": 9868,
+        "total_tokens": 11332,
+        "reasoning_tokens": 11083,
+        "reported_cost": 0
+      },
+      "compilation": {
+        "format": "TaskSpec",
+        "resources": 1,
+        "screens": 3
+      },
+      "reasoningExcludedFromResponse": true,
+      "details": "The actual proposeFlow streaming path returned a complete TaskSpec after the adapter excluded reasoning from the response; the host compiled it."
+    },
+    {
+      "model": "recursive/flint-v1.0:free",
+      "mode": "json",
+      "generationFormat": "task",
+      "status": "accepted-and-rendered",
+      "uiPath": "/",
+      "screenshot": "output/playwright/space-mango-recursive-flint.png",
+      "metrics": {
+        "providerMs": 26578,
+        "validationMs": 10,
+        "renderMs": 25,
+        "totalMs": 26905
+      },
+      "compilation": {
+        "format": "TaskSpec",
+        "resources": 1,
+        "screens": 3
+      },
+      "details": "The existing root workspace UI created a temporary session, rendered the app, cleared the visible key field, and reported no browser page errors."
+    }
+  ],
+  "limits": [
+    "Sixteen bounded live requests used one low-risk plant-care prompt; three produced a TaskSpec that passed the host compiler, but the generated apps were semantically partial.",
+    "The actual root workspace UI rendered one temporary CRUD app. It did not demonstrate full V2 SurfaceProposal generation or arbitrary-app coverage.",
+    "A separate five-prompt batch hung before writing results and is excluded from the attempt count.",
+    "The reported zero provider costs are from OpenRouter usage payloads for free-model responses; rate limits and provider availability still apply.",
+    "These results do not establish that all listed models or prompts fail."
+  ],
+  "modelCapabilitySnapshot": {
+    "model": "recursive/flint-v1.0:free",
+    "catalogPricing": {
+      "prompt": "0",
+      "completion": "0"
+    },
+    "reasoning": {
+      "mandatory": true
+    },
+    "supportedParameters": [
+      "include_reasoning",
+      "logprobs",
+      "max_tokens",
+      "reasoning",
+      "response_format",
+      "seed",
+      "stop",
+      "temperature",
+      "tools",
+      "top_logprobs",
+      "top_p"
+    ],
+    "supportsStructuredOutputs": false,
+    "supportsToolChoice": false
+  },
+  "dateRange": "2026-11-06 through 2026-11-07",
+  "semanticCoverage": {
+    "result": "partial",
+    "missingIntent": "The request asked to show which plants need attention.",
+    "gap": "The generated TaskSpec included plant name, room, watering date, and care notes with list/get/create/update operations, but no due-date criterion, attention report, or clarification request.",
+    "assessment": "Schema-valid CRUD generation is not a semantic pass for the whole prompt."
+  },
+  "compiledTaskSpecOutput": {
+    "name": "plant_care",
+    "summary": "Plant care journal to track plant names, rooms, watering dates, and care notes, and identify plants needing attention; supports adding and updating plants.",
+    "document": {
+      "format": "agent-interface-flow",
+      "version": 2,
+      "id": "flow_9dc2843f2b51440da5af",
+      "defaultBranch": "main",
+      "branches": {
+        "main": "rev_mw5b8j9p_v286sl"
+      },
+      "revisions": [
+        {
+          "id": "rev_mw5b8j9p_v286sl",
+          "parentIds": [],
+          "createdAt": "2026-11-06T18:30:49.741Z",
+          "summary": "Plant care journal to track plant names, rooms, watering dates, and care notes, and identify plants needing attention; supports adding and updating plants.",
+          "screens": {
+            "plant_care.create": {
+              "id": "plant_care.create",
+              "title": "Add Plant Care Journal",
+              "intent": "card-[ heading-'Add Plant Care Journal';1 input-'Plant Name';plant_name;text input-'Room';room;text input-'Watering Date (YYYY-MM-DD)';watering_date;date input-'Care Notes';care_notes;text row-[ button-'Save';plant_care.create;primary button-'Cancel';nav.plant_care.list;secondary ] ]"
+            },
+            "plant_care.list": {
+              "id": "plant_care.list",
+              "title": "Plant Care Journal",
+              "intent": "card-[ heading-'Plant Care Journal';1 search-'Search';_query;viewModel.plant_care;'plant_name,room,watering_date,care_notes' table-'Plant Care Journal';viewModel.plant_care;'plant_name,room,watering_date,care_notes' row-[ button-'Refresh';plant_care.list;secondary button-'Add record';nav.plant_care.create;secondary button-'Open selected record';plant_care.get;secondary ]  ]"
+            },
+            "plant_care.detail": {
+              "id": "plant_care.detail",
+              "title": "Plant Care Journal record",
+              "intent": "card-[ heading-'Plant Care Journal record';1 input-'Plant Name';plant_name;text input-'Room';room;text input-'Watering Date (YYYY-MM-DD)';watering_date;date input-'Care Notes';care_notes;text row-[ button-'Save changes';plant_care.update;primary button-'Back';nav.plant_care.list;secondary ] ]"
+            }
+          },
+          "routes": [
+            {
+              "from": "plant_care.list",
+              "event": "nav.plant_care.create",
+              "to": "plant_care.create"
+            },
+            {
+              "from": "plant_care.list",
+              "event": "plant_care.get.succeeded",
+              "to": "plant_care.detail"
+            },
+            {
+              "from": "plant_care.create",
+              "event": "plant_care.create.succeeded",
+              "to": "plant_care.list"
+            },
+            {
+              "from": "plant_care.create",
+              "event": "nav.plant_care.list",
+              "to": "plant_care.list"
+            },
+            {
+              "from": "plant_care.detail",
+              "event": "plant_care.update.succeeded",
+              "to": "plant_care.list"
+            },
+            {
+              "from": "plant_care.detail",
+              "event": "nav.plant_care.list",
+              "to": "plant_care.list"
+            }
+          ]
+        }
+      ]
+    },
+    "entities": [
+      {
+        "name": "plant_care",
+        "label": "Plant Care Journal",
+        "fields": [
+          {
+            "name": "plant_name",
+            "label": "Plant Name",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "room",
+            "label": "Room",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "watering_date",
+            "label": "Watering Date",
+            "type": "date",
+            "required": true
+          },
+          {
+            "name": "care_notes",
+            "label": "Care Notes",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    ],
+    "actionBindings": [
+      {
+        "event": "plant_care.list",
+        "operation": "list",
+        "entity": "plant_care"
+      },
+      {
+        "event": "nav.plant_care.create",
+        "operation": "none"
+      },
+      {
+        "event": "plant_care.get",
+        "operation": "get",
+        "entity": "plant_care"
+      },
+      {
+        "event": "plant_care.create",
+        "operation": "create",
+        "entity": "plant_care"
+      },
+      {
+        "event": "nav.plant_care.list",
+        "operation": "none"
+      },
+      {
+        "event": "plant_care.update",
+        "operation": "update",
+        "entity": "plant_care"
+      }
+    ]
+  },
+  "fullSurfaceTrial": {
+    "date": "2026-11-07",
+    "model": "recursive/flint-v1.0:free",
+    "mode": "json",
+    "generationFormat": "surface",
+    "uiPath": "/assistant",
+    "status": "failed-output-limit",
+    "hostHttpStatus": 502,
+    "providerHttpStatus": 200,
+    "finishReason": "length",
+    "request": {
+      "promptChars": 10951,
+      "schemaChars": 4117,
+      "maxTokens": 12000,
+      "deadlineMs": 180000,
+      "schemaTransport": "prompt"
+    },
+    "timings": {
+      "generationMs": 70382.76,
+      "preflightMs": 337.91,
+      "validationMs": 0
+    },
+    "usage": {
+      "promptTokens": 2610,
+      "completionTokens": 12000,
+      "totalTokens": 14610,
+      "reasoningTokens": 13125,
+      "cost": 0
+    },
+    "proposalReturned": false,
+    "screensRendered": 0,
+    "pageErrors": 0,
+    "screenshot": "output/playwright/space-mango-flint-surface.png",
+    "responseRecord": "output/live-app-generation/recursive-flint-surface-ui.json",
+    "details": "The approved central assistant call reached the provider, which exhausted the completion budget before returning a complete SurfaceProposal. The host validated no proposal and created no app."
+  }
+}

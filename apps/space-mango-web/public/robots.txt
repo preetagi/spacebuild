@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://space-mango-workspace.vercel.app/sitemap.xml

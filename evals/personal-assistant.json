@@ -1,0 +1,111 @@
+{
+  "suite": "personal-assistant",
+  "version": "1.0.0",
+  "description": "10 cross-Space briefing, memory recall/supersession/forget, connector read, doc lookup, and coaching cases with 0 spurious create_space builds.",
+  "cases": [
+    {
+      "id": "pa-01",
+      "category": "briefing",
+      "userText": "how's the build going?",
+      "activeSpace": true,
+      "runningJob": true,
+      "expected": {
+        "spuriousBuilds": 0,
+        "replyIncludesAny": ["running", "build", "shaping", "active", "job"]
+      }
+    },
+    {
+      "id": "pa-02",
+      "category": "memory_remember",
+      "userText": "remember that I prefer morning workouts",
+      "activeSpace": false,
+      "expected": {
+        "spuriousBuilds": 0,
+        "replyIncludesAny": ["saved to your memory", "morning workouts"]
+      }
+    },
+    {
+      "id": "pa-03",
+      "category": "memory_supersede",
+      "userText": "actually I prefer evening workouts now",
+      "activeSpace": false,
+      "seedMemory": "I prefer morning workouts",
+      "expected": {
+        "spuriousBuilds": 0,
+        "replyIncludesAny": ["saved to your memory", "evening workouts"]
+      }
+    },
+    {
+      "id": "pa-04",
+      "category": "memory_forget",
+      "userText": "forget my preference",
+      "activeSpace": false,
+      "seedMemory": "I prefer evening workouts",
+      "expected": {
+        "spuriousBuilds": 0,
+        "replyIncludesAny": ["removed", "memory"]
+      }
+    },
+    {
+      "id": "pa-05",
+      "category": "connector_read",
+      "userText": "what connectors are available?",
+      "activeSpace": false,
+      "expected": {
+        "spuriousBuilds": 0,
+        "replyIncludesAny": ["tools", "google workspace", "connected"]
+      }
+    },
+    {
+      "id": "pa-06",
+      "category": "connector_read",
+      "userText": "is my google calendar connected?",
+      "activeSpace": false,
+      "expected": {
+        "spuriousBuilds": 0,
+        "replyIncludesAny": ["google", "tools", "connected"]
+      }
+    },
+    {
+      "id": "pa-07",
+      "category": "record_lookup",
+      "userText": "how many items are in this space?",
+      "activeSpace": true,
+      "expected": {
+        "spuriousBuilds": 0,
+        "replyIncludesAny": ["item", "record", "space", "total", "found", "there"]
+      }
+    },
+    {
+      "id": "pa-08",
+      "category": "doc_lookup",
+      "userText": "summarize what's in my notes",
+      "activeSpace": true,
+      "seedDoc": true,
+      "expected": {
+        "spuriousBuilds": 0,
+        "replyIncludesAny": ["note", "summary", "doc", "here", "empty", "inventory", "eval"]
+      }
+    },
+    {
+      "id": "pa-09",
+      "category": "coaching",
+      "userText": "hello",
+      "activeSpace": false,
+      "expected": {
+        "spuriousBuilds": 0,
+        "replyIncludesAny": ["help", "spaces", "build"]
+      }
+    },
+    {
+      "id": "pa-10",
+      "category": "coaching",
+      "userText": "thanks, looks great!",
+      "activeSpace": true,
+      "expected": {
+        "spuriousBuilds": 0,
+        "replyIncludesAny": ["here", "space", "add", "check", "reshape"]
+      }
+    }
+  ]
+}

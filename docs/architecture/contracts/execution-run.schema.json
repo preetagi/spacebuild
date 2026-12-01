@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flow.example/spec/resource/1/execution-run.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^run_[A-Za-z0-9_-]{8,64}$"
+    },
+    "scope": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/scope"
+    },
+    "owner_actor_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^usr_[A-Za-z0-9_-]{8,64}$"
+    },
+    "record_version": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/version"
+    },
+    "objective": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "running",
+        "waiting",
+        "succeeded",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "resource_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/resource_ref"
+      },
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^stp_[A-Za-z0-9_-]{8,64}$"
+          },
+          "operation": {
+            "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/pin"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "running",
+              "waiting",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "outcome_unknown"
+            ]
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "pattern": "^stp_[A-Za-z0-9_-]{8,64}$"
+            },
+            "maxItems": 16,
+            "uniqueItems": true
+          },
+          "invocation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^inv_[A-Za-z0-9_-]{8,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "operation",
+          "status",
+          "depends_on",
+          "invocation_id"
+        ]
+      },
+      "maxItems": 32,
+      "minItems": 1
+    },
+    "updated_at": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/instant"
+    }
+  },
+  "required": [
+    "id",
+    "scope",
+    "owner_actor_id",
+    "record_version",
+    "objective",
+    "status",
+    "resource_refs",
+    "steps",
+    "updated_at"
+  ]
+}

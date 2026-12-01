@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Interface V2 Lab</title>
+  <style>
+    :root { color-scheme: dark; font: 14px/1.5 Inter, system-ui, sans-serif; background: #0d1117; color: #e6edf3; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 720px; height: 100vh; display: grid; grid-template-rows: auto auto 1fr auto; }
+    header { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #30363d; background: #161b22; }
+    h1 { margin: 0; font-size: 17px; white-space: nowrap; }
+    header label { display: flex; align-items: center; gap: 6px; color: #9da7b3; font-size: 12px; }
+    input, select, textarea, button { color: #e6edf3; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; font: inherit; }
+    header input, header select { height: 32px; padding: 5px 8px; }
+    #key { width: 220px; }
+    #model { width: 310px; }
+    button { padding: 7px 11px; cursor: pointer; background: #238636; border-color: #2ea043; }
+    button:disabled { opacity: .55; cursor: wait; }
+    #key-status { color: #7ee787; font-size: 12px; }
+    .hint { padding: 6px 18px; color: #9da7b3; border-bottom: 1px solid #21262d; font-size: 12px; }
+    main { display: grid; min-height: 0; grid-template-columns: minmax(280px, .78fr) minmax(560px, 1.22fr); }
+    .chat { display: grid; min-height: 0; grid-template-rows: 1fr auto; border-right: 1px solid #30363d; }
+    #messages { padding: 14px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+    .message { padding: 10px 12px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .message.user { background: #172b4d; align-self: flex-end; max-width: 90%; }
+    .message.assistant { background: #161b22; border: 1px solid #30363d; align-self: stretch; }
+    .message.error { color: #ff7b72; border-color: #f85149; }
+    .composer { border-top: 1px solid #30363d; padding: 10px; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    textarea { resize: vertical; min-height: 62px; max-height: 180px; padding: 9px; }
+    .outputs { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto 1fr auto; }
+    .tabs { display: flex; gap: 6px; align-items: center; padding: 9px 12px; border-bottom: 1px solid #30363d; }
+    .tabs button { background: #21262d; border-color: #30363d; }
+    .tabs button.active { background: #1f6feb; border-color: #388bfd; }
+    .tabs span { color: #9da7b3; margin-left: auto; font-size: 12px; }
+    .panels { min-height: 0; display: grid; grid-template-columns: 1fr 1fr; }
+    .panel { display: grid; min-width: 0; min-height: 0; grid-template-rows: 32px 1fr; }
+    .panel + .panel { border-left: 1px solid #30363d; }
+    .panel h2 { margin: 0; padding: 6px 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #9da7b3; border-bottom: 1px solid #21262d; }
+    .code-view { overflow: auto; padding: 10px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, SFMono-Regular, monospace; }
+    textarea.code-view { width: 100%; height: 100%; resize: none; color: #e6edf3; background: #0d1117; border: 0; border-radius: 0; }
+    .intent-editor { min-height: 0; display: grid; grid-template-rows: 1fr auto; }
+    .intent-editor button { margin: 8px; justify-self: start; }
+    .preview-wrap { background: #fff; overflow: auto; min-height: 0; }
+    iframe { display: block; border: 0; width: 100%; min-height: 100%; background: white; }
+    #canvas { display: block; background: #0d1117; max-width: 100%; height: auto; }
+    #metrics { min-height: 40px; padding: 8px 12px; border-top: 1px solid #30363d; color: #9da7b3; font: 11px/1.45 ui-monospace, monospace; white-space: pre-wrap; }
+    #accessibility-bridge { position: fixed; left: -10000px; top: 0; width: 1px; height: 1px; overflow: hidden; }
+    details { padding: 0 18px 8px; color: #9da7b3; font-size: 12px; }
+    details pre { max-height: 160px; overflow: auto; white-space: pre-wrap; color: #c9d1d9; }
+    @media (max-width: 950px) { body { min-width: 0; height: auto; min-height: 100vh; grid-template-rows: auto auto 1fr auto; } header { flex-wrap: wrap; } main { grid-template-columns: 1fr; grid-template-rows: minmax(300px, 40vh) minmax(650px, 1fr); } .chat { border-right: 0; border-bottom: 1px solid #30363d; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Agent Interface V2 Lab</h1>
+    <label>OpenRouter key <input id="key" type="password" autocomplete="off" placeholder="Paste key for this tab only"></label>
+    <button id="clear-key" type="button">Clear</button>
+    <label>Model <input id="model" value="nvidia/nemotron-3-ultra-550b-a55b:free" autocomplete="off"></label>
+    <span id="key-status">No key set</span>
+  </header>
+  <div class="hint">Each prompt asks the agent for both HTML/CSS and V2 intent. The intent is validated, then rendered by FlowRuntime + Canvas.</div>
+  <main>
+    <section class="chat">
+      <div id="messages" aria-live="polite"></div>
+      <form id="composer" class="composer">
+        <textarea id="prompt" placeholder="Describe the interface you need… (e.g. Make a customer search and review screen)"></textarea>
+        <div style="display:grid;gap:6px"><button id="send" type="submit">Send</button><button id="sample" type="button" style="background:#30363d;border-color:#484f58">Try sample</button></div>
+      </form>
+    </section>
+    <section class="outputs">
+      <div class="tabs">
+        <button class="active" type="button" data-tab="preview">Preview</button>
+        <button type="button" data-tab="code">HTML/CSS source</button>
+        <button type="button" data-tab="intent">Intent source</button>
+        <span id="render-status">Waiting for a prompt</span>
+      </div>
+      <div class="panels">
+        <section class="panel" id="code-panel"><h2>Agent generated HTML/CSS — sandboxed</h2><pre class="code-view" id="code"></pre></section>
+        <section class="panel" id="intent-panel"><h2>V2 screen intent</h2><div class="intent-editor"><textarea class="code-view" id="intent" spellcheck="false" aria-label="V2 screen intent"></textarea><button id="render-intent" type="button">Render flow</button></div></section>
+        <section class="panel" id="html-preview"><h2>DOM code preview</h2><div class="preview-wrap"><iframe id="html-frame" sandbox="allow-same-origin" title="Sandboxed generated HTML"></iframe></div></section>
+        <section class="panel" id="canvas-preview"><h2>FlowRuntime Canvas preview</h2><div class="preview-wrap"><canvas id="canvas" width="420" height="760"></canvas></div></section>
+      </div>
+      <div id="metrics">Generation and render timings will appear here.</div>
+    </section>
+  </main>
+  <div id="accessibility-bridge" aria-label="Screen reader and input controls"></div>
+  <details><summary>V2 grammar and agent contract sent with each request</summary><pre id="grammar"></pre></details>
+
+  <script type="importmap">
+    { "imports": {
+      "layout-sans": "/node_modules/layout-sans/dist/index.js",
+      "@chenglou/pretext": "/node_modules/@chenglou/pretext/dist/layout.js"
+    } }
+  </script>
+  <script type="module">
+    import { LAYOUT_AGENT_DUAL_OUTPUT_PROMPT } from '../dist/agent/prompt.js';
+    import { AgentOutputValidator } from '../dist/agent/validator.js';
+    import { FlowRuntime } from '../dist/flow/runtime.js';
+    import { InterfaceRuntime } from '../dist/interface/runtime.js';
+    import { ActionCapabilityRegistry } from '../dist/agent/action-capabilities.js';
+    import { GENERAL_APP_KIT } from '../dist/kits/general.js';
+    import { BUSINESS_APP_KIT } from '../dist/kits/business.js';
+
+    const $ = (selector) => document.querySelector(selector);
+    const messagesEl = $('#messages');
+    const keyInput = $('#key');
+    let apiKey = '';
+    const actionCapabilities = new ActionCapabilityRegistry();
+    for (const name of ['customer.create', 'customer.save', 'customer.cancel', 'dialog.close']) actionCapabilities.register(name);
+    const labPrompt = `${LAYOUT_AGENT_DUAL_OUTPUT_PROMPT}\n\nAUTHORIZED ACTIONS\nUse only these registered event names: customer.create, customer.save, customer.cancel, dialog.close. If another action is needed, ask the host instead of inventing a name.\n\nHOST TEST DATA\nThe host viewModel includes customers, accounts, orders, products, and items arrays with sample records, plus searchQuery. Button actions are emitted as named events; no application APIs are connected.`;
+    const conversation = [{ role: 'system', content: labPrompt }];
+    $('#grammar').textContent = labPrompt;
+    const elapsed = (start) => performance.now() - start;
+    const htmlFrame = $('#html-frame');
+    const flowCanvas = $('#canvas');
+    const flowContext = flowCanvas.getContext('2d');
+    let activeFlowRuntime = null;
+    const flowViewModel = {
+      customers: [
+        { name: 'Ada Lovelace', plan: 'Enterprise', status: 'Active' },
+        { name: 'Grace Hopper', plan: 'Team', status: 'Review' },
+        { name: 'Katherine Johnson', plan: 'Starter', status: 'Active' }
+      ],
+      accounts: [
+        { name: 'Ada Lovelace', plan: 'Enterprise', status: 'Active' },
+        { name: 'Grace Hopper', plan: 'Team', status: 'Review' },
+        { name: 'Katherine Johnson', plan: 'Starter', status: 'Active' }
+      ],
+      orders: [{ id: 'ORD-1024', customer: 'Ada Lovelace', status: 'Processing' }],
+      products: [{ name: 'Workspace', price: '$18', stock: 42 }],
+      items: [{ name: 'Recent activity', label: 'New customer signup' }],
+      searchQuery: ''
+    };
+    flowCanvas.addEventListener('click', (event) => {
+      if (!activeFlowRuntime) return;
+      const rect = flowCanvas.getBoundingClientRect();
+      const frame = activeFlowRuntime.getCurrentFrame();
+      if (!frame) return;
+      activeFlowRuntime.handlePointerClick((event.clientX - rect.left) * frame.containerWidth / rect.width, (event.clientY - rect.top) * frame.containerHeight / rect.height);
+    });
+
+    function addMessage(role, text, error = false) {
+      const element = document.createElement('div');
+      element.className = `message ${role}${error ? ' error' : ''}`;
+      element.textContent = text;
+      messagesEl.append(element);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return element;
+    }
+
+    function extractSection(source, name) {
+      const match = source.match(new RegExp(`<${name}\\s*>([\\s\\S]*?)<\\/${name}>`, 'i'));
+      if (!match) return '';
+      return match[1].trim().replace(/^```(?:html|xml|text)?\s*/i, '').replace(/\s*```$/, '').trim();
+    }
+
+    function safeHTMLFragment(source) {
+      const parsed = new DOMParser().parseFromString(source, 'text/html');
+      parsed.querySelectorAll('script,iframe,object,embed,form,link,meta[http-equiv],base').forEach((node) => node.remove());
+      for (const element of parsed.querySelectorAll('*')) {
+        for (const attr of [...element.attributes]) {
+          if (/^on/i.test(attr.name) || attr.name === 'srcdoc') element.removeAttribute(attr.name);
+          if (['src', 'href', 'xlink:href'].includes(attr.name) && !/^(#|data:image\/)/i.test(attr.value)) element.removeAttribute(attr.name);
+        }
+      }
+      const css = [...parsed.querySelectorAll('style')].map((node) => node.outerHTML).join('\n');
+      const content = parsed.body.innerHTML;
+      return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:;"><style>body{margin:0}</style>${css}</head><body>${content}</body></html>`;
+    }
+
+    function activateFlowIntent(intent) {
+      const validation = AgentOutputValidator.validate(intent);
+      if (!validation.valid) throw new Error(validation.errors.join(' '));
+      activeFlowRuntime?.dispose();
+      const customerForm = "card-[ heading-'Add customer';1 input-'Full name';customerName;text input-'Email address';customerEmail;email row-[ button-'Save customer';customer.save;primary button-'Cancel';customer.cancel;secondary ] ]";
+      const flow = FlowRuntime.create('agent-lab', [
+        { id: 'generated', title: 'Generated interface', intent },
+        { id: 'customer-form', title: 'Add customer', intent: customerForm }
+      ], [
+        { from: 'generated', event: 'customer.create', to: 'customer-form' },
+        { from: 'customer-form', event: 'customer.cancel', to: 'generated' }
+      ]);
+      const renderStartedAt = performance.now();
+      activeFlowRuntime = new InterfaceRuntime({
+        flow,
+        actionCapabilities,
+        kits: [GENERAL_APP_KIT, BUSINESS_APP_KIT],
+        onEvent: (event) => {
+          $('#metrics').textContent += `\nLast flow event: ${event.kind} · ${event.name}${event.fieldKey ? ` · ${event.fieldKey}=${String(event.value ?? '')}` : ''}`;
+        },
+        onScreenChange: (screenId) => { $('#render-status').textContent = `Flow routed to ${screenId}`; }
+      });
+      activeFlowRuntime.renderScreen(flowContext, 'generated', {
+        containerWidth: 420,
+        viewModel: flowViewModel,
+        accessibilityHost: $('#accessibility-bridge')
+      });
+      return { validation, renderMs: elapsed(renderStartedAt) };
+    }
+
+    function streamCompletion(messages, model, assistantBubble) {
+      const startedAt = performance.now(); let firstTokenMs = null; let accumulated = ''; let usage = null;
+      return fetch('/api/chat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey, model, messages })
+      }).then(async (response) => {
+        if (!response.ok) {
+          let detail = ''; try { const error = await response.json(); detail = error.details || error.error || ''; } catch {}
+          throw new Error(`Chat request failed (${response.status})${detail ? `: ${detail}` : ''}`);
+        }
+        const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const events = buffer.split('\n'); buffer = events.pop() || '';
+          for (const rawLine of events) {
+            const line = rawLine.trim(); if (!line.startsWith('data:')) continue;
+            const data = line.slice(5).trim(); if (!data || data === '[DONE]') continue;
+            let chunk; try { chunk = JSON.parse(data); } catch { continue; }
+            if (chunk.usage) usage = chunk.usage;
+            const text = chunk.choices?.[0]?.delta?.content;
+            if (typeof text === 'string' && text) {
+              if (firstTokenMs === null) firstTokenMs = elapsed(startedAt);
+              accumulated += text; assistantBubble.textContent = accumulated; messagesEl.scrollTop = messagesEl.scrollHeight;
+            }
+            const finalText = chunk.choices?.[0]?.message?.content;
+            if (!accumulated && typeof finalText === 'string') accumulated += finalText;
+          }
+        }
+        buffer += decoder.decode();
+        return { text: accumulated, firstTokenMs, generationMs: elapsed(startedAt), usage };
+      });
+    }
+
+    function renderOutputs(result) {
+      const code = extractSection(result.text, 'INTERFACE_CODE');
+      const intent = extractSection(result.text, 'INTENT_GRAMMAR');
+      $('#code').textContent = code || 'No <INTERFACE_CODE> section found.';
+      $('#intent').value = intent || '';
+      $('#render-status').textContent = 'Rendering…';
+      let codeRenderMs = null, flowRenderMs = null, validationText = '';
+
+      if (code) {
+        const start = performance.now();
+        htmlFrame.srcdoc = safeHTMLFragment(code);
+        codeRenderMs = elapsed(start);
+      }
+      if (intent) {
+        try {
+          const rendered = activateFlowIntent(intent);
+          flowRenderMs = rendered.renderMs;
+          const validation = rendered.validation;
+          validationText = `Intent valid (${validation.tokenCount} grammar tokens).`;
+        } catch (error) { validationText = `Intent rejected: ${error instanceof Error ? error.message : String(error)}`; }
+      } else validationText = 'Intent missing; could not run the Canvas path.';
+      const usage = result.usage;
+      $('#metrics').textContent = [
+        `Request: TTFT ${result.firstTokenMs === null ? 'n/a' : `${result.firstTokenMs.toFixed(1)} ms`} · completion ${result.generationMs.toFixed(1)} ms · provider tokens ${usage?.prompt_tokens ?? '?'} in / ${usage?.completion_tokens ?? '?'} out`,
+        `Outputs: HTML/CSS ${code.length} chars · intent ${intent.length} chars · ${validationText}`,
+        `Render: HTML sandbox set ${codeRenderMs === null ? 'n/a' : `${codeRenderMs.toFixed(2)} ms`} · flow validate/compile/draw ${flowRenderMs === null ? 'n/a' : `${flowRenderMs.toFixed(2)} ms`}`
+      ].join('\n');
+      $('#render-status').textContent = validationText.startsWith('Intent rejected') ? 'Intent needs repair' : 'Latest response rendered';
+      return { code, intent, validationText };
+    }
+
+    $('#composer').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const prompt = $('#prompt').value.trim(); if (!prompt) return;
+      if (keyInput.value.trim()) { apiKey = keyInput.value.trim(); keyInput.value = ''; $('#key-status').textContent = 'Key held in tab memory'; }
+      if (!apiKey) { addMessage('assistant', 'Enter your OpenRouter key in the password field above. It is held in this tab memory and cleared when the tab closes.'); keyInput.focus(); return; }
+      const model = $('#model').value.trim(); if (!model) { addMessage('assistant', 'Enter an OpenRouter model ID first.'); return; }
+      addMessage('user', prompt);
+      conversation.push({ role: 'user', content: prompt });
+      $('#prompt').value = '';
+      const button = $('#send'); button.disabled = true; button.textContent = 'Generating…';
+      const bubble = addMessage('assistant', '');
+      try {
+        const result = await streamCompletion(conversation, model, bubble);
+        conversation.push({ role: 'assistant', content: result.text });
+        const rendered = renderOutputs(result);
+        if (!rendered.code || !rendered.intent) addMessage('assistant', 'The model response missed one of the two required markers. Try asking it to repair the missing section.');
+      } catch (error) {
+        bubble.classList.add('error'); bubble.textContent = error instanceof Error ? error.message : String(error);
+        conversation.pop();
+      } finally { button.disabled = false; button.textContent = 'Send'; }
+    });
+
+    $('#clear-key').addEventListener('click', () => { apiKey = ''; keyInput.value = ''; $('#key-status').textContent = 'No key set'; });
+    $('#render-intent').addEventListener('click', () => {
+      try {
+        const rendered = activateFlowIntent($('#intent').value.trim());
+        $('#render-status').textContent = `Flow rendered (${rendered.validation.tokenCount} tokens)`;
+        $('#metrics').textContent = `Manual flow test · grammar tokens ${rendered.validation.tokenCount} · validate/compile/draw ${rendered.renderMs.toFixed(2)} ms · Add customer opens a saved local form route; Cancel returns to the generated screen.`;
+      } catch (error) {
+        $('#render-status').textContent = 'Intent needs repair';
+        $('#metrics').textContent = `Intent rejected: ${error instanceof Error ? error.message : String(error)}`;
+      }
+    });
+    $('#sample').addEventListener('click', () => {
+      const sampleCode = `<style>body{font:15px system-ui;color:#17202a}.demo{width:360px;padding:20px}.card{border:1px solid #d0d7de;border-radius:10px;padding:14px;margin:10px 0}.muted{color:#667085;font-size:12px}.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee}button{background:#1769e0;color:#fff;border:0;border-radius:6px;padding:10px 14px}</style><main class="demo"><h1>Customer review</h1><input placeholder="Search customers"><section class="card"><b>Recent customers</b><div class="row"><span>Ada Lovelace</span><span class="muted">Active</span></div><div class="row"><span>Grace Hopper</span><span class="muted">Review</span></div></section><button>Add customer</button></main>`;
+      const sampleIntent = "card-[ heading-'Customer review';1 search-'Search customers';searchQuery list-'Recent customers';viewModel.customers button-'Add customer';customer.create;primary ]";
+      const text = `<INTERFACE_CODE>${sampleCode}</INTERFACE_CODE>\n<INTENT_GRAMMAR>${sampleIntent}</INTENT_GRAMMAR>`;
+      renderOutputs({ text, firstTokenMs: null, generationMs: 0, usage: null });
+      $('#metrics').textContent = 'Built-in sample pair · no model request · no API key used. The flow preview is parsed, validated, bound to host sample data, and rendered through FlowRuntime + Canvas.';
+      addMessage('assistant', 'Loaded the built-in sample pair. The HTML preview is sandboxed; the intent preview uses the local V2 runtime. No OpenRouter request was made.');
+    });
+    document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', () => {
+      document.querySelectorAll('[data-tab]').forEach((item) => item.classList.toggle('active', item === button));
+      const mode = button.dataset.tab;
+      $('#html-preview').style.display = mode === 'preview' ? 'grid' : 'none';
+      $('#canvas-preview').style.display = mode === 'preview' ? 'grid' : 'none';
+      $('#code-panel').style.display = mode === 'code' ? 'grid' : 'none';
+      $('#intent-panel').style.display = mode === 'intent' ? 'grid' : 'none';
+    }));
+  </script>
+</body>
+</html>

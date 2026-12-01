@@ -1,0 +1,289 @@
+{
+  "recorded_at": "2026-10-31T16:53:19.816231+00:00",
+  "candidate": "native PostgreSQL",
+  "configuration": {
+    "version": "PostgreSQL 14.17 (Homebrew) on aarch64-apple-darwin24.2.0, compiled by Apple clang version 16.0.0 (clang-1600.0.26.6), 64-bit",
+    "fsync": "on",
+    "synchronous_commit": "on",
+    "full_page_writes": "on",
+    "shared_buffers": "128MB"
+  },
+  "platform": "macOS-26.5.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "fixture_sha256": "0cd5eca90834b81e8f22d7c14a88bd6784e676ec48af02a553bc23aa05a9f3af",
+  "fixture_resources": 100002,
+  "connection": "private unix socket; host TCP disabled; temporary trust-local cluster directory only",
+  "elapsed_seconds": 3.38,
+  "cases": [
+    {
+      "case": "durability_fsync",
+      "passed": true,
+      "expected": "on",
+      "actual": "on"
+    },
+    {
+      "case": "exact_scoped_count",
+      "passed": true,
+      "expected": "100000",
+      "actual": "100000"
+    },
+    {
+      "case": "cross_scope_fk",
+      "passed": true,
+      "sqlstate_hint": "ERROR:  insert or update on table \"resources\" violates foreign key constraint \"resources_tenant_id_workspace_id_collection_id_fkey\""
+    },
+    {
+      "case": "exact_type_pin",
+      "passed": true,
+      "expected": "0",
+      "actual": "0"
+    },
+    {
+      "case": "one_hop_relationship",
+      "passed": true,
+      "expected": "r2",
+      "actual": "r2"
+    },
+    {
+      "case": "local_operation",
+      "passed": true,
+      "expected": "success:2",
+      "actual": "success:2"
+    },
+    {
+      "case": "replay_before_precondition",
+      "passed": true,
+      "expected": "replay:2",
+      "actual": "replay:2"
+    },
+    {
+      "case": "changed_replay",
+      "passed": true,
+      "expected": "idempotency_conflict",
+      "actual": "idempotency_conflict"
+    },
+    {
+      "case": "atomic_receipt_outbox",
+      "passed": true,
+      "expected": "2:1:1",
+      "actual": "2:1:1"
+    },
+    {
+      "case": "concurrent_CAS_1",
+      "passed": true,
+      "outcomes": [
+        "success:2"
+      ]
+    },
+    {
+      "case": "concurrent_CAS_5",
+      "passed": true,
+      "outcomes": [
+        "version_conflict",
+        "success:2",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict"
+      ]
+    },
+    {
+      "case": "concurrent_CAS_20",
+      "passed": true,
+      "outcomes": [
+        "success:2",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict",
+        "version_conflict"
+      ]
+    },
+    {
+      "case": "RLS_private_denial",
+      "passed": true,
+      "expected": "0",
+      "actual": "0"
+    },
+    {
+      "case": "RLS_shared_access",
+      "passed": true,
+      "expected": "1",
+      "actual": "1"
+    },
+    {
+      "case": "revoked_RLS_access",
+      "passed": true,
+      "expected": "0",
+      "actual": "0"
+    },
+    {
+      "case": "replay_rechecks_authority",
+      "passed": true,
+      "expected": "denied",
+      "actual": "denied"
+    },
+    {
+      "case": "temporal_before_correction",
+      "passed": true,
+      "expected": "Old",
+      "actual": "Old"
+    },
+    {
+      "case": "temporal_after_correction",
+      "passed": true,
+      "expected": "Corrected",
+      "actual": "Corrected"
+    },
+    {
+      "case": "derived_invalidation",
+      "passed": true,
+      "expected": "0",
+      "actual": "0"
+    },
+    {
+      "case": "backup_restore",
+      "passed": true
+    },
+    {
+      "case": "crash_reopen_receipt",
+      "passed": true,
+      "expected": "replay:2",
+      "actual": "replay:2"
+    }
+  ],
+  "timings": [
+    {
+      "operation": "exact_read_100k",
+      "repeat": 1,
+      "samples": 100,
+      "p50_ms": 0.021,
+      "p95_ms": 0.025,
+      "min_ms": 0.02,
+      "max_ms": 0.042
+    },
+    {
+      "operation": "authorized_list_100k",
+      "repeat": 1,
+      "samples": 100,
+      "p50_ms": 0.067,
+      "p95_ms": 0.071,
+      "min_ms": 0.061,
+      "max_ms": 0.077
+    },
+    {
+      "operation": "relationship_expansion",
+      "repeat": 1,
+      "samples": 100,
+      "p50_ms": 0.042,
+      "p95_ms": 0.049,
+      "min_ms": 0.039,
+      "max_ms": 0.079
+    },
+    {
+      "operation": "temporal_query",
+      "repeat": 1,
+      "samples": 100,
+      "p50_ms": 0.026,
+      "p95_ms": 0.031,
+      "min_ms": 0.023,
+      "max_ms": 0.05
+    },
+    {
+      "operation": "exact_read_100k",
+      "repeat": 2,
+      "samples": 100,
+      "p50_ms": 0.029,
+      "p95_ms": 0.033,
+      "min_ms": 0.025,
+      "max_ms": 0.041
+    },
+    {
+      "operation": "authorized_list_100k",
+      "repeat": 2,
+      "samples": 100,
+      "p50_ms": 0.067,
+      "p95_ms": 0.072,
+      "min_ms": 0.061,
+      "max_ms": 0.086
+    },
+    {
+      "operation": "relationship_expansion",
+      "repeat": 2,
+      "samples": 100,
+      "p50_ms": 0.042,
+      "p95_ms": 0.049,
+      "min_ms": 0.039,
+      "max_ms": 0.064
+    },
+    {
+      "operation": "temporal_query",
+      "repeat": 2,
+      "samples": 100,
+      "p50_ms": 0.026,
+      "p95_ms": 0.028,
+      "min_ms": 0.023,
+      "max_ms": 0.031
+    },
+    {
+      "operation": "exact_read_100k",
+      "repeat": 3,
+      "samples": 100,
+      "p50_ms": 0.029,
+      "p95_ms": 0.03,
+      "min_ms": 0.025,
+      "max_ms": 0.036
+    },
+    {
+      "operation": "authorized_list_100k",
+      "repeat": 3,
+      "samples": 100,
+      "p50_ms": 0.067,
+      "p95_ms": 0.078,
+      "min_ms": 0.061,
+      "max_ms": 0.089
+    },
+    {
+      "operation": "relationship_expansion",
+      "repeat": 3,
+      "samples": 100,
+      "p50_ms": 0.042,
+      "p95_ms": 0.051,
+      "min_ms": 0.038,
+      "max_ms": 0.077
+    },
+    {
+      "operation": "temporal_query",
+      "repeat": 3,
+      "samples": 100,
+      "p50_ms": 0.026,
+      "p95_ms": 0.029,
+      "min_ms": 0.023,
+      "max_ms": 0.048
+    }
+  ],
+  "limitations": [
+    "One native PostgreSQL 14.17 candidate available; not a multi-vendor superiority benchmark.",
+    "100k tier timed for reads/traversal/history, not every planned size and mixed concurrency throughput.",
+    "Concurrency correctness tested at 1/5/20 clients; sustained mixed worker latency remains runtime evaluation work.",
+    "Host/session/package/calendar/legacy-import W cases remain separate runtime acceptance work.",
+    "No semantic embeddings or real Google/model calls.",
+    "PostgreSQL 14.17 availability is not a supported production version recommendation.",
+    "RLS tested under restricted role; cluster-owner test statements remain privileged.",
+    "Derived invalidation is explicit SQL, not an automatic dependency engine.",
+    "Backup restored to another database in the same cluster, not an independently provisioned deployment."
+  ]
+}

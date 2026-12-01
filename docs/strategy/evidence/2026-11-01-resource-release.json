@@ -1,0 +1,42 @@
+{
+  "recorded_at_utc": "2026-10-31T23:57:19.274348+00:00",
+  "status": "bounded local resource assistant acceptance; not enterprise or live-provider certification",
+  "source_baseline_commit": "31c30b1067b5a4a38f5a4a4c37b0250b0d4fdec6",
+  "tested_artifact_sha256": {
+    "src/interface/runtime.ts": "081dc419190efc92a34525f66a3d1c534b151905849c4925f84a2e78ce6aa7a8",
+    "tests/v2-runtime.test.js": "67cb61023a68651b24a36b94cda593ff90a5296d45897698664fa8bcfe36506f",
+    "apps/fluid-workspace/server.js": "f7b5d7dfc13d945d5d27df0650d2b345a7506d9040bc0a2fdd491cd08f734d12",
+    "apps/fluid-workspace/resources/contracts.js": "90c8b8371471902c21115dbd2d7c242f8db63d40dbdf05af7f4bb8e26d441bb1",
+    "apps/fluid-workspace/resources/store.js": "03a8c589d0b20d5c29a448e71117f77fc463c3ed38da15339f600e75ca630ae7",
+    "apps/fluid-workspace/resources/storage.sql": "a943dfa764c90cf271e48fe428180dc3ef58d2f1e6091269362aef8088c13932",
+    "apps/fluid-workspace/resources/service.js": "4acb255a49f93ba796adf6082c0da57d314eba4a448e55ea9e71f2eb926ce32e",
+    "apps/fluid-workspace/resources/assistant-agent.js": "b7faff08a48b7016776ac1de7ec0d0b58cacc922bafe9c9a001b24c2a79e36f1",
+    "apps/fluid-workspace/public/assistant.js": "9a3937e9ee5ef73ee307c0f91e8f68771169278c73976b43defa42ac99f1cd84",
+    "apps/fluid-workspace/scripts/test-assistant-browser.js": "527e0619f975ac89ee29a43d67855d706aea4dbc8e9fb6d6f003e376ab6bcba6",
+    "apps/fluid-workspace/test/assistant-http.test.js": "a7ca669f156cfc87c81b00c68db1198b2445a6a4b223a6e3cb8bccb55573ec77",
+    "apps/fluid-workspace/package-lock.json": "c0199ae4e773b9b0b4b8bb3a3637895b969517da384ada676c55ff05e15dd156"
+  },
+  "checks": {
+    "postgresql_spike_invariants": 21,
+    "sdk_tests": 40,
+    "workspace_tests_with_postgresql": 60,
+    "resource_acceptance_self_provisioned": 25,
+    "package_consumer_smoke": "passed",
+    "assistant_browser_engines": [
+      "chromium",
+      "firefox",
+      "webkit"
+    ],
+    "legacy_browser_configurations": 6,
+    "new_path_live_model_calls": 0,
+    "new_path_real_google_oidc_acceptance": false
+  },
+  "limitations": [
+    "Browser agent responses and source/provider cases are deterministic/synthetic.",
+    "Composition events do not certify native OS IME; WebKit is not installed Safari.",
+    "PostgreSQL 14.17 is the measured development environment, not a production recommendation.",
+    "Runtime authorization is application policy plus SQL integrity constraints, not configured RLS.",
+    "No new-path live p50/p95 or under-ten-second guarantee.",
+    "Enterprise deployment, credential custody and public community governance remain separate gates."
+  ]
+}

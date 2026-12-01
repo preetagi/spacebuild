@@ -1,0 +1,1579 @@
+{
+  "suite": "appspec-synthesis",
+  "version": "1.0.0",
+  "description": "15 diverse personal, household, and small-business Space synthesis golden cases.",
+  "cases": [
+    {
+      "id": "as-01",
+      "segment": "personal",
+      "goal": "Marathon training plan and weekly mileage log",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_marathon_01",
+        "name": "Marathon Training",
+        "icon": "trophy",
+        "theme": "forest",
+        "remixable": true,
+        "entities": {
+          "ent_run": {
+            "label": "Runs",
+            "slug": "runs",
+            "fields": {
+              "fld_date": {
+                "label": "Date",
+                "type": "date",
+                "required": true,
+                "slug": "date"
+              },
+              "fld_miles": {
+                "label": "Miles",
+                "type": "number",
+                "required": true,
+                "slug": "miles"
+              },
+              "fld_effort": {
+                "label": "Effort",
+                "type": "rating",
+                "slug": "effort"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_total_miles": {
+            "entityId": "ent_run",
+            "aggregate": "sum",
+            "fieldId": "fld_miles"
+          },
+          "qry_run_count": {
+            "entityId": "ent_run",
+            "aggregate": "count"
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_runs",
+            "title": "Run Log",
+            "icon": "trophy",
+            "entityId": "ent_run",
+            "defaultViewId": "vw_runs",
+            "views": [
+              {
+                "id": "vw_runs",
+                "label": "Log",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Total Miles",
+                          "queryId": "qry_total_miles"
+                        },
+                        {
+                          "label": "Runs",
+                          "queryId": "qry_run_count"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "table",
+                    "props": {
+                      "entityId": "ent_run",
+                      "fieldIds": [
+                        "fld_date",
+                        "fld_miles",
+                        "fld_effort"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b3",
+                    "type": "form",
+                    "props": {
+                      "entityId": "ent_run",
+                      "fieldIds": [
+                        "fld_date",
+                        "fld_miles",
+                        "fld_effort"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    },
+    {
+      "id": "as-02",
+      "segment": "personal",
+      "goal": "Study flashcard and exam prep tracker",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_study_02",
+        "name": "Exam Prep",
+        "icon": "book",
+        "theme": "paper",
+        "remixable": true,
+        "entities": {
+          "ent_topic": {
+            "label": "Topics",
+            "slug": "topics",
+            "fields": {
+              "fld_topic": {
+                "label": "Topic",
+                "type": "string",
+                "required": true,
+                "slug": "topic"
+              },
+              "fld_mastery": {
+                "label": "Mastery",
+                "type": "progress",
+                "slug": "mastery"
+              },
+              "fld_done": {
+                "label": "Reviewed",
+                "type": "boolean",
+                "slug": "done"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_topics": {
+            "entityId": "ent_topic",
+            "aggregate": "count"
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_topics",
+            "title": "Study Topics",
+            "icon": "book",
+            "entityId": "ent_topic",
+            "defaultViewId": "vw_topics",
+            "views": [
+              {
+                "id": "vw_topics",
+                "label": "Topics",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Topics",
+                          "queryId": "qry_topics"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "table",
+                    "props": {
+                      "entityId": "ent_topic",
+                      "fieldIds": [
+                        "fld_topic",
+                        "fld_mastery",
+                        "fld_done"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    },
+    {
+      "id": "as-03",
+      "segment": "personal",
+      "goal": "Reading list and book notes",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_reading_03",
+        "name": "Reading List",
+        "icon": "book",
+        "theme": "linen",
+        "remixable": true,
+        "entities": {
+          "ent_book": {
+            "label": "Books",
+            "slug": "books",
+            "fields": {
+              "fld_title": {
+                "label": "Title",
+                "type": "string",
+                "required": true,
+                "slug": "title"
+              },
+              "fld_author": {
+                "label": "Author",
+                "type": "string",
+                "slug": "author"
+              },
+              "fld_rating": {
+                "label": "Rating",
+                "type": "rating",
+                "slug": "rating"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_books": {
+            "entityId": "ent_book",
+            "aggregate": "count"
+          }
+        },
+        "docs": {
+          "doc_notes": {
+            "title": "Book Notes",
+            "contentMarkdown": "# Reading Notes\nCapture favorite quotes here."
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_books",
+            "title": "Books",
+            "icon": "book",
+            "entityId": "ent_book",
+            "defaultViewId": "vw_books",
+            "views": [
+              {
+                "id": "vw_books",
+                "label": "Library",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Books",
+                          "queryId": "qry_books"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "table",
+                    "props": {
+                      "entityId": "ent_book",
+                      "fieldIds": [
+                        "fld_title",
+                        "fld_author",
+                        "fld_rating"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    },
+    {
+      "id": "as-04",
+      "segment": "personal",
+      "goal": "Indie podcast episode pipeline",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_podcast_04",
+        "name": "Podcast Pipeline",
+        "icon": "mic",
+        "theme": "midnight",
+        "remixable": true,
+        "entities": {
+          "ent_ep": {
+            "label": "Episodes",
+            "slug": "episodes",
+            "fields": {
+              "fld_title": {
+                "label": "Episode",
+                "type": "string",
+                "required": true,
+                "slug": "title"
+              },
+              "fld_stage": {
+                "label": "Stage",
+                "type": "string",
+                "options": [
+                  "Idea",
+                  "Recorded",
+                  "Published"
+                ],
+                "slug": "stage"
+              },
+              "fld_pub_date": {
+                "label": "Publish Date",
+                "type": "date",
+                "slug": "pub_date"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_eps": {
+            "entityId": "ent_ep",
+            "aggregate": "count"
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_eps",
+            "title": "Episodes",
+            "icon": "mic",
+            "entityId": "ent_ep",
+            "defaultViewId": "vw_eps",
+            "views": [
+              {
+                "id": "vw_eps",
+                "label": "Board",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Episodes",
+                          "queryId": "qry_eps"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "kanban",
+                    "props": {
+                      "entityId": "ent_ep",
+                      "groupByFieldId": "fld_stage",
+                      "fieldIds": [
+                        "fld_title",
+                        "fld_pub_date"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    },
+    {
+      "id": "as-05",
+      "segment": "personal",
+      "goal": "Job application tracker",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_jobs_05",
+        "name": "Job Search",
+        "icon": "briefcase",
+        "theme": "studio",
+        "remixable": false,
+        "entities": {
+          "ent_app": {
+            "label": "Applications",
+            "slug": "applications",
+            "fields": {
+              "fld_company": {
+                "label": "Company",
+                "type": "string",
+                "required": true,
+                "slug": "company"
+              },
+              "fld_role": {
+                "label": "Role",
+                "type": "string",
+                "required": true,
+                "slug": "role"
+              },
+              "fld_status": {
+                "label": "Status",
+                "type": "string",
+                "options": [
+                  "Applied",
+                  "Interview",
+                  "Offer"
+                ],
+                "slug": "status"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_apps": {
+            "entityId": "ent_app",
+            "aggregate": "count"
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_apps",
+            "title": "Applications",
+            "icon": "briefcase",
+            "entityId": "ent_app",
+            "defaultViewId": "vw_apps",
+            "views": [
+              {
+                "id": "vw_apps",
+                "label": "Pipeline",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Applied",
+                          "queryId": "qry_apps"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "table",
+                    "props": {
+                      "entityId": "ent_app",
+                      "fieldIds": [
+                        "fld_company",
+                        "fld_role",
+                        "fld_status"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    },
+    {
+      "id": "as-06",
+      "segment": "household",
+      "goal": "Baby vaccine schedule and pediatrician notes",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_vaccine_06",
+        "name": "Baby Vaccines",
+        "icon": "heart",
+        "theme": "cream",
+        "remixable": true,
+        "entities": {
+          "ent_vax": {
+            "label": "Vaccines",
+            "slug": "vaccines",
+            "fields": {
+              "fld_name": {
+                "label": "Vaccine",
+                "type": "string",
+                "required": true,
+                "slug": "name"
+              },
+              "fld_due": {
+                "label": "Due Date",
+                "type": "date",
+                "slug": "due"
+              },
+              "fld_given": {
+                "label": "Completed",
+                "type": "boolean",
+                "slug": "given"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_vax": {
+            "entityId": "ent_vax",
+            "aggregate": "count"
+          }
+        },
+        "docs": {
+          "doc_ped": {
+            "title": "Pediatrician Notes",
+            "contentMarkdown": "# Visit Notes\nQuestions for next checkup."
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_vax",
+            "title": "Schedule",
+            "icon": "heart",
+            "entityId": "ent_vax",
+            "defaultViewId": "vw_vax",
+            "views": [
+              {
+                "id": "vw_vax",
+                "label": "Schedule",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Vaccines",
+                          "queryId": "qry_vax"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "table",
+                    "props": {
+                      "entityId": "ent_vax",
+                      "fieldIds": [
+                        "fld_name",
+                        "fld_due",
+                        "fld_given"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    },
+    {
+      "id": "as-07",
+      "segment": "household",
+      "goal": "Household chore and allowance board",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_chores_07",
+        "name": "Family Chores",
+        "icon": "home",
+        "theme": "mango",
+        "remixable": true,
+        "entities": {
+          "ent_chore": {
+            "label": "Chores",
+            "slug": "chores",
+            "fields": {
+              "fld_task": {
+                "label": "Chore",
+                "type": "string",
+                "required": true,
+                "slug": "task"
+              },
+              "fld_reward": {
+                "label": "Allowance",
+                "type": "currency",
+                "slug": "reward"
+              },
+              "fld_done": {
+                "label": "Done",
+                "type": "boolean",
+                "slug": "done"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_chores": {
+            "entityId": "ent_chore",
+            "aggregate": "count"
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_chores",
+            "title": "Weekly Chores",
+            "icon": "home",
+            "entityId": "ent_chore",
+            "defaultViewId": "vw_chores",
+            "views": [
+              {
+                "id": "vw_chores",
+                "label": "Chores",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Chores",
+                          "queryId": "qry_chores"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "table",
+                    "props": {
+                      "entityId": "ent_chore",
+                      "fieldIds": [
+                        "fld_task",
+                        "fld_reward",
+                        "fld_done"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    },
+    {
+      "id": "as-08",
+      "segment": "household",
+      "goal": "Home plant watering and care log",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_plants_08",
+        "name": "Plant Care",
+        "icon": "leaf",
+        "theme": "forest",
+        "remixable": true,
+        "entities": {
+          "ent_plant": {
+            "label": "Plants",
+            "slug": "plants",
+            "fields": {
+              "fld_name": {
+                "label": "Plant",
+                "type": "string",
+                "required": true,
+                "slug": "name"
+              },
+              "fld_room": {
+                "label": "Room",
+                "type": "string",
+                "slug": "room"
+              },
+              "fld_last_watered": {
+                "label": "Last Watered",
+                "type": "date",
+                "slug": "last_watered"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_plants": {
+            "entityId": "ent_plant",
+            "aggregate": "count"
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_plants",
+            "title": "Indoor Plants",
+            "icon": "leaf",
+            "entityId": "ent_plant",
+            "defaultViewId": "vw_plants",
+            "views": [
+              {
+                "id": "vw_plants",
+                "label": "Plants",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Plants",
+                          "queryId": "qry_plants"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "table",
+                    "props": {
+                      "entityId": "ent_plant",
+                      "fieldIds": [
+                        "fld_name",
+                        "fld_room",
+                        "fld_last_watered"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    },
+    {
+      "id": "as-09",
+      "segment": "household",
+      "goal": "Apartment moving checklist and boxes",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_move_09",
+        "name": "Apartment Move",
+        "icon": "box",
+        "theme": "linen",
+        "remixable": true,
+        "entities": {
+          "ent_box": {
+            "label": "Boxes",
+            "slug": "boxes",
+            "fields": {
+              "fld_label": {
+                "label": "Box Label",
+                "type": "string",
+                "required": true,
+                "slug": "label"
+              },
+              "fld_room": {
+                "label": "Room",
+                "type": "string",
+                "slug": "room"
+              },
+              "fld_packed": {
+                "label": "Packed",
+                "type": "boolean",
+                "slug": "packed"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_boxes": {
+            "entityId": "ent_box",
+            "aggregate": "count"
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_boxes",
+            "title": "Moving Boxes",
+            "icon": "box",
+            "entityId": "ent_box",
+            "defaultViewId": "vw_boxes",
+            "views": [
+              {
+                "id": "vw_boxes",
+                "label": "Boxes",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Boxes",
+                          "queryId": "qry_boxes"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "table",
+                    "props": {
+                      "entityId": "ent_box",
+                      "fieldIds": [
+                        "fld_label",
+                        "fld_room",
+                        "fld_packed"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    },
+    {
+      "id": "as-10",
+      "segment": "household",
+      "goal": "Pet vet visits and medication tracker",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_pet_10",
+        "name": "Pet Care",
+        "icon": "paw",
+        "theme": "cream",
+        "remixable": true,
+        "entities": {
+          "ent_med": {
+            "label": "Medications",
+            "slug": "medications",
+            "fields": {
+              "fld_med": {
+                "label": "Medication",
+                "type": "string",
+                "required": true,
+                "slug": "med"
+              },
+              "fld_dose": {
+                "label": "Dose",
+                "type": "string",
+                "slug": "dose"
+              },
+              "fld_next": {
+                "label": "Next Due",
+                "type": "date",
+                "slug": "next"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_meds": {
+            "entityId": "ent_med",
+            "aggregate": "count"
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_meds",
+            "title": "Vet & Meds",
+            "icon": "paw",
+            "entityId": "ent_med",
+            "defaultViewId": "vw_meds",
+            "views": [
+              {
+                "id": "vw_meds",
+                "label": "Meds",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Meds",
+                          "queryId": "qry_meds"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "table",
+                    "props": {
+                      "entityId": "ent_med",
+                      "fieldIds": [
+                        "fld_med",
+                        "fld_dose",
+                        "fld_next"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    },
+    {
+      "id": "as-11",
+      "segment": "small_business",
+      "goal": "Freelance client invoicing and payment tracker",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_invoice_11",
+        "name": "Client Invoices",
+        "icon": "receipt",
+        "theme": "studio",
+        "remixable": true,
+        "entities": {
+          "ent_inv": {
+            "label": "Invoices",
+            "slug": "invoices",
+            "fields": {
+              "fld_client": {
+                "label": "Client",
+                "type": "string",
+                "required": true,
+                "slug": "client"
+              },
+              "fld_amount": {
+                "label": "Amount",
+                "type": "currency",
+                "required": true,
+                "slug": "amount"
+              },
+              "fld_paid": {
+                "label": "Paid",
+                "type": "boolean",
+                "slug": "paid"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_total": {
+            "entityId": "ent_inv",
+            "aggregate": "sum",
+            "fieldId": "fld_amount"
+          },
+          "qry_count": {
+            "entityId": "ent_inv",
+            "aggregate": "count"
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_inv",
+            "title": "Invoices",
+            "icon": "receipt",
+            "entityId": "ent_inv",
+            "defaultViewId": "vw_inv",
+            "views": [
+              {
+                "id": "vw_inv",
+                "label": "Ledger",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Total",
+                          "queryId": "qry_total"
+                        },
+                        {
+                          "label": "Invoices",
+                          "queryId": "qry_count"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "table",
+                    "props": {
+                      "entityId": "ent_inv",
+                      "fieldIds": [
+                        "fld_client",
+                        "fld_amount",
+                        "fld_paid"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    },
+    {
+      "id": "as-12",
+      "segment": "small_business",
+      "goal": "Bakery daily prep and waste log",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_bakery_12",
+        "name": "Bakery Prep",
+        "icon": "utensils",
+        "theme": "mango",
+        "remixable": true,
+        "entities": {
+          "ent_batch": {
+            "label": "Batches",
+            "slug": "batches",
+            "fields": {
+              "fld_item": {
+                "label": "Pastry",
+                "type": "string",
+                "required": true,
+                "slug": "item"
+              },
+              "fld_made": {
+                "label": "Baked",
+                "type": "number",
+                "slug": "made"
+              },
+              "fld_waste": {
+                "label": "Leftover",
+                "type": "number",
+                "slug": "waste"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_batches": {
+            "entityId": "ent_batch",
+            "aggregate": "count"
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_batches",
+            "title": "Daily Prep",
+            "icon": "utensils",
+            "entityId": "ent_batch",
+            "defaultViewId": "vw_batches",
+            "views": [
+              {
+                "id": "vw_batches",
+                "label": "Prep",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Batches",
+                          "queryId": "qry_batches"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "table",
+                    "props": {
+                      "entityId": "ent_batch",
+                      "fieldIds": [
+                        "fld_item",
+                        "fld_made",
+                        "fld_waste"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b3",
+                    "type": "form",
+                    "props": {
+                      "entityId": "ent_batch",
+                      "fieldIds": [
+                        "fld_item",
+                        "fld_made",
+                        "fld_waste"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    },
+    {
+      "id": "as-13",
+      "segment": "small_business",
+      "goal": "Small cafe coffee bean inventory",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_cafe_13",
+        "name": "Cafe Beans",
+        "icon": "coffee",
+        "theme": "paper",
+        "remixable": true,
+        "entities": {
+          "ent_bean": {
+            "label": "Coffee Beans",
+            "slug": "coffee_beans",
+            "fields": {
+              "fld_roast": {
+                "label": "Roast",
+                "type": "string",
+                "required": true,
+                "slug": "roast"
+              },
+              "fld_bags": {
+                "label": "Bags",
+                "type": "number",
+                "required": true,
+                "slug": "bags"
+              },
+              "fld_roast_date": {
+                "label": "Roast Date",
+                "type": "date",
+                "slug": "roast_date"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_bags": {
+            "entityId": "ent_bean",
+            "aggregate": "sum",
+            "fieldId": "fld_bags"
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_beans",
+            "title": "Bean Stock",
+            "icon": "coffee",
+            "entityId": "ent_bean",
+            "defaultViewId": "vw_beans",
+            "views": [
+              {
+                "id": "vw_beans",
+                "label": "Stock",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Bags",
+                          "queryId": "qry_bags"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "table",
+                    "props": {
+                      "entityId": "ent_bean",
+                      "fieldIds": [
+                        "fld_roast",
+                        "fld_bags",
+                        "fld_roast_date"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    },
+    {
+      "id": "as-14",
+      "segment": "small_business",
+      "goal": "Wedding vendor budget and deposits",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_wedding_14",
+        "name": "Wedding Vendors",
+        "icon": "sparkles",
+        "theme": "cream",
+        "remixable": true,
+        "entities": {
+          "ent_vendor": {
+            "label": "Vendors",
+            "slug": "vendors",
+            "fields": {
+              "fld_name": {
+                "label": "Vendor",
+                "type": "string",
+                "required": true,
+                "slug": "name"
+              },
+              "fld_quote": {
+                "label": "Quote",
+                "type": "currency",
+                "slug": "quote"
+              },
+              "fld_booked": {
+                "label": "Booked",
+                "type": "boolean",
+                "slug": "booked"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_quote": {
+            "entityId": "ent_vendor",
+            "aggregate": "sum",
+            "fieldId": "fld_quote"
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_vendors",
+            "title": "Vendors",
+            "icon": "sparkles",
+            "entityId": "ent_vendor",
+            "defaultViewId": "vw_vendors",
+            "views": [
+              {
+                "id": "vw_vendors",
+                "label": "Vendors",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Total Quoted",
+                          "queryId": "qry_quote"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "table",
+                    "props": {
+                      "entityId": "ent_vendor",
+                      "fieldIds": [
+                        "fld_name",
+                        "fld_quote",
+                        "fld_booked"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    },
+    {
+      "id": "as-15",
+      "segment": "small_business",
+      "goal": "Neighborhood book club schedule and picks",
+      "document": {
+        "format": "space-mango-document",
+        "version": "4.0",
+        "spaceId": "spc_club_15",
+        "name": "Book Club",
+        "icon": "users",
+        "theme": "linen",
+        "remixable": true,
+        "entities": {
+          "ent_pick": {
+            "label": "Monthly Picks",
+            "slug": "monthly_picks",
+            "fields": {
+              "fld_book": {
+                "label": "Book",
+                "type": "string",
+                "required": true,
+                "slug": "book"
+              },
+              "fld_host": {
+                "label": "Host",
+                "type": "string",
+                "slug": "host"
+              },
+              "fld_meetup": {
+                "label": "Meetup Date",
+                "type": "date",
+                "slug": "meetup"
+              }
+            }
+          }
+        },
+        "queries": {
+          "qry_picks": {
+            "entityId": "ent_pick",
+            "aggregate": "count"
+          }
+        },
+        "cards": [
+          {
+            "id": "crd_picks",
+            "title": "Schedule",
+            "icon": "users",
+            "entityId": "ent_pick",
+            "defaultViewId": "vw_picks",
+            "views": [
+              {
+                "id": "vw_picks",
+                "label": "Picks",
+                "blocks": [
+                  {
+                    "id": "b1",
+                    "type": "metric-row",
+                    "props": {
+                      "items": [
+                        {
+                          "label": "Meetups",
+                          "queryId": "qry_picks"
+                        }
+                      ]
+                    },
+                    "schemaVersion": 1
+                  },
+                  {
+                    "id": "b2",
+                    "type": "table",
+                    "props": {
+                      "entityId": "ent_pick",
+                      "fieldIds": [
+                        "fld_book",
+                        "fld_host",
+                        "fld_meetup"
+                      ]
+                    },
+                    "schemaVersion": 1
+                  }
+                ]
+              }
+            ],
+            "schemaVersion": 1,
+            "permissions": {
+              "owner": "shape",
+              "editor": "shape",
+              "member": "use",
+              "viewer": "view"
+            },
+            "social": {
+              "reactionsEnabled": true,
+              "celebrateMilestones": true
+            }
+          }
+        ],
+        "approvalRules": [],
+        "aiTasks": {}
+      }
+    }
+  ]
+}

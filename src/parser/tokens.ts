@@ -1,0 +1,37 @@
+export enum TokenType {
+  BOX = 'BOX',
+  HEADING = 'HEADING',
+  BUTTON = 'BUTTON',
+  ICON = 'ICON',
+  RESOURCE = 'RESOURCE',
+  BADGE = 'BADGE',
+  INPUT = 'INPUT',
+  RANGE = 'RANGE',
+  TOGGLE = 'TOGGLE',
+  SELECT = 'SELECT',
+  METRIC = 'METRIC',
+  PROGRESS = 'PROGRESS',
+  DIVIDER = 'DIVIDER',
+  CARD_START = 'CARD_START',
+  SECTION_START = 'SECTION_START',
+  ROW_START = 'ROW_START',
+  COL_START = 'COL_START',
+  CONTAINER_END = 'CONTAINER_END',
+  LINK = 'LINK',
+  SEARCH = 'SEARCH',
+  TEXTAREA = 'TEXTAREA',
+  CHECKBOX = 'CHECKBOX',
+  TABS = 'TABS',
+  LIST = 'LIST',
+  TABLE = 'TABLE',
+  CHART = 'CHART',
+  DIALOG = 'DIALOG',
+  EXTENSION = 'EXTENSION',
+  ERROR = 'ERROR'
+}
+
+export interface Token {
+  type: TokenType;
+  raw: string;
+  parts: string[];
+}

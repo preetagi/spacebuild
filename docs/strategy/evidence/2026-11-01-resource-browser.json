@@ -1,0 +1,68 @@
+[
+  {
+    "engine": "chromium",
+    "passed": true,
+    "provider": "deterministic mock; no external calls",
+    "askCalls": 2,
+    "providerCalls": 0,
+    "elapsedMs": 1935.9233749999999,
+    "cases": [
+      "Canvas pointer",
+      "keyboard controls",
+      "synthetic composition",
+      "shared Today/Weekly Review resource identity",
+      "create/complete/reschedule read-back",
+      "local operations without agent calls",
+      "calendar unavailable state",
+      "private package export/install",
+      "presentation adaptation/restore without data mutation",
+      "narrow viewport",
+      "DPR 2",
+      "reload and execution checkpoint"
+    ]
+  },
+  {
+    "engine": "firefox",
+    "passed": true,
+    "provider": "deterministic mock; no external calls",
+    "askCalls": 2,
+    "providerCalls": 0,
+    "elapsedMs": 2543.0476660000004,
+    "cases": [
+      "Canvas pointer",
+      "keyboard controls",
+      "synthetic composition",
+      "shared Today/Weekly Review resource identity",
+      "create/complete/reschedule read-back",
+      "local operations without agent calls",
+      "calendar unavailable state",
+      "private package export/install",
+      "presentation adaptation/restore without data mutation",
+      "narrow viewport",
+      "DPR 2",
+      "reload and execution checkpoint"
+    ]
+  },
+  {
+    "engine": "webkit",
+    "passed": true,
+    "provider": "deterministic mock; no external calls",
+    "askCalls": 2,
+    "providerCalls": 0,
+    "elapsedMs": 2021.2582920000004,
+    "cases": [
+      "Canvas pointer",
+      "keyboard controls",
+      "synthetic composition",
+      "shared Today/Weekly Review resource identity",
+      "create/complete/reschedule read-back",
+      "local operations without agent calls",
+      "calendar unavailable state",
+      "private package export/install",
+      "presentation adaptation/restore without data mutation",
+      "narrow viewport",
+      "DPR 2",
+      "reload and execution checkpoint"
+    ]
+  }
+]

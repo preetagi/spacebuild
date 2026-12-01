@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flow.example/spec/resource/1/resource.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "ref": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/resource_ref"
+    },
+    "type": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/pin"
+    },
+    "record_version": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/version"
+    },
+    "authority": {
+      "enum": [
+        "flow",
+        "external"
+      ]
+    },
+    "source": {
+      "anyOf": [
+        {
+          "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/source_ref"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "observed_at": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/instant"
+    },
+    "state": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "ref",
+    "type",
+    "record_version",
+    "authority",
+    "source",
+    "observed_at",
+    "state"
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "type": {
+          "properties": {
+            "id": {
+              "const": "flow.core/commitment"
+            },
+            "version": {
+              "const": "1.0.0"
+            }
+          }
+        },
+        "authority": {
+          "const": "flow"
+        },
+        "source": {
+          "type": "null"
+        },
+        "state": {
+          "$ref": "https://flow.example/spec/resource/1/commitment.schema.json"
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "properties": {
+            "id": {
+              "const": "flow.core/calendar-event-reference"
+            },
+            "version": {
+              "const": "1.0.0"
+            }
+          }
+        },
+        "authority": {
+          "const": "external"
+        },
+        "source": {
+          "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/source_ref"
+        },
+        "state": {
+          "$ref": "https://flow.example/spec/resource/1/calendar-event.schema.json"
+        }
+      }
+    }
+  ]
+}

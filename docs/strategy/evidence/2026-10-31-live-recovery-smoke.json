@@ -1,0 +1,50 @@
+{
+  "date": "2026-10-31T02:54:09.562Z",
+  "valid": true,
+  "issues": [],
+  "compilation": {
+    "format": "TaskSpec",
+    "version": 1,
+    "resources": 1,
+    "screens": 3
+  },
+  "timings": {
+    "generationMs": 12551.345582999998,
+    "validationMs": 15.316499999997177,
+    "attempts": [
+      {
+        "number": 1,
+        "durationMs": 12551.345582999998,
+        "promptChars": 1764,
+        "requestedModel": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "outputMode": "tools",
+        "firstEventMs": 1016.1441670000004,
+        "firstTokenMs": 12542.067292,
+        "httpStatus": 200,
+        "generationId": "gen-1793415237-f4UopzEr7NPmBevtu33G",
+        "resolvedModel": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "provider": "Nvidia",
+        "finishReason": "tool_calls",
+        "nativeFinishReason": "tool_calls",
+        "usage": {
+          "prompt_tokens": 1968,
+          "completion_tokens": 348,
+          "total_tokens": 2316,
+          "cost": 0,
+          "reasoning_tokens": 146
+        },
+        "reasoningObserved": true,
+        "outcome": "accepted"
+      }
+    ],
+    "deadlineMs": 30000,
+    "promptChars": 1764,
+    "schemaChars": 3262,
+    "maxTokens": 1800,
+    "responseMode": "task",
+    "streaming": true,
+    "preflightMs": 188.7333749999998,
+    "outputMode": "tools"
+  },
+  "totalMs": 12756.636124999999
+}

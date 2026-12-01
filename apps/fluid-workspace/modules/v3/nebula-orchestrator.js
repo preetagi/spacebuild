@@ -1,0 +1,947 @@
+import crypto from 'node:crypto';
+import { streamText, stepCountIs } from 'ai';
+import { createOpenRouter } from '@openrouter/ai-sdk-provider';
+import {
+  DEFAULT_NEBULA_TIMEOUT_MS,
+  executeWithModelFallback,
+  resolveV3LlmConfig,
+} from './nebula-llm.js';
+import {
+  dispatchSubAgentJob,
+  abortRunningJob,
+  resolveTelemetryPool,
+  recordAiUsageToPostgres,
+} from './subagent-runtime.js';
+import { createNebulaToolset, runOfflineMultiTurnFallback } from './nebula-tools.js';
+import { V3StoreError } from './store.js';
+
+const activeTurns = new Map();
+
+function makeId(prefix) {
+  return `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
+}
+
+const TOOL_LABELS = {
+  create_space: { label: 'Create Space', loadingLabel: 'Shaping your new Space…' },
+  evolve_space: { label: 'Update Space', loadingLabel: 'Adding updates to your Space…' },
+  create_custom_widget: { label: 'Build Interactive Card', loadingLabel: 'Building your interactive Card…' },
+  upsert_records: { label: 'Save Entry', loadingLabel: 'Saving entry…' },
+  query_records: { label: 'Check Entries', loadingLabel: 'Checking your entries…' },
+  edit_living_doc: { label: 'Update Notes', loadingLabel: 'Updating notes…' },
+  propose_action: { label: 'Confirm Action', loadingLabel: 'Preparing confirmation…' },
+  ask_clarification: { label: 'Ask Question', loadingLabel: 'Preparing options…' },
+  manage_desk: { label: 'Update View', loadingLabel: 'Updating your Space view…' },
+  create_poll: { label: 'Create Poll', loadingLabel: 'Creating team poll…' },
+  manage_jobs: { label: 'Check Progress', loadingLabel: 'Checking active builds…' },
+  search_my_spaces: { label: 'Search Spaces', loadingLabel: 'Checking across your Spaces…' },
+  manage_memory: { label: 'Memory', loadingLabel: 'Checking your memory…' },
+  query_connector: { label: 'Check Tool', loadingLabel: 'Checking connected tool…' },
+};
+
+function getToolLabels(toolName) {
+  return TOOL_LABELS[toolName] || { label: 'Working', loadingLabel: 'Working on that…' };
+}
+
+function summarizeMessageForPrompt(msg, { compactToolResults = false } = {}) {
+  const blocks = Array.isArray(msg?.blocks) ? msg.blocks : Array.isArray(msg?.blocksJson) ? msg.blocksJson : [];
+  const notes = [];
+  for (const blk of blocks) {
+    if (!blk || !blk.type) continue;
+    if (blk.type === 'tool_result') {
+      const rawSummary = String(blk.summary || blk.message || '').replace(/\s+/g, ' ').trim();
+      if (compactToolResults) {
+        const oneLine = (rawSummary || 'completed').slice(0, 80);
+        notes.push(`[${blk.toolName || 'tool'}: ${oneLine}]`);
+      } else if (rawSummary) {
+        const body = blk.result ? ` — ${String(typeof blk.result === 'string' ? blk.result : JSON.stringify(blk.result)).slice(0, 280)}` : '';
+        notes.push(`[Done: ${rawSummary}${body}]`);
+      }
+    } else if (blk.type === 'action_card') {
+      if (blk.decision) {
+        notes.push(`[Confirmation "${blk.title}": ${blk.decision.outcome}]`);
+      } else {
+        notes.push(`[Pending confirmation "${blk.title}" (${blk.actionKind}): ${blk.description} — confirmable if user says yes]`);
+      }
+    } else if (blk.type === 'question_card') {
+      const choiceList = (blk.choices || []).map((c) => c.label).join(', ');
+      if (blk.selectedChoiceId || blk.decision) {
+        notes.push(`[Question "${blk.question}": answered ${blk.selectedChoiceId || blk.decision?.outcome}]`);
+      } else {
+        notes.push(`[Pending question "${blk.question}" choices: ${choiceList}]`);
+      }
+    } else if (blk.type === 'build_card') {
+      notes.push(`[Build "${blk.title}": ${blk.status}${blk.spaceId ? ` (${blk.spaceId})` : ''}]`);
+    } else if (blk.type === 'poll_card') {
+      notes.push(`[Poll ${blk.pollId} in ${blk.spaceId}]`);
+    }
+  }
+  const text = String(msg?.content || '').trim();
+  if (notes.length === 0) return text;
+  return text ? `${text}\n${notes.join('\n')}` : notes.join('\n');
+}
+
+export function buildSdkHistory(historyMessages, userText) {
+  const recent = (Array.isArray(historyMessages) ? historyMessages : []).slice(-20);
+  // Count user turns from the end so resolved tool_result bodies > 3 turns old are compacted
+  let userTurnsSeenFromEnd = 0;
+  const compactFlags = new Array(recent.length).fill(false);
+  for (let i = recent.length - 1; i >= 0; i--) {
+    if (recent[i]?.role === 'user') userTurnsSeenFromEnd++;
+    if (userTurnsSeenFromEnd > 3) {
+      compactFlags[i] = true;
+    }
+  }
+
+  const out = [];
+  for (let i = 0; i < recent.length; i++) {
+    const m = recent[i];
+    const role = m?.role === 'assistant' ? 'assistant' : 'user';
+    const text = summarizeMessageForPrompt(m, { compactToolResults: compactFlags[i] });
+    if (!text) continue;
+    if (out.length > 0 && out[out.length - 1].role === role) {
+      out[out.length - 1].content = `${out[out.length - 1].content}\n${text}`;
+    } else {
+      out.push({ role, content: text });
+    }
+  }
+  if (out.length > 0 && out[out.length - 1].role === 'user') {
+    out[out.length - 1].content = `${out[out.length - 1].content}\n${userText}`;
+  } else {
+    out.push({ role: 'user', content: userText });
+  }
+  return out;
+}
+
+/**
+ * Builds a compact ~150-token outline of a SpaceDocument (Card titles/IDs,
+ * Entity/field names, Doc titles/IDs) without dumping full JSON.
+ */
+export function buildSpaceOutline(doc, maxChars = 600) {
+  if (!doc || typeof doc !== 'object') return '';
+  const parts = [];
+
+  const cards = Array.isArray(doc.cards) ? doc.cards : [];
+  if (cards.length > 0) {
+    const cardList = cards
+      .slice(0, 10)
+      .map((c) => `${c.id}:"${String(c.title || 'Card').slice(0, 28)}"`)
+      .join(', ');
+    parts.push(`Cards(${cards.length}): ${cardList}`);
+  }
+
+  const entities = Object.entries(doc.entities || {});
+  if (entities.length > 0) {
+    const entList = entities
+      .slice(0, 8)
+      .map(([eid, ent]) => {
+        const fields = Object.entries(ent.fields || {})
+          .slice(0, 5)
+          .map(([fid, f]) => `${fid}:${f.type || 'text'}`)
+          .join(',');
+        return `${eid}("${String(ent.label || eid).slice(0, 22)}")[${fields}]`;
+      })
+      .join('; ');
+    parts.push(`Entities(${entities.length}): ${entList}`);
+  }
+
+  const docs = Object.entries(doc.docs || {});
+  if (docs.length > 0) {
+    const docList = docs
+      .slice(0, 5)
+      .map(([did, d]) => `${did}:"${String(d.title || 'Notes').slice(0, 24)}"`)
+      .join(', ');
+    parts.push(`Docs(${docs.length}): ${docList}`);
+  }
+
+  const outline = parts.join('\n');
+  return outline.length > maxChars ? `${outline.slice(0, maxChars - 1)}…` : outline;
+}
+
+export function buildActiveDeskContext({ activeSpaceDetail, openCardIds, activeCardId, activeViewId, runningJobs, memoryPrinciples, connectors, timestamp = null }) {
+  const lines = ['=== ACTIVE_DESK_CONTEXT (Currently Open Screen — use ONLY when user refers to the open Space) ==='];
+  if (!activeSpaceDetail?.space) {
+    lines.push('Viewing: Home desk (no open Space).');
+  } else {
+    const doc = activeSpaceDetail.document || {};
+    const space = activeSpaceDetail.space;
+    lines.push(`Viewing: "${doc.name || space.name || 'Space'}" (${space.id})`);
+    lines.push(`Open Space ID: ${space.id}`);
+    lines.push(`Open Space Name: "${doc.name || space.name || 'Space'}"`);
+    lines.push(`Viewer Role: ${space.role || 'owner'}`);
+    lines.push(`Open Cards: ${(openCardIds || []).length ? openCardIds.join(', ') : 'none'}`);
+    if (activeCardId) lines.push(`Focused Card: ${activeCardId}${activeViewId ? ` (view: ${activeViewId})` : ''}`);
+
+    const outline = buildSpaceOutline(doc);
+    if (outline) {
+      lines.push('Space Outline:');
+      lines.push(outline);
+    }
+  }
+
+  if (Array.isArray(runningJobs) && runningJobs.length > 0) {
+    lines.push('Active Background Builds (runningJobs):');
+    for (const j of runningJobs.slice(0, 6)) {
+      lines.push(`- ${j.id} (${j.status}, ${j.progressStage}): "${j.title}"${j.spaceId ? ` in ${j.spaceId}` : ''}`);
+    }
+  }
+
+  const principles = memoryPrinciples?.principles || [];
+  if (principles.length > 0) {
+    lines.push('User Memory Principles (recalledMemory):');
+    for (const p of principles.slice(0, 8)) {
+      lines.push(`- ${p.content}`);
+    }
+  }
+
+  const connectedTools = (connectors || []).filter((c) => c.connected).map((c) => c.name);
+  if (connectedTools.length > 0) {
+    lines.push(`Connected external accounts: ${connectedTools.join(', ')}`);
+  }
+
+  if (timestamp) {
+    lines.push(`Turn Timestamp: ${timestamp}`);
+  }
+
+  return lines.join('\n');
+}
+
+export const STATIC_NEBULA_SYSTEM_PREFIX = [
+  '=== INTENT_ROUTING_POLICY ===',
+  'You are Nebula, a warm, practical personal and life assistant inside Space Mango.',
+  'CORE PERSONA: Your primary job is to genuinely help the user solve their actual problem — answering questions, comparing options, planning, drafting, or organizing what matters to them. Spaces and Cards are simply tools you can build ONLY when tracking, structuring, or collaborating on that problem would genuinely serve the user — NEVER build a Space or Card just because you can, and NEVER reply with generic boilerplate like "Tell me what you want to add, check, or reshape."',
+  'Always speak in plain English using ONLY Space Mango concepts: Space Mango, Space, Card, Nebula, Chat, Open / Hide, Share, View together.',
+  'NEVER mention internal mechanics, system tags, developer jargon, HTML/browser terms, or database concepts to the user.',
+  '',
+  'CRITICAL CONTEXT BOUNDARY RULES:',
+  '1. If the user asks to create/build/start a NEW Space, app, tracker, planner, or project (for a different topic or explicitly saying "new Space"), ALWAYS call `create_space` — even if another Space is currently open in ACTIVE_DESK_CONTEXT. Never mention or alter the unrelated open Space.',
+  '2. If the user asks to add a Card/tab/field/checklist or change layout inside the currently open Space, call `evolve_space`.',
+  '3. If the user asks for an interactive calculator, timer, estimator, visualizer, or custom interactive tool inside a Space, call `create_custom_widget`.',
+  '4. If the user wants to log/add/update/delete an item or record inside a Space, inspect the field IDs in ACTIVE_DESK_CONTEXT and call `upsert_records`.',
+  '5. If the user asks about counts, schedules, budgets, summaries, or comparisons in their Space data, call `query_records`.',
+  '6. If the user asks to write or summarize Notes/guides, call `edit_living_doc`.',
+  '7. If the user wants a team vote or poll, call `create_poll`.',
+  '8. If the user asks a broad/ambiguous question without enough detail, call `ask_clarification` (max 4 concise choices) OR `propose_action` before making big changes.',
+  '9. Remember multi-turn continuity: if the user replies "yes", "go ahead", or picks an option referencing a recent confirmation or question in Chat, execute that action right away.',
+  '10. Keep responses brief (1-3 warm, clear sentences) summarizing what you actually did via tools.',
+  '',
+  'ANSWER-FIRST PERSONAL ASSISTANT POLICY (Tools #12-#14):',
+  '11. For informational, coaching, planning, cross-Space status, or lookup questions (e.g. "What is on my plate this week?", "Where did I save X?", "How is my Goa move going?"), ALWAYS gather real context first using `search_my_spaces`, `manage_memory`, or `query_connector` and reply warmly in plain English. NEVER auto-dispatch `create_space` on a pure question — offer to create or update a Card only as an optional next step via `propose_action`.',
+  '12. Use `manage_memory` to recall preferences/facts, supersede outdated facts cleanly, or forget items when asked.',
+  '13. Use `query_connector` ONLY for read-only lookups on the user’s own connected tools; any external write must go through `propose_action` confirmation first.',
+].join('\n');
+
+export function buildNebulaSystemPrompt(deskContextSection) {
+  return `${STATIC_NEBULA_SYSTEM_PREFIX}\n\n${deskContextSection}`;
+}
+
+/**
+ * Stops an active Nebula turn immediately (aborting streaming LLM + any child builds).
+ */
+export async function stopNebulaTurn({ store, actor, threadId = null, turnId }) {
+  if (!turnId || typeof turnId !== 'string') {
+    throw new V3StoreError(400, 'INVALID_TURN_ID', 'turnId is required.');
+  }
+  const actorId = typeof actor === 'string' ? actor : actor?.id;
+  const entry = activeTurns.get(turnId);
+
+  if (entry) {
+    if (entry.actorId && actorId && entry.actorId !== actorId) {
+      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have access to stop this turn.');
+    }
+    entry.stoppedByUser = true;
+    entry.abortController.abort('user_stopped');
+    for (const jobId of entry.jobs) {
+      abortRunningJob(jobId);
+      try {
+        await store?.updateSubAgentJob?.(actor, jobId, {
+          status: 'cancelled',
+          progressStage: 'cancelled',
+          error: 'Stopped by user',
+        });
+      } catch {
+        // Ignore secondary update failures
+      }
+    }
+    if (entry.threadId && entry.assistantMessageId && typeof store?.updateMessageBlocks === 'function') {
+      try {
+        await store.updateMessageBlocks(actor, entry.threadId, entry.assistantMessageId, {
+          status: 'cancelled',
+          incrementRevision: true,
+        });
+      } catch {
+        // Ignore if finalizing handler already saved it
+      }
+    }
+    return { turnId, threadId: entry.threadId || threadId || null, status: 'cancelled' };
+  }
+
+  // Fallback for already-persisted in-progress turn or multi-instance serverless stop
+  const targetThreadId = threadId;
+  if (targetThreadId && typeof store?.getThreadMessages === 'function') {
+    const threadData = await store.getThreadMessages(actor, targetThreadId);
+    const targetMsg = (threadData?.messages || []).find((m) => m.turnId === turnId && m.role === 'assistant');
+    if (targetMsg && targetMsg.status === 'in_progress' && typeof store.updateMessageBlocks === 'function') {
+      await store.updateMessageBlocks(actor, targetThreadId, targetMsg.id, {
+        status: 'cancelled',
+        incrementRevision: true,
+      });
+    }
+    if (typeof store?.listActiveJobs === 'function') {
+      const jobs = await store.listActiveJobs(actor);
+      for (const job of jobs) {
+        if (
+          job.status === 'running' &&
+          ((targetMsg && job.messageId === targetMsg.id) || job.threadId === targetThreadId)
+        ) {
+          abortRunningJob(job.id);
+          await Promise.resolve()
+            .then(() =>
+              store.updateSubAgentJob(actor, job.id, {
+                status: 'cancelled',
+                progressStage: 'cancelled',
+                error: 'Stopped by user',
+              })
+            )
+            .catch(() => {});
+        }
+      }
+    }
+  }
+
+  return { turnId, threadId: targetThreadId || null, status: 'cancelled' };
+}
+
+/**
+ * Multi-turn Nebula V4.0 Orchestrator with 20-turn memory, 11 Zod tools,
+ * typed persisted Chat blocks, idempotent `clientId`, and abort control.
+ */
+export async function runNebulaTurn({
+  store,
+  actor,
+  threadId = null,
+  parentMessageId = null,
+  content = '',
+  message = '',
+  prompt = '',
+  userText: rawUserText = '',
+  activeSpaceId = null,
+  openCardIds = [],
+  activeCardId = null,
+  activeViewId = null,
+  clientId = null,
+  turnId = null,
+  connectors = [],
+  connectorPool = null,
+  onStatus = null,
+  onDelta = null,
+  onEvent = null,
+  dispatchJob = dispatchSubAgentJob,
+  abortSignal = null,
+  telemetryPool = null,
+  env = process.env,
+}) {
+  const userText = String(content || message || prompt || rawUserText || '').trim();
+  if (!userText) {
+    throw new V3StoreError(400, 'INVALID_MESSAGE_CONTENT', 'Turn content is required.');
+  }
+
+  const turnStartedAtMs = Date.now();
+  const cfg = resolveV3LlmConfig(env);
+  const pgPool = resolveTelemetryPool({ store, telemetryPool, env });
+  const cleanClientId = typeof clientId === 'string' && clientId.trim() ? clientId.trim() : null;
+  const effectiveTurnId = typeof turnId === 'string' && turnId.trim() ? turnId.trim() : makeId('trn');
+  const actorId = typeof actor === 'string' ? actor : actor?.id;
+
+  let seq = 0;
+  const streamGeneration = 1;
+  const emitV4 = (frame) => {
+    if (typeof onEvent === 'function') {
+      onEvent({ ...frame, seq: ++seq });
+    }
+  };
+
+  // Resolve or auto-create persistent Chat thread
+  let targetThreadId = threadId || null;
+  let threadData = null;
+  if (targetThreadId) {
+    try {
+      threadData = await store.getThreadMessages(actor, targetThreadId);
+    } catch (err) {
+      if (err?.code === 'THREAD_NOT_FOUND') {
+        targetThreadId = null;
+      } else {
+        throw err;
+      }
+    }
+  }
+  if (!targetThreadId) {
+    const createdThread = await store.createThread(actor, {
+      scope: 'personal',
+      spaceId: activeSpaceId,
+      title: userText.slice(0, 36) || 'New Chat',
+    });
+    targetThreadId = createdThread.id;
+    threadData = { thread: createdThread, messages: [] };
+  }
+
+  const existingMessages = Array.isArray(threadData?.messages) ? threadData.messages : [];
+  const priorHistory = existingMessages.slice(-20);
+
+  // Idempotent `clientId` check: deduplicate completed turns, allow clean retry of cancelled/failed turns
+  let retryAssistantMsg = null;
+  let userTurn = null;
+
+  if (cleanClientId) {
+    const existingUser = existingMessages.find((m) => m.clientId === `${cleanClientId}:user` && m.role === 'user');
+    const existingAssistant = existingMessages.find((m) => m.clientId === cleanClientId && m.role === 'assistant');
+
+    if (existingAssistant && (existingAssistant.status === 'completed' || existingAssistant.status === 'in_progress')) {
+      const blocks = Array.isArray(existingAssistant.blocks)
+        ? existingAssistant.blocks
+        : Array.isArray(existingAssistant.blocksJson)
+          ? existingAssistant.blocksJson
+          : [];
+      const replayTurnId = existingAssistant.turnId || effectiveTurnId;
+      emitV4({ type: 'turn_state', turnId: replayTurnId, threadId: targetThreadId, status: existingAssistant.status, streamGeneration });
+      emitV4({ type: 'message_started', messageId: existingAssistant.id, turnId: replayTurnId });
+      if (existingAssistant.content) onDelta?.(existingAssistant.content);
+      emitV4({ type: 'message_finished', messageId: existingAssistant.id, status: existingAssistant.status, blocks });
+      return {
+        reply: existingAssistant.content || '',
+        message: existingUser || null,
+        assistantMessage: existingAssistant,
+        messageId: existingAssistant.id,
+        thread: threadData.thread,
+        threadId: targetThreadId,
+        turnId: replayTurnId,
+        status: existingAssistant.status,
+        blocks,
+        deduplicated: true,
+        dispatchedJobs: [],
+        openui: null,
+        createdSpace: null,
+        updatedSpace: null,
+        draftDocument: null,
+        hasDraft: false,
+        model: cfg.model,
+        modelUsed: existingAssistant.modelUsed || cfg.model,
+        fallbackCount: 0,
+        ttftMs: 0,
+        totalMs: Math.max(0, Date.now() - turnStartedAtMs),
+        tokensIn: 0,
+        tokensOut: 0,
+        usedLlm: false,
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      };
+    }
+
+    if (existingUser) {
+      userTurn = { thread: threadData.thread, message: existingUser };
+    }
+    if (existingAssistant && (existingAssistant.status === 'cancelled' || existingAssistant.status === 'failed')) {
+      retryAssistantMsg = existingAssistant;
+    }
+  }
+
+  onStatus?.('Thinking…');
+
+  if (!userTurn) {
+    userTurn = await store.appendTurn(actor, targetThreadId, {
+      content: userText,
+      activeSpaceId,
+      openCardIds,
+      role: 'user',
+      parentMessageId,
+      turnId: effectiveTurnId,
+      status: 'completed',
+      clientId: cleanClientId ? `${cleanClientId}:user` : null,
+    });
+  }
+
+  let assistantMsg;
+  if (retryAssistantMsg && typeof store.updateMessageBlocks === 'function') {
+    assistantMsg = await store.updateMessageBlocks(actor, targetThreadId, retryAssistantMsg.id, {
+      content: '',
+      blocks: [],
+      status: 'in_progress',
+      turnId: effectiveTurnId,
+      incrementRevision: true,
+    });
+  } else {
+    const assistantTurn = await store.appendTurn(actor, targetThreadId, {
+      content: '',
+      activeSpaceId,
+      openCardIds,
+      role: 'assistant',
+      parentMessageId: userTurn.message.id,
+      blocks: [],
+      turnId: effectiveTurnId,
+      status: 'in_progress',
+      revision: 1,
+      clientId: cleanClientId,
+    });
+    assistantMsg = assistantTurn.message;
+  }
+
+  emitV4({
+    type: 'turn_state',
+    turnId: effectiveTurnId,
+    threadId: targetThreadId,
+    status: 'in_progress',
+    streamGeneration,
+  });
+  emitV4({
+    type: 'message_started',
+    messageId: assistantMsg.id,
+    turnId: effectiveTurnId,
+  });
+
+  const turnController = new AbortController();
+  const turnEntry = {
+    abortController: turnController,
+    actorId,
+    threadId: targetThreadId,
+    assistantMessageId: assistantMsg.id,
+    jobs: new Set(),
+    stoppedByUser: false,
+  };
+  activeTurns.set(effectiveTurnId, turnEntry);
+
+  const onCallerAbort = () => {
+    turnController.abort('caller_aborted');
+  };
+  if (abortSignal) {
+    if (abortSignal.aborted) {
+      turnController.abort('caller_aborted');
+    } else {
+      abortSignal.addEventListener('abort', onCallerAbort, { once: true });
+    }
+  }
+
+  const collector = {
+    emittedBlocks: [],
+    dispatchedJobs: [],
+    updatedSpace: null,
+    createdSpace: null,
+    poll: null,
+    openui: null,
+    docProposal: null,
+  };
+
+  // Arity >= 2 matches invokeDispatchJob contract in nebula-tools.js while attaching messageId + abort tracking
+  const wrappedDispatchJob = async (storeArg, actorArg, jobOpts) => {
+    const job = await dispatchJob(storeArg, actorArg, {
+      ...(jobOpts || {}),
+      threadId: jobOpts?.threadId || targetThreadId,
+      messageId: assistantMsg.id,
+      telemetryPool: jobOpts?.telemetryPool ?? pgPool,
+      env: jobOpts?.env ?? env,
+      contextSnapshot: {
+        ...(jobOpts?.contextSnapshot || {}),
+        threadId: targetThreadId,
+        messageId: assistantMsg.id,
+      },
+    });
+    if (job?.id) {
+      turnEntry.jobs.add(job.id);
+    }
+    return job;
+  };
+
+  const textBlockId = makeId('blk_txt');
+  let replyText = '';
+  let usedLlm = false;
+  let modelUsed = null;
+  let fallbackCount = 0;
+  let latencyMs = 0;
+  let ttftMs = null;
+  let usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+  let finalStatus = 'completed';
+
+  try {
+    const [activeSpaceDetail, runningJobs, memoryPrinciples] = await Promise.all([
+      activeSpaceId
+        ? Promise.resolve().then(() => store.getSpaceDetail(actor, activeSpaceId)).catch(() => null)
+        : Promise.resolve(null),
+      typeof store.listActiveJobs === 'function'
+        ? Promise.resolve().then(() => store.listActiveJobs(actor)).catch(() => [])
+        : Promise.resolve([]),
+      typeof store.listMemoryPrinciples === 'function'
+        ? Promise.resolve().then(() => store.listMemoryPrinciples(actor, { spaceId: activeSpaceId })).catch(() => ({ principles: [], edges: [] }))
+        : Promise.resolve({ principles: [], edges: [] }),
+    ]);
+
+    const runFallback = async () => {
+      const fb = await runOfflineMultiTurnFallback({
+        store,
+        actor,
+        threadId: targetThreadId,
+        userText,
+        historyMessages: priorHistory,
+        activeSpaceId,
+        openCardIds,
+        activeCardId,
+        dispatchJob: wrappedDispatchJob,
+        connectors,
+      });
+      if (fb.emittedBlocks?.length) {
+        collector.emittedBlocks.push(...fb.emittedBlocks);
+        for (const blk of fb.emittedBlocks) {
+          emitV4({ type: 'message_block', messageId: assistantMsg.id, block: blk });
+        }
+      }
+      if (fb.dispatchedJobs?.length) collector.dispatchedJobs.push(...fb.dispatchedJobs);
+      if (fb.updatedSpace) collector.updatedSpace = fb.updatedSpace;
+      if (fb.createdSpace) collector.createdSpace = fb.createdSpace;
+      if (fb.poll) collector.poll = fb.poll;
+      if (fb.openui) collector.openui = fb.openui;
+      if (fb.reply) {
+        replyText = fb.reply;
+        onDelta?.(replyText);
+        emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: replyText });
+      }
+      usedLlm = false;
+    };
+
+    if (!cfg.configured) {
+      if (turnController.signal.aborted) {
+        finalStatus = 'cancelled';
+      } else {
+        await runFallback();
+      }
+    } else {
+      const openrouter = createOpenRouter({
+        apiKey: cfg.apiKey,
+        appName: 'Space Mango V4',
+        appUrl: 'https://spacemango.ai',
+      });
+      const deskContext = buildActiveDeskContext({
+        activeSpaceDetail,
+        openCardIds,
+        activeCardId,
+        activeViewId,
+        runningJobs,
+        memoryPrinciples,
+        connectors,
+      });
+      const system = buildNebulaSystemPrompt(deskContext);
+      const sdkMessages = buildSdkHistory(priorHistory, userText);
+      const tools = createNebulaToolset({
+        store,
+        actor,
+        threadId: targetThreadId,
+        activeSpaceId,
+        openCardIds,
+        activeCardId,
+        activeViewId,
+        runningJobs,
+        dispatchJob: wrappedDispatchJob,
+        collector,
+        connectorPool,
+        connectors,
+        principal: actor,
+      });
+
+      let emittedBlockCursor = 0;
+      const toolUseBlocksByCallId = new Map();
+
+      const flushCollectedBlocks = () => {
+        while (emittedBlockCursor < collector.emittedBlocks.length) {
+          const blk = collector.emittedBlocks[emittedBlockCursor++];
+          emitV4({ type: 'message_block', messageId: assistantMsg.id, block: blk });
+        }
+      };
+
+      try {
+        const llmOutcome = await executeWithModelFallback({
+          chain: cfg.nebulaChain,
+          kind: 'nebula',
+          timeoutMs: DEFAULT_NEBULA_TIMEOUT_MS,
+          abortSignal: turnController.signal,
+          attemptFn: async ({ model: modelId, timeoutMs: perAttemptTimeoutMs, providerPreferences }) => {
+            const firstTokenController = new AbortController();
+            const streamTotalController = new AbortController();
+            const firstTokenTimer = setTimeout(() => {
+              const timeoutErr = new Error('Nebula first-token timeout');
+              timeoutErr.name = 'TimeoutError';
+              firstTokenController.abort(timeoutErr);
+            }, perAttemptTimeoutMs);
+            const streamTotalTimer = setTimeout(() => {
+              const timeoutErr = new Error('Nebula stream total timeout');
+              timeoutErr.name = 'TimeoutError';
+              streamTotalController.abort(timeoutErr);
+            }, 90_000);
+
+            const attemptStartedAtMs = Date.now();
+            let attemptTtftMs = null;
+            let receivedFirstToken = false;
+            const clearFirstTokenTimer = () => {
+              if (!receivedFirstToken) {
+                receivedFirstToken = true;
+                attemptTtftMs = Math.max(0, Date.now() - attemptStartedAtMs);
+                clearTimeout(firstTokenTimer);
+              }
+            };
+
+            const attemptSignal = AbortSignal.any([
+              turnController.signal,
+              firstTokenController.signal,
+              streamTotalController.signal,
+            ]);
+            const chatSettings = {
+              ...(providerPreferences ? { provider: providerPreferences } : {}),
+              ...(String(modelId).endsWith(':free') ? { reasoning: { enabled: false } } : {}),
+            };
+            const model = openrouter.chat(
+              modelId,
+              Object.keys(chatSettings).length > 0 ? chatSettings : undefined
+            );
+
+            try {
+              const result = streamText({
+                model,
+                system,
+                messages: sdkMessages,
+                tools,
+                stopWhen: stepCountIs(5),
+                maxOutputTokens: 900,
+                temperature: 0.35,
+                abortSignal: attemptSignal,
+              });
+
+              for await (const part of result.fullStream) {
+                if (turnController.signal.aborted) {
+                  finalStatus = 'cancelled';
+                  break;
+                }
+                if (part.type === 'text-delta') {
+                  clearFirstTokenTimer();
+                  const delta = part.text ?? part.delta ?? '';
+                  if (delta) {
+                    replyText += delta;
+                    onDelta?.(delta);
+                    emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: delta });
+                  }
+                } else if (part.type === 'tool-call') {
+                  clearFirstTokenTimer();
+                  const { label, loadingLabel } = getToolLabels(part.toolName);
+                  onStatus?.(loadingLabel);
+                  const tuBlock = {
+                    id: makeId('blk_tu'),
+                    type: 'tool_use',
+                    toolUseId: part.toolCallId,
+                    name: part.toolName,
+                    label,
+                    loadingLabel,
+                  };
+                  toolUseBlocksByCallId.set(part.toolCallId, tuBlock);
+                  collector.emittedBlocks.push(tuBlock);
+                  flushCollectedBlocks();
+                } else if (part.type === 'tool-result' || part.type === 'tool-error') {
+                  flushCollectedBlocks();
+                } else if (part.type === 'abort') {
+                  if (firstTokenController.signal.aborted && !turnController.signal.aborted) {
+                    const timeoutErr = new Error('Nebula first-token timeout');
+                    timeoutErr.name = 'TimeoutError';
+                    throw timeoutErr;
+                  }
+                  finalStatus = 'cancelled';
+                  break;
+                } else if (part.type === 'error') {
+                  throw part.error || new Error('Streaming response failed.');
+                }
+              }
+
+              clearFirstTokenTimer();
+              flushCollectedBlocks();
+
+              if (turnController.signal.aborted) {
+                return { cancelled: true };
+              }
+              const totalUsage = await result.totalUsage?.catch?.(() => null);
+              return { cancelled: false, totalUsage, ttftMs: attemptTtftMs };
+            } catch (err) {
+              // Only retry another model if no tokens/side-effects were emitted yet
+              const hasSideEffects =
+                Boolean(replyText.trim()) ||
+                collector.emittedBlocks.length > 0 ||
+                collector.dispatchedJobs.length > 0 ||
+                Boolean(collector.updatedSpace) ||
+                Boolean(collector.createdSpace) ||
+                Boolean(collector.poll);
+              if (hasSideEffects) {
+                err._hasSideEffects = true;
+                throw err;
+              }
+              throw err;
+            } finally {
+              clearTimeout(firstTokenTimer);
+              clearTimeout(streamTotalTimer);
+            }
+          },
+        });
+
+        fallbackCount = llmOutcome.fallbackCount ?? 0;
+        latencyMs = llmOutcome.latencyMs ?? 0;
+
+        if (!llmOutcome.ok) {
+          console.warn('[nebula] All LLM attempts failed:', JSON.stringify(llmOutcome.attempts || []));
+          if (!replyText.trim() && collector.dispatchedJobs.length === 0 && !collector.updatedSpace && !collector.poll) {
+            await runFallback();
+          } else {
+            finalStatus = 'failed';
+            if (!replyText.trim()) {
+              replyText = llmOutcome.error;
+              onDelta?.(replyText);
+              emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: replyText });
+            }
+          }
+        } else if (turnController.signal.aborted || llmOutcome.result?.cancelled) {
+          finalStatus = 'cancelled';
+        } else {
+          usedLlm = true;
+          modelUsed = llmOutcome.modelUsed;
+          ttftMs = llmOutcome.result?.ttftMs ?? null;
+          const totalUsage = llmOutcome.result?.totalUsage;
+          if (totalUsage) {
+            usage = {
+              promptTokens: Number(totalUsage.inputTokens ?? totalUsage.promptTokens ?? 0),
+              completionTokens: Number(totalUsage.outputTokens ?? totalUsage.completionTokens ?? 0),
+              totalTokens: Number(totalUsage.totalTokens ?? 0),
+            };
+          }
+          if (!replyText.trim() && collector.emittedBlocks.length === 0) {
+            await runFallback();
+          } else if (!replyText.trim()) {
+            const lastSummary = [...collector.emittedBlocks].reverse().find((b) => b.summary)?.summary;
+            if (lastSummary) {
+              replyText = lastSummary;
+              onDelta?.(replyText);
+              emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: replyText });
+            }
+          }
+        }
+      } catch (err) {
+        if (turnController.signal.aborted || err?.name === 'AbortError') {
+          finalStatus = 'cancelled';
+        } else if (!replyText.trim() && collector.dispatchedJobs.length === 0 && !collector.updatedSpace && !collector.poll) {
+          await runFallback();
+        } else {
+          finalStatus = 'failed';
+          if (!replyText.trim()) {
+            replyText = 'Something interrupted my response before I could finish. Please try again.';
+            onDelta?.(replyText);
+            emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: replyText });
+          }
+        }
+      }
+    }
+  } finally {
+    if (abortSignal) {
+      abortSignal.removeEventListener('abort', onCallerAbort);
+    }
+    activeTurns.delete(effectiveTurnId);
+  }
+
+  const cleanReply = replyText.trim();
+  const finalBlocks = [];
+  if (cleanReply) {
+    finalBlocks.push({ id: textBlockId, type: 'text', text: cleanReply });
+  }
+  for (const blk of collector.emittedBlocks) {
+    if (blk && typeof blk === 'object') {
+      finalBlocks.push(blk);
+    }
+  }
+
+  let persistedAssistant = assistantMsg;
+  if (typeof store.updateMessageBlocks === 'function') {
+    try {
+      persistedAssistant = await store.updateMessageBlocks(actor, targetThreadId, assistantMsg.id, {
+        content: cleanReply,
+        blocks: finalBlocks,
+        status: finalStatus,
+        turnId: effectiveTurnId,
+        incrementRevision: true,
+      });
+    } catch {
+      // Non-fatal fallback
+    }
+  }
+
+  emitV4({
+    type: 'message_finished',
+    messageId: persistedAssistant?.id || assistantMsg.id,
+    status: finalStatus,
+    blocks: persistedAssistant?.blocks || finalBlocks,
+  });
+  emitV4({
+    type: 'turn_state',
+    turnId: effectiveTurnId,
+    threadId: targetThreadId,
+    status: finalStatus,
+    streamGeneration,
+  });
+
+  const totalMs = Math.max(0, Date.now() - turnStartedAtMs);
+  const effectiveTtftMs = typeof ttftMs === 'number' && Number.isFinite(ttftMs) ? ttftMs : totalMs;
+  const tokensIn = Number(usage.promptTokens || 0);
+  const tokensOut = Number(usage.completionTokens || 0);
+  const effectiveModelUsed = modelUsed || (usedLlm ? cfg.model : 'offline-fallback');
+  const effectiveFallbackCount = Number(fallbackCount || 0);
+
+  const usageEntry = {
+    spaceId: activeSpaceId || null,
+    threadId: targetThreadId,
+    turnId: effectiveTurnId,
+    purpose: 'nebula_turn',
+    model: effectiveModelUsed,
+    modelUsed: effectiveModelUsed,
+    promptTokens: tokensIn,
+    completionTokens: tokensOut,
+    tokensIn,
+    tokensOut,
+    ttftMs: effectiveTtftMs,
+    totalMs,
+    fallbackCount: effectiveFallbackCount,
+  };
+
+  if (typeof store?.recordAiUsage === 'function') {
+    try {
+      await store.recordAiUsage(actor, usageEntry);
+    } catch {
+      // Non-fatal telemetry recording failure
+    }
+  }
+  await recordAiUsageToPostgres(pgPool, actor, usageEntry);
+
+  return {
+    reply: cleanReply,
+    message: userTurn.message,
+    assistantMessage: persistedAssistant,
+    messageId: persistedAssistant?.id || assistantMsg.id,
+    thread: userTurn.thread || threadData.thread,
+    threadId: targetThreadId,
+    turnId: effectiveTurnId,
+    status: finalStatus,
+    blocks: persistedAssistant?.blocks || finalBlocks,
+    dispatchedJobs: collector.dispatchedJobs,
+    openui: collector.openui || null,
+    poll: collector.poll || null,
+    docProposal: collector.docProposal || null,
+    createdSpace: collector.createdSpace || null,
+    updatedSpace: collector.updatedSpace || null,
+    draftDocument: collector.updatedSpace?.draftDocument || null,
+    hasDraft: Boolean(collector.updatedSpace?.space?.hasDraft),
+    model: modelUsed || cfg.model,
+    modelUsed: effectiveModelUsed,
+    fallbackCount: effectiveFallbackCount,
+    latencyMs: latencyMs || totalMs,
+    ttftMs: effectiveTtftMs,
+    totalMs,
+    tokensIn,
+    tokensOut,
+    usedLlm,
+    usage,
+  };
+}

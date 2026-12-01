@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flow.example/spec/resource/1/calendar-event.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "status": {
+      "enum": [
+        "confirmed",
+        "tentative",
+        "cancelled"
+      ]
+    },
+    "provider_version": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "time": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "all_day"
+            },
+            "start_date": {
+              "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/date"
+            },
+            "end_date_exclusive": {
+              "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/date"
+            }
+          },
+          "required": [
+            "kind",
+            "start_date",
+            "end_date_exclusive"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "timed"
+            },
+            "start_at": {
+              "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/instant"
+            },
+            "end_at": {
+              "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/instant"
+            },
+            "time_zone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "required": [
+            "kind",
+            "start_at",
+            "end_at",
+            "time_zone"
+          ]
+        }
+      ]
+    }
+  },
+  "required": [
+    "summary",
+    "status",
+    "provider_version",
+    "time"
+  ]
+}

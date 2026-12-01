@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+// Isolated Auth transport fixtures: never send real emails or contact an OAuth provider.
+const base = process.env.FLUID_AUTH_TEST_ORIGIN || 'http://127.0.0.1:5188';
+const artifacts = fileURLToPath(new URL('../../../output/playwright/auth/', import.meta.url));
+await mkdir(artifacts, { recursive: true });
+const browser = await chromium.launch({ headless: true });
+try {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  let recoverBody, resetBody, oauthUrl, rejectRecovery = false, recoverRedirect, manyProviders = false;
+  const user = { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'synthetic@example.test', user_metadata: {}, app_metadata: {}, created_at: new Date().toISOString() };
+  const payload = Buffer.from(JSON.stringify({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url');
+  const session = { access_token: `e30.${payload}.signature`, refresh_token: 'synthetic-refresh', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user };
+  await page.route('**/api/**', async route => {
+    if (new URL(route.request().url()).pathname === '/api/auth/config') return route.fulfill({ json: { provider: 'supabase', url: 'https://auth.example.test', publishableKey: 'sb_publishable_synthetic' } });
+    return route.fulfill({ json: {} });
+  });
+  await page.route('https://auth.example.test/**', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname.endsWith('/settings')) return route.fulfill({ json: { external: manyProviders ? { google: true, github: true, apple: true, azure: true, facebook: true, discord: true, linkedin_oidc: true, twitter: true } : { google: true, github: true, apple: false } } });
+    if (url.pathname.endsWith('/authorize')) { oauthUrl = url; return route.fulfill({ contentType: 'text/html', body: 'Synthetic OAuth provider' }); }
+    if (url.pathname.endsWith('/recover')) { recoverBody = request.postDataJSON(); recoverRedirect = url.searchParams.get('redirect_to'); return route.fulfill({ status: rejectRecovery ? 429 : 200, json: rejectRecovery ? { msg: 'Please wait before requesting another link.' } : {} }); }
+    if (url.pathname.endsWith('/user')) { if (request.method() === 'PUT') resetBody = request.postDataJSON(); return route.fulfill({ json: user }); }
+    if (url.pathname.endsWith('/token') && url.searchParams.get('grant_type') === 'pkce') return route.fulfill(request.postDataJSON().auth_code === 'expired-code' ? { status: 400, json: { msg: 'Invalid or expired link' } } : { json: session });
+    return route.fulfill({ status: 400, json: { msg: 'Invalid login credentials' } });
+  });
+  await page.goto(base);
+  await page.getByRole('button', { name: 'Continue with Google', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Continue with Apple', exact: true }).count(), 0);
+  await page.screenshot({ path: artifacts + 'signin-desktop.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: artifacts + 'signin-mobile.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 667 });
+  manyProviders = true;
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue with Apple', exact: true }).waitFor();
+  const lastAction = page.getByRole('button', { name: 'New here? Create an account', exact: true });
+  await lastAction.scrollIntoViewIfNeeded();
+  const bounds = await lastAction.boundingBox();
+  assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 667);
+  assert.ok(await page.locator('.auth-screen').evaluate(el => el.scrollHeight > el.clientHeight));
+  await page.screenshot({ path: artifacts + 'signin-short-many-providers.png' });
+  manyProviders = false;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base);
+  await page.getByRole('button', { name: 'Forgot password?', exact: true }).click();
+  assert.equal(await page.locator('input[type=password]').count(), 0);
+  await page.getByLabel('Email', { exact: true }).fill(user.email);
+  rejectRecovery = true;
+  await page.getByRole('button', { name: 'Send reset link', exact: true }).click();
+  await page.getByRole('alert').filter({ hasText: 'Please wait' }).waitFor();
+  rejectRecovery = false;
+  await page.getByRole('button', { name: 'Send reset link', exact: true }).click();
+  await page.getByRole('status').filter({ hasText: 'If an account' }).waitFor();
+  assert.equal(recoverBody.email, user.email);
+  assert.ok(recoverBody.code_challenge);
+  assert.equal(recoverRedirect, base + '/?auth=recovery');
+  await page.screenshot({ path: artifacts + 'forgot-mobile.png', fullPage: true });
+  await page.goto(base + '/?auth=recovery&code=synthetic-recovery');
+  await page.getByLabel('New password', { exact: true }).waitFor();
+  await page.getByLabel('New password', { exact: true }).fill('synthetic-new-password');
+  await page.getByLabel('Confirm new password', { exact: true }).fill('does-not-match');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await page.getByRole('alert').filter({ hasText: 'don’t match' }).waitFor();
+  assert.equal(resetBody, undefined);
+  await page.reload();
+  await page.getByLabel('New password', { exact: true }).waitFor();
+  await page.getByLabel('New password', { exact: true }).fill('synthetic-new-password');
+  await page.getByLabel('Confirm new password', { exact: true }).fill('synthetic-new-password');
+  await page.screenshot({ path: artifacts + 'reset-mobile.png', fullPage: true });
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await page.waitForFunction(() => !new URL(location.href).searchParams.has('auth'));
+  assert.equal(resetBody.password, 'synthetic-new-password');
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(base + '/?auth=recovery');
+  await page.getByRole('button', { name: 'Request a new reset link' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Save new password' }).count(), 0);
+  await page.getByRole('button', { name: 'Request a new reset link' }).click();
+  await page.getByLabel('Email', { exact: true }).fill(user.email);
+  await page.getByRole('button', { name: 'Send reset link', exact: true }).click();
+  await page.getByRole('status').filter({ hasText: 'If an account' }).waitFor();
+  await page.goto(base + '/?auth=recovery&code=expired-code');
+  await page.getByRole('alert').filter({ hasText: 'invalid or has expired' }).waitFor();
+  await page.getByRole('button', { name: 'Request a new reset link' }).waitFor();
+  await page.getByRole('button', { name: 'Back to sign in' }).click();
+  await page.getByRole('button', { name: 'Continue with Google', exact: true }).click();
+  await page.waitForURL('https://auth.example.test/**');
+  assert.equal(oauthUrl.searchParams.get('provider'), 'google');
+  assert.equal(oauthUrl.searchParams.get('redirect_to'), base);
+  assert.ok(oauthUrl.searchParams.get('code_challenge'));
+  assert.deepEqual(errors, []);
+  console.log('PASS: enabled-provider discovery, OAuth PKCE redirect, reset email success/error, PKCE callback, password mismatch/update, reload and missing-link recovery; desktop/mobile captures.');
+} finally { await browser.close(); }

@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flow.example/spec/resource/1/command.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "request_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]{16,128}$"
+    },
+    "instance_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^app_[A-Za-z0-9_-]{8,64}$"
+    },
+    "run_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^run_[A-Za-z0-9_-]{8,64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "operation": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/pin"
+    },
+    "target": {
+      "type": "object"
+    },
+    "expected_version": {
+      "anyOf": [
+        {
+          "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/version"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "input": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "request_key",
+    "instance_id",
+    "run_id",
+    "operation",
+    "target",
+    "expected_version",
+    "input"
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "operation": {
+          "properties": {
+            "id": {
+              "const": "flow.core/commitment.create"
+            },
+            "version": {
+              "const": "1.0.0"
+            }
+          }
+        },
+        "target": {
+          "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/collection_ref"
+        },
+        "expected_version": {
+          "type": "null"
+        },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "notes": {
+              "type": "string",
+              "maxLength": 8192
+            },
+            "due": {
+              "anyOf": [
+                {
+                  "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/due"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "title",
+            "notes",
+            "due"
+          ]
+        }
+      }
+    },
+    {
+      "properties": {
+        "operation": {
+          "properties": {
+            "id": {
+              "const": "flow.core/commitment.complete"
+            },
+            "version": {
+              "const": "1.0.0"
+            }
+          }
+        },
+        "target": {
+          "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/resource_ref"
+        },
+        "expected_version": {
+          "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/version"
+        },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {},
+          "required": []
+        }
+      }
+    },
+    {
+      "properties": {
+        "operation": {
+          "properties": {
+            "id": {
+              "const": "flow.core/commitment.reschedule"
+            },
+            "version": {
+              "const": "1.0.0"
+            }
+          }
+        },
+        "target": {
+          "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/resource_ref"
+        },
+        "expected_version": {
+          "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/version"
+        },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "due": {
+              "anyOf": [
+                {
+                  "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/due"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "due"
+          ]
+        }
+      }
+    }
+  ],
+  "description": "Untrusted action proposal, not authenticated invocation. Server resolves instance binding, identity, operation and grants. No client-supplied authority fields."
+}

@@ -1,0 +1,1318 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Space Mango V3 — J.A.R.V.I.S. Smart Stage Interactive Mockup</title>
+  <style>
+    :root {
+      --cream: #FAF7F0;
+      --cream-deep: #F2ECE1;
+      --navy: #0F1D3A;
+      --navy-soft: #1E2F52;
+      --mango: #FF8A00;
+      --mango-hover: #E67A00;
+      --mango-Tint: #FFF3E0;
+      --sun: #FFC76A;
+      --mist: #E9E6F4;
+      --slate: #53627A;
+      --slate-light: #8A94A6;
+      --white: #FFFFFF;
+      --success: #15803D;
+      --success-bg: #DCFCE7;
+      --warning: #B45309;
+      --warning-bg: #FEF3C7;
+      --border: rgba(15, 29, 58, 0.09);
+      --shadow-card: 0 14px 38px -10px rgba(15, 29, 58, 0.08), 0 4px 12px -2px rgba(15, 29, 58, 0.04);
+      --shadow-float: 0 22px 48px -12px rgba(15, 29, 58, 0.16), 0 4px 16px -2px rgba(15, 29, 58, 0.08);
+      --radius-card: 20px;
+      --radius-pill: 999px;
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background-color: var(--cream);
+      background-image: radial-gradient(rgba(15, 29, 58, 0.07) 1px, transparent 1px);
+      background-size: 24px 24px;
+      color: var(--navy);
+      min-height: 100vh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Whisper-Quiet Top Floating Corners (Zero Navbar) */
+    .top-corners {
+      position: fixed;
+      top: 20px;
+      left: 24px;
+      right: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      z-index: 100;
+      pointer-events: none;
+    }
+    .top-corners > * { pointer-events: auto; }
+
+    .floating-pill {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      padding: 8px 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--navy);
+      box-shadow: var(--shadow-card);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      user-select: none;
+    }
+    .floating-pill:hover {
+      border-color: rgba(255, 138, 0, 0.45);
+      transform: translateY(-1px);
+    }
+    .pill-badge {
+      background: var(--cream-deep);
+      color: var(--slate);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+    }
+    .pill-badge.mango {
+      background: var(--mango-Tint);
+      color: #B45309;
+    }
+    .pill-badge.live {
+      background: var(--success-bg);
+      color: var(--success);
+    }
+
+    .top-right-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Role / View Mode Simulator Switcher (Demo Control) */
+    .role-Readout {
+      background: var(--navy);
+      color: var(--white);
+      border-radius: var(--radius-pill);
+      padding: 5px 6px 5px 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      box-shadow: var(--shadow-card);
+    }
+    .role-btn {
+      background: transparent;
+      color: rgba(255,255,255,0.75);
+      border: none;
+      padding: 4px 11px;
+      border-radius: var(--radius-pill);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .role-btn.active {
+      background: var(--mango);
+      color: var(--navy);
+    }
+
+    /* Popovers (Space & Surface Summon Menu + Share/UMS Menu) */
+    .popover {
+      position: fixed;
+      top: 68px;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-float);
+      padding: 16px;
+      width: 340px;
+      z-index: 120;
+      display: none;
+    }
+    .popover.open { display: block; animation: popIn 0.16s ease-out; }
+    .popover.left { left: 24px; }
+    .popover.right { right: 24px; width: 390px; }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .popover-title {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--slate-light);
+      font-weight: 700;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .space-item, .surface-toggle-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 11px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.14s;
+      font-size: 0.88rem;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+    .space-item:hover, .surface-toggle-item:hover { background: var(--cream); }
+    .space-item.active {
+      background: var(--mango-Tint);
+      color: var(--navy);
+      font-weight: 600;
+    }
+    .surface-check {
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      border: 1.5px solid var(--slate-light);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      margin-right: 8px;
+    }
+    .surface-toggle-item.summoned .surface-check {
+      background: var(--mango);
+      border-color: var(--mango);
+      color: var(--navy);
+      font-weight: 800;
+    }
+
+    /* Smart Stage Container */
+    .stage-wrapper {
+      flex: 1;
+      display: flex;
+      padding: 84px 28px 148px 28px;
+      gap: 22px;
+      max-width: 1680px;
+      width: 100%;
+      margin: 0 auto;
+      transition: all 0.25s ease;
+    }
+    .stage-wrapper.with-thread {
+      padding-right: 410px;
+    }
+
+    .smart-stage {
+      flex: 1;
+      display: grid;
+      gap: 20px;
+      align-items: start;
+      transition: all 0.25s ease;
+    }
+    .smart-stage.cols-1 {
+      grid-template-columns: minmax(0, 880px);
+      justify-content: center;
+    }
+    .smart-stage.cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .smart-stage.cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    /* Living Surface Card */
+    .surface-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      padding: 22px 24px;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+    .surface-card:hover {
+      border-color: rgba(15, 29, 58, 0.16);
+    }
+    .surface-card.draft-glow {
+      border: 2px solid var(--mango);
+      box-shadow: 0 16px 40px -10px rgba(255, 138, 0, 0.18);
+    }
+    .surface-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 16px;
+      gap: 12px;
+    }
+    .surface-title-group h2 {
+      font-size: 1.18rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .surface-subtitle {
+      font-size: 0.82rem;
+      color: var(--slate);
+      margin-top: 3px;
+    }
+    .surface-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .icon-btn {
+      background: var(--cream);
+      border: 1px solid transparent;
+      color: var(--slate);
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .icon-btn:hover {
+      background: var(--cream-deep);
+      color: var(--navy);
+    }
+
+    /* Blocks inside Surfaces */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi-box {
+      background: var(--cream);
+      border-radius: 14px;
+      padding: 13px 15px;
+      border: 1px solid rgba(15, 29, 58, 0.05);
+    }
+    .kpi-label {
+      font-size: 0.75rem;
+      color: var(--slate);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .kpi-val {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--navy);
+      letter-spacing: -0.02em;
+    }
+    .kpi-sub {
+      font-size: 0.73rem;
+      color: var(--success);
+      font-weight: 600;
+      margin-top: 3px;
+    }
+    .kpi-sub.warn { color: var(--warning); }
+
+    /* Form / Quick-Log Row */
+    .quick-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      background: var(--cream);
+      padding: 10px;
+      border-radius: 14px;
+    }
+    .input-field {
+      flex: 1;
+      min-width: 110px;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      color: var(--navy);
+      outline: none;
+    }
+    .input-field:focus { border-color: var(--mango); }
+    .btn-primary {
+      background: var(--mango);
+      color: var(--navy);
+      border: none;
+      border-radius: 10px;
+      padding: 8px 15px;
+      font-size: 0.83rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary:hover { background: var(--mango-hover); }
+    .btn-ai-helper {
+      background: var(--navy);
+      color: var(--white);
+      border: none;
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Data Table Block */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    .data-table th {
+      text-align: left;
+      font-size: 0.73rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--slate-light);
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .data-table td {
+      padding: 10px;
+      border-bottom: 1px solid rgba(15, 29, 58, 0.05);
+      color: var(--navy);
+    }
+    .attr-tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      background: var(--cream-deep);
+      color: var(--slate);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 500;
+    }
+    .status-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      font-weight: 600;
+    }
+    .status-tag.ok { background: var(--success-bg); color: var(--success); }
+    .status-tag.warn { background: var(--warning-bg); color: var(--warning); }
+
+    /* Checklist & Rich Note Surface */
+    .habit-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--cream);
+      margin-bottom: 8px;
+      cursor: pointer;
+      font-size: 0.86rem;
+      font-weight: 500;
+    }
+    .habit-item.done {
+      opacity: 0.72;
+      text-decoration: line-through;
+    }
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      height: 130px;
+      padding: 16px 12px 6px 12px;
+      background: var(--cream);
+      border-radius: 14px;
+      margin-top: 10px;
+    }
+    .bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      height: 100%;
+      justify-content: flex-end;
+    }
+    .bar-fill {
+      width: 100%;
+      max-width: 28px;
+      background: var(--mango);
+      border-radius: 6px 6px 2px 2px;
+      transition: height 0.3s ease;
+    }
+    .bar-fill.navy { background: var(--navy); }
+    .bar-lbl { font-size: 0.7rem; color: var(--slate); font-weight: 600; }
+
+    /* THE NEBULA CORE (Gear 1: Whisper Pill at Bottom Center) */
+    .nebula-core {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(760px, calc(100vw - 40px));
+      z-index: 110;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: all 0.22s ease;
+    }
+    .nebula-core.hidden-for-staff { display: none; }
+
+    .whisper-banner {
+      background: rgba(15, 29, 58, 0.94);
+      backdrop-filter: blur(14px);
+      color: var(--white);
+      border-radius: 16px;
+      padding: 10px 16px;
+      font-size: 0.84rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow-float);
+    }
+    .whisper-text {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      line-height: 1.4;
+    }
+    .whisper-spark { color: var(--mango); font-weight: 800; }
+    .whisper-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .chip-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--white);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: var(--radius-pill);
+      padding: 4px 11px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .chip-btn:hover { background: rgba(255, 255, 255, 0.25); }
+    .chip-btn.mango {
+      background: var(--mango);
+      color: var(--navy);
+      border-color: var(--mango);
+      font-weight: 700;
+    }
+
+    .nebula-bar {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(18px);
+      border: 1.5px solid rgba(15, 29, 58, 0.14);
+      border-radius: var(--radius-pill);
+      padding: 7px 8px 7px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow-float);
+    }
+    .context-chip {
+      background: var(--cream-deep);
+      color: var(--navy);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .nebula-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 0.92rem;
+      color: var(--navy);
+      outline: none;
+    }
+    .nebula-send {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--mango);
+      color: var(--navy);
+      border: none;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* GEAR 2: Docked Floating Glass Thread (Long Chat + Mid-Chat App Switching) */
+    .floating-thread {
+      position: fixed;
+      top: 76px;
+      right: 24px;
+      bottom: 24px;
+      width: 375px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: var(--shadow-float);
+      z-index: 115;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .floating-thread.open { display: flex; animation: popIn 0.18s ease-out; }
+    .thread-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--cream);
+    }
+    .thread-messages {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .msg-bubble {
+      padding: 11px 14px;
+      border-radius: 15px;
+      font-size: 0.85rem;
+      line-height: 1.45;
+      max-width: 92%;
+    }
+    .msg-bubble.user {
+      background: var(--navy);
+      color: var(--white);
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+    .msg-bubble.nebula {
+      background: var(--cream);
+      color: var(--navy);
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+      border: 1px solid var(--border);
+    }
+    .msg-context-note {
+      font-size: 0.72rem;
+      color: var(--slate-light);
+      text-align: center;
+      padding: 4px 10px;
+      background: rgba(15, 29, 58, 0.04);
+      border-radius: var(--radius-pill);
+      align-self: center;
+    }
+    .thread-footer {
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      background: var(--white);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- WHISPER-QUIET TOP CORNERS (No Navbar, No Sidebar) -->
+  <div class="top-corners">
+    <div style="display:flex; gap:10px; align-items:center;">
+      <div class="floating-pill" id="spaceBtn" onclick="togglePopover('spacePopover')">
+        <span id="currentSpaceIcon">🛒</span>
+        <span id="currentSpaceName">John's Grocery Store</span>
+        <span class="pill-badge" id="activeSurfaceCount">2 on stage</span>
+        <span style="font-size:0.75rem; color:var(--slate);">▾</span>
+      </div>
+      <div class="floating-pill" id="jointBadge" style="display:none; background:var(--mango-Tint); border-color:var(--mango);" onclick="toggleJointSession()">
+        <span>🟢 Joint Session Active (Synced with Ravi &amp; Rahul)</span>
+        <span style="font-size:0.75rem; text-decoration:underline;">Leave</span>
+      </div>
+    </div>
+
+    <div class="top-right-cluster">
+      <!-- Interactive Role Simulator to test Owner vs. Staff Operator View -->
+      <div class="role-Readout" title="Switch persona to see how Owner vs. Store Staff experience the exact same Space">
+        <span>Viewing as:</span>
+        <button class="role-btn active" id="roleOwnerBtn" onclick="setRole('owner')">John (Owner)</button>
+        <button class="role-btn" id="roleStaffBtn" onclick="setRole('staff')">Ravi (Store Staff · $0 AI)</button>
+      </div>
+
+      <div class="floating-pill" onclick="toggleGear2Thread()" id="threadToggleBtn">
+        <span>✦ Nebula Thread</span>
+        <span class="pill-badge mango" id="threadGearBadge">Gear 1: Whisper</span>
+      </div>
+
+      <div class="floating-pill" onclick="togglePopover('sharePopover')">
+        <span>👤+ Share &amp; Team</span>
+        <span class="pill-badge live">3 online</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP-LEFT POPOVER: Switch Spaces & Summon / Tuck Away Surfaces -->
+  <div class="popover left" id="spacePopover">
+    <div class="popover-title">
+      <span>Your Spaces</span>
+      <span style="color:var(--mango); cursor:pointer;" onclick="switchSpace('new')">+ New Space</span>
+    </div>
+    <div class="space-item active" id="sp-grocery" onclick="switchSpace('grocery')">
+      <span>🛒 John's Grocery Store</span>
+      <span class="pill-badge">4 surfaces</span>
+    </div>
+    <div class="space-item" id="sp-health" onclick="switchSpace('health')">
+      <span>🪐 Health &amp; Meals</span>
+      <span class="pill-badge">3 surfaces</span>
+    </div>
+    <div class="space-item" id="sp-goa" onclick="switchSpace('goa')">
+      <span>🏖️ Goa Home Base</span>
+      <span class="pill-badge">2 surfaces</span>
+    </div>
+
+    <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;" />
+    <div class="popover-title">
+      <span>Surfaces in this Space (Tap to Summon / Tuck)</span>
+    </div>
+    <div id="surfaceSummonList"></div>
+  </div>
+
+  <!-- TOP-RIGHT POPOVER: Selective Surface Sharing, UMS Roles & Joint Session -->
+  <div class="popover right" id="sharePopover">
+    <div class="popover-title">
+      <span>Selective Surface Sharing &amp; UMS</span>
+      <span class="pill-badge live">3 Team Members</span>
+    </div>
+    <p style="font-size:0.79rem; color:var(--slate); margin-bottom:12px;">
+      Choose which Surfaces your team can use (`$0 LLM cost`) vs. which stay private to you.
+    </p>
+    <div class="surface-toggle-item summoned" style="cursor:default;">
+      <span>📦 Daily Stock &amp; Expiry</span>
+      <span class="pill-badge live">All Staff · Can Use</span>
+    </div>
+    <div class="surface-toggle-item summoned" style="cursor:default;">
+      <span>🧾 Daily Register Close-Out</span>
+      <span class="pill-badge live">Cashiers · Can Use</span>
+    </div>
+    <div class="surface-toggle-item summoned" style="cursor:default;">
+      <span>🚚 Supplier Restock Orders</span>
+      <span class="pill-badge mango">Manager · Approval &gt; $500</span>
+    </div>
+    <div class="surface-toggle-item" style="cursor:default; background:var(--cream);">
+      <span>🔒 Owner Profit &amp; Margin</span>
+      <span class="pill-badge">Only John (Private)</span>
+    </div>
+
+    <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;" />
+    <div class="popover-title"><span>Live Joint Session (Holo-Table Sync)</span></div>
+    <div style="display:flex; justify-content:space-between; align-items:center; background:var(--cream); padding:10px 12px; border-radius:12px;">
+      <div>
+        <div style="font-size:0.84rem; font-weight:700;">Sync Stage with Ravi &amp; Rahul</div>
+        <div style="font-size:0.74rem; color:var(--slate);">Summoned cards glide together for everyone</div>
+      </div>
+      <button class="btn-primary" onclick="toggleJointSession()" id="jointSessionBtn">Start Joint Session</button>
+    </div>
+  </div>
+
+  <!-- THE J.A.R.V.I.S. SMART STAGE (Auto-Arranges 1 to 3 Summoned Surfaces) -->
+  <div class="stage-wrapper" id="stageWrapper">
+    <div class="smart-stage cols-2" id="smartStage"></div>
+  </div>
+
+  <!-- GEAR 1: BOTTOM NEBULA WHISPER BAR (Default Persistent Layer) -->
+  <div class="nebula-core" id="nebulaCore">
+    <div class="whisper-banner" id="whisperBanner">
+      <div class="whisper-text">
+        <span class="whisper-spark">✦ Nebula</span>
+        <span id="whisperText">Store Manager Rahul submitted a <strong>$650 Supplier Order</strong> (triggers your &gt;$500 owner approval rule).</span>
+      </div>
+      <div class="whisper-actions" id="whisperActions">
+        <button class="chip-btn mango" onclick="approveOrder()">Approve $650 Order</button>
+        <button class="chip-btn" onclick="previewDraftFeature()">+ Preview Expiry Alert Column</button>
+        <button class="chip-btn" onclick="toggleGear2Thread()">Expand Chat ↗</button>
+      </div>
+    </div>
+
+    <div class="nebula-bar">
+      <span class="context-chip" id="whisperContextChip">📍 On stage: Grocery Store (2)</span>
+      <input
+        type="text"
+        class="nebula-input"
+        id="whisperInput"
+        placeholder="Talk to Nebula, summon a surface, or reshape what's on stage..."
+        onkeydown="if(event.key==='Enter') handleWhisperSubmit()"
+      />
+      <button class="chip-btn" style="background:var(--cream); color:var(--navy); border:none;" onclick="toggleGear2Thread()" title="Open full scrollable chat while working">🕓 Long Chat</button>
+      <button class="nebula-send" onclick="handleWhisperSubmit()">↑</button>
+    </div>
+  </div>
+
+  <!-- GEAR 2: DOCKED FLOATING GLASS THREAD (Long Chat + Mid-Chat App Switching) -->
+  <div class="floating-thread" id="floatingThread">
+    <div class="thread-header">
+      <div>
+        <div style="font-size:0.9rem; font-weight:700; display:flex; align-items:center; gap:6px;">
+          <span style="color:var(--mango);">✦</span> Nebula Thread
+        </div>
+        <div style="font-size:0.73rem; color:var(--slate);">Travels with you as you switch Spaces &amp; Surfaces</div>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button class="icon-btn" onclick="toggleGear2Thread()">— Whisper</button>
+      </div>
+    </div>
+
+    <div class="thread-messages" id="threadMessages">
+      <div class="msg-bubble user">Let's plan my week across both my personal health goals and the grocery store restock budget.</div>
+      <div class="msg-bubble nebula">Got it. In <strong>Health &amp; Meals</strong>, you averaged 144g protein/day (96% of target). For <strong>John's Grocery Store</strong>, your dairy turnover is up 14% this week. Switch to any Space on the left whenever you want me to pull live numbers from that Surface.</div>
+      <div class="msg-context-note" id="threadContextLog">📍 Switched Stage to: John's Grocery Store</div>
+    </div>
+
+    <div class="thread-footer">
+      <div style="margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+        <span class="context-chip" id="threadContextChip">📍 On stage: Stock &amp; Profit</span>
+        <span style="font-size:0.72rem; color:var(--slate);">Switch Space top-left to test mid-chat context!</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <input
+          type="text"
+          class="input-field"
+          id="threadInput"
+          placeholder="Continue long chat across spaces..."
+          onkeydown="if(event.key==='Enter') handleThreadSubmit()"
+        />
+        <button class="btn-primary" onclick="handleThreadSubmit()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      space: 'grocery',
+      role: 'owner', // 'owner' | 'staff'
+      gear2Open: false,
+      jointSession: false,
+      draftPreviewActive: false,
+      orderApproved: false,
+      spaces: {
+        grocery: {
+          name: "John's Grocery Store",
+          icon: "🛒",
+          whisper: "Store Manager Rahul submitted a <strong>$650 Supplier Order</strong> (triggers your &gt;$500 approval rule).",
+          surfaces: [
+            {
+              id: 'stock',
+              title: 'Daily Stock & Expiry Tracker',
+              subtitle: 'Shared with All Staff · Can Use ($0 AI daily cost)',
+              summoned: true,
+              ownerOnly: false,
+              type: 'grocery_stock'
+            },
+            {
+              id: 'closeout',
+              title: 'Daily Register Close-Out',
+              subtitle: 'Shared with Cashiers · Live attribution',
+              summoned: false,
+              ownerOnly: false,
+              type: 'grocery_closeout'
+            },
+            {
+              id: 'profit',
+              title: 'Owner Profit & Margin Summary',
+              subtitle: '🔒 Private to John · Auto-computed from live registers',
+              summoned: true,
+              ownerOnly: true,
+              type: 'grocery_profit'
+            }
+          ],
+          inventory: [
+            { item: 'Organic Whole Milk (1L)', cat: 'Dairy', qty: '42 units', exp: '27 Nov (2d)', status: 'warn', by: 'Ravi · 10:15 AM' },
+            { item: 'Alphonso Mango Pulp', cat: 'Pantry', qty: '118 cans', exp: '14 Mar 2027', status: 'ok', by: 'Ravi · 09:50 AM' },
+            { item: 'Sourdough Boule Loaves', cat: 'Bakery', qty: '14 loaves', exp: '26 Nov (1d)', status: 'warn', by: 'Rahul · 08:30 AM' }
+          ]
+        },
+        health: {
+          name: "Health & Meals",
+          icon: "🪐",
+          whisper: "You're at <strong>142g / 150g protein</strong> today with 360 kcal remaining. Water tracking is active.",
+          surfaces: [
+            {
+              id: 'meals',
+              title: "Today's Meal & Water Log",
+              subtitle: 'Personal Surface · Instant deterministic logging',
+              summoned: true,
+              ownerOnly: false,
+              type: 'health_meals'
+            },
+            {
+              id: 'plan',
+              title: '2026 Health Plan',
+              subtitle: 'Living Note Surface · Daily habits & targets',
+              summoned: true,
+              ownerOnly: false,
+              type: 'health_plan'
+            },
+            {
+              id: 'synthesis',
+              title: '7-Day Energy & Sleep Synthesis',
+              subtitle: 'Summoned by Nebula across Health + Meal Log',
+              summoned: false,
+              ownerOnly: false,
+              type: 'health_chart'
+            }
+          ],
+          meals: [
+            { meal: 'Greek Yogurt & Wild Blueberries', kcal: 420, protein: '38g', time: '08:30 AM' },
+            { meal: 'Grilled Salmon & Quinoa Bowl', kcal: 680, protein: '56g', time: '01:15 PM' },
+            { meal: 'Whey Isolate & Almond Cold Brew', kcal: 340, protein: '48g', time: '04:45 PM' }
+          ],
+          waterMl: 750
+        },
+        goa: {
+          name: "Goa Home Base",
+          icon: "🏖️",
+          whisper: "Sancoale villa utilities and weekend reset spots are up to date.",
+          surfaces: [
+            {
+              id: 'villa',
+              title: 'Sancoale Home & Facilities',
+              subtitle: 'Shared with Household · Tasks & contacts',
+              summoned: true,
+              ownerOnly: false,
+              type: 'goa_home'
+            }
+          ]
+        }
+      }
+    };
+
+    function togglePopover(id) {
+      ['spacePopover', 'sharePopover'].forEach(p => {
+        if (p !== id) document.getElementById(p).classList.remove('open');
+      });
+      document.getElementById(id).classList.toggle('open');
+    }
+
+    function setRole(role) {
+      state.role = role;
+      document.getElementById('roleOwnerBtn').classList.toggle('active', role === 'owner');
+      document.getElementById('roleStaffBtn').classList.toggle('active', role === 'staff');
+      document.getElementById('nebulaCore').classList.toggle('hidden-for-staff', role === 'staff');
+      if (role === 'staff' && state.gear2Open) toggleGear2Thread();
+      renderStage();
+    }
+
+    function switchSpace(spaceKey) {
+      document.getElementById('spacePopover').classList.remove('open');
+      if (spaceKey === 'new') {
+        state.space = 'health';
+      } else {
+        state.space = spaceKey;
+      }
+      ['grocery', 'health', 'goa'].forEach(k => {
+        const el = document.getElementById('sp-' + k);
+        if (el) el.classList.toggle('active', k === state.space);
+      });
+      const sp = state.spaces[state.space];
+      document.getElementById('currentSpaceIcon').textContent = sp.icon;
+      document.getElementById('currentSpaceName').textContent = sp.name;
+      document.getElementById('whisperText').innerHTML = sp.whisper;
+
+      // Log mid-chat context switch inside Gear 2 Thread!
+      const msgBox = document.getElementById('threadMessages');
+      const note = document.createElement('div');
+      note.className = 'msg-context-note';
+      note.textContent = `📍 Switched Stage mid-chat to: ${sp.name}`;
+      msgBox.appendChild(note);
+      msgBox.scrollTop = msgBox.scrollHeight;
+
+      renderStage();
+    }
+
+    function toggleSurface(surfaceId) {
+      const sp = state.spaces[state.space];
+      const target = sp.surfaces.find(s => s.id === surfaceId);
+      if (target) {
+        target.summoned = !target.summoned;
+        if (!sp.surfaces.some(s => s.summoned)) target.summoned = true;
+        renderStage();
+      }
+    }
+
+    function focusOnlySurface(surfaceId) {
+      const sp = state.spaces[state.space];
+      sp.surfaces.forEach(s => { s.summoned = (s.id === surfaceId); });
+      renderStage();
+    }
+
+    function toggleGear2Thread() {
+      state.gear2Open = !state.gear2Open;
+      document.getElementById('floatingThread').classList.toggle('open', state.gear2Open);
+      document.getElementById('stageWrapper').classList.toggle('with-thread', state.gear2Open);
+      document.getElementById('threadGearBadge').textContent = state.gear2Open ? 'Gear 2: Docked Thread' : 'Gear 1: Whisper';
+    }
+
+    function toggleJointSession() {
+      state.jointSession = !state.jointSession;
+      document.getElementById('jointBadge').style.display = state.jointSession ? 'inline-flex' : 'none';
+      document.getElementById('jointSessionBtn').textContent = state.jointSession ? 'End Joint Session' : 'Start Joint Session';
+      document.getElementById('sharePopover').classList.remove('open');
+    }
+
+    function approveOrder() {
+      state.orderApproved = true;
+      document.getElementById('whisperText').innerHTML =
+        `✅ Approved Rahul's <strong>$650 Supplier Order</strong> (Receipt #ORD-884 saved to Postgres).`;
+      document.getElementById('whisperActions').innerHTML =
+        `<button class="chip-btn" onclick="previewDraftFeature()">+ Preview Expiry Alert Column</button>`;
+    }
+
+    function previewDraftFeature() {
+      state.draftPreviewActive = true;
+      document.getElementById('whisperText').innerHTML =
+        `<strong>Draft v2 Preview on your Stage:</strong> Added automated <em>Reorder Threshold</em> &amp; <em>Supplier Auto-Flag</em>. Staff screens are untouched until you publish.`;
+      document.getElementById('whisperActions').innerHTML =
+        `<button class="chip-btn mango" onclick="publishDraftToTeam()">✦ Update Team App (Publish v2)</button>
+         <button class="chip-btn" onclick="undoDraft()">Undo</button>`;
+      renderStage();
+    }
+
+    function publishDraftToTeam() {
+      state.draftPreviewActive = false;
+      document.getElementById('whisperText').innerHTML =
+        `🚀 Published <strong>Daily Stock &amp; Expiry v2</strong> live to Ravi and Rahul via Supabase Realtime (zero downtime).`;
+      document.getElementById('whisperActions').innerHTML = '';
+      renderStage();
+    }
+
+    function undoDraft() {
+      state.draftPreviewActive = false;
+      document.getElementById('whisperText').innerHTML = `Reverted Draft v2. Team app remains on v1.`;
+      document.getElementById('whisperActions').innerHTML = '';
+      renderStage();
+    }
+
+    function addGroceryItem() {
+      const nameEl = document.getElementById('gItemName');
+      const qtyEl = document.getElementById('gItemQty');
+      if (!nameEl || !nameEl.value.trim()) return;
+      state.spaces.grocery.inventory.unshift({
+        item: nameEl.value.trim(),
+        cat: 'Produce',
+        qty: (qtyEl.value.trim() || '25') + ' units',
+        exp: '02 Dec (7d)',
+        status: 'ok',
+        by: (state.role === 'staff' ? 'Ravi (Staff)' : 'John (Owner)') + ' · Just now'
+      });
+      nameEl.value = '';
+      qtyEl.value = '';
+      renderStage();
+    }
+
+    function simulateInvoiceScan() {
+      state.spaces.grocery.inventory.unshift({
+        item: '📄 [Scanned Invoice] Amul Butter 500g (x30)',
+        cat: 'Dairy',
+        qty: '30 packs',
+        exp: '18 Jan 2027',
+        status: 'ok',
+        by: (state.role === 'staff' ? 'Ravi via AI Scan' : 'John via AI Scan') + ' · Just now'
+      });
+      renderStage();
+    }
+
+    function addWater() {
+      state.spaces.health.waterMl += 250;
+      renderStage();
+    }
+
+    function handleWhisperSubmit() {
+      const input = document.getElementById('whisperInput');
+      const val = input.value.trim();
+      if (!val) return;
+      document.getElementById('whisperText').innerHTML =
+        `✦ Nebula processed: <em>"${val}"</em> — updated active Surface on stage.`;
+      input.value = '';
+    }
+
+    function handleThreadSubmit() {
+      const input = document.getElementById('threadInput');
+      const val = input.value.trim();
+      if (!val) return;
+      const sp = state.spaces[state.space];
+      const visibleSurfaces = sp.surfaces.filter(s => s.summoned && (state.role === 'owner' || !s.ownerOnly));
+      const box = document.getElementById('threadMessages');
+      const u = document.createElement('div');
+      u.className = 'msg-bubble user';
+      u.textContent = val;
+      box.appendChild(u);
+
+      const n = document.createElement('div');
+      n.className = 'msg-bubble nebula';
+      n.innerHTML = `Grounded in <strong>${sp.name}</strong> (currently on stage: <em>${visibleSurfaces.map(s=>s.title).join(', ')}</em>): I've linked those live metrics into your ongoing plan without losing our thread.`;
+      box.appendChild(n);
+      box.scrollTop = box.scrollHeight;
+      input.value = '';
+    }
+
+    function renderStage() {
+      const sp = state.spaces[state.space];
+      const visibleSurfaces = sp.surfaces.filter(s => s.summoned && (state.role === 'owner' || !s.ownerOnly));
+
+      // Update top-left badge & context chips
+      document.getElementById('activeSurfaceCount').textContent = `${visibleSurfaces.length} on stage`;
+      const contextNames = visibleSurfaces.map(s => s.title.split(' ')[0]).join(' + ');
+      document.getElementById('whisperContextChip').textContent = `📍 On stage: ${sp.name} (${visibleSurfaces.length})`;
+      document.getElementById('threadContextChip').textContent = `📍 On stage: ${contextNames || sp.name}`;
+
+      // Render summon list in top-left popover
+      const summonList = document.getElementById('surfaceSummonList');
+      summonList.innerHTML = sp.surfaces
+        .filter(s => state.role === 'owner' || !s.ownerOnly)
+        .map(s => `
+          <div class="surface-toggle-item ${s.summoned ? 'summoned' : ''}" onclick="toggleSurface('${s.id}')">
+            <div style="display:flex; align-items:center;">
+              <span class="surface-check">${s.summoned ? '✓' : ''}</span>
+              <span>${s.title}</span>
+            </div>
+            <span class="pill-badge">${s.ownerOnly ? '🔒 Private' : (s.summoned ? 'On Stage' : 'Tucked')}</span>
+          </div>
+        `).join('');
+
+      // Configure Smart Stage columns (1, 2, or 3)
+      const stage = document.getElementById('smartStage');
+      const cols = Math.min(Math.max(visibleSurfaces.length, 1), 3);
+      stage.className = `smart-stage cols-${cols}`;
+
+      stage.innerHTML = visibleSurfaces.map(s => renderSurfaceCard(s, sp)).join('');
+    }
+
+    function renderSurfaceCard(s, sp) {
+      const isDraft = state.draftPreviewActive && s.id === 'stock';
+      const headerControls = `
+        <div class="surface-actions">
+          ${isDraft ? '<span class="pill-badge mango">Draft v2 Preview</span>' : ''}
+          <button class="icon-btn" onclick="focusOnlySurface('${s.id}')" title="Focus only this Surface">⤢ Focus</button>
+          <button class="icon-btn" onclick="toggleSurface('${s.id}')" title="Tuck away off the desk">— Tuck away</button>
+        </div>
+      `;
+
+      if (s.type === 'grocery_stock') {
+        return `
+          <div class="surface-card ${isDraft ? 'draft-glow' : ''}">
+            <div class="surface-header">
+              <div class="surface-title-group">
+                <h2>📦 ${s.title}</h2>
+                <div class="surface-subtitle">${s.subtitle}</div>
+              </div>
+              ${headerControls}
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-box">
+                <div class="kpi-label">Active SKUs Checked</div>
+                <div class="kpi-val">184</div>
+                <div class="kpi-sub">+12 logged by Ravi today</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">Expiring Within 3 Days</div>
+                <div class="kpi-val" style="color:var(--warning);">2 items</div>
+                <div class="kpi-sub warn">Needs front-shelf rotation</div>
+              </div>
+              ${isDraft ? `
+              <div class="kpi-box" style="border:1.5px dashed var(--mango); background:var(--mango-Tint);">
+                <div class="kpi-label">✦ NEW: Auto-Reorder Alerts</div>
+                <div class="kpi-val">3 SKUs</div>
+                <div class="kpi-sub">Draft v2 preview block</div>
+              </div>` : ''}
+            </div>
+
+            <div class="quick-form">
+              <input class="input-field" id="gItemName" placeholder="Add stock item (e.g. Greek Yogurt)..." />
+              <input class="input-field" id="gItemQty" style="max-width:110px;" placeholder="Qty (e.g. 30)" />
+              <button class="btn-primary" onclick="addGroceryItem()">+ Check In Stock</button>
+              <button class="btn-ai-helper" onclick="simulateInvoiceScan()" title="Bounded AI helper button enabled for staff">📷 Scan Supplier Invoice</button>
+            </div>
+
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>In Stock</th>
+                  <th>Expiry</th>
+                  <th>Logged By (Audit)</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${sp.inventory.map(row => `
+                  <tr>
+                    <td style="font-weight:600;">${row.item}</td>
+                    <td>${row.qty}</td>
+                    <td><span class="status-tag ${row.status}">${row.exp}</span></td>
+                    <td><span class="attr-tag">${row.by}</span></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      if (s.type === 'grocery_profit') {
+        return `
+          <div class="surface-card">
+            <div class="surface-header">
+              <div class="surface-title-group">
+                <h2>🔒 ${s.title}</h2>
+                <div class="surface-subtitle">${s.subtitle}</div>
+              </div>
+              ${headerControls}
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi-box">
+                <div class="kpi-label">Today's Gross Sales</div>
+                <div class="kpi-val">$4,820</div>
+                <div class="kpi-sub">+14% vs last Tuesday</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">Net Store Margin</div>
+                <div class="kpi-val">24.8%</div>
+                <div class="kpi-sub">Dairy &amp; Bakery leading</div>
+              </div>
+            </div>
+            <div style="font-size:0.78rem; font-weight:700; color:var(--slate); margin-bottom:4px;">7-Day Net Margin Trajectory (Hidden from Staff View)</div>
+            <div class="bar-chart">
+              <div class="bar-col"><div class="bar-fill" style="height:55%;"></div><span class="bar-lbl">M</span></div>
+              <div class="bar-col"><div class="bar-fill" style="height:68%;"></div><span class="bar-lbl">T</span></div>
+              <div class="bar-col"><div class="bar-fill" style="height:62%;"></div><span class="bar-lbl">W</span></div>
+              <div class="bar-col"><div class="bar-fill" style="height:79%;"></div><span class="bar-lbl">T</span></div>
+              <div class="bar-col"><div class="bar-fill" style="height:88%;"></div><span class="bar-lbl">F</span></div>
+              <div class="bar-col"><div class="bar-fill navy" style="height:94%;"></div><span class="bar-lbl">S</span></div>
+              <div class="bar-col"><div class="bar-fill" style="height:76%;"></div><span class="bar-lbl">S</span></div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (s.type === 'grocery_closeout') {
+        return `
+          <div class="surface-card">
+            <div class="surface-header">
+              <div class="surface-title-group">
+                <h2>🧾 ${s.title}</h2>
+                <div class="surface-subtitle">${s.subtitle}</div>
+              </div>
+              ${headerControls}
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi-box">
+                <div class="kpi-label">Register 1 (Ravi)</div>
+                <div class="kpi-val">$2,640</div>
+                <div class="kpi-sub">Balanced · 0 discrepancy</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">UPI / Card Settled</div>
+                <div class="kpi-val">$2,180</div>
+                <div class="kpi-sub">Auto-verified</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (s.type === 'health_meals') {
+        return `
+          <div class="surface-card">
+            <div class="surface-header">
+              <div class="surface-title-group">
+                <h2>🥗 ${s.title}</h2>
+                <div class="surface-subtitle">${s.subtitle}</div>
+              </div>
+              ${headerControls}
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi-box">
+                <div class="kpi-label">Daily Calories</div>
+                <div class="kpi-val">1,840 <span style="font-size:0.8rem; font-weight:500; color:var(--slate);">/ 2,200</span></div>
+                <div class="kpi-sub">360 kcal remaining</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">Protein Target</div>
+                <div class="kpi-val">142g <span style="font-size:0.8rem; font-weight:500; color:var(--slate);">/ 150g</span></div>
+                <div class="kpi-sub">95% of daily goal</div>
+              </div>
+              <div class="kpi-box">
+                <div class="kpi-label">Water Today</div>
+                <div class="kpi-val">${sp.waterMl} <span style="font-size:0.8rem; font-weight:500; color:var(--slate);">/ 2,500 ml</span></div>
+                <div style="margin-top:6px;"><button class="btn-primary" style="padding:4px 10px; font-size:0.75rem;" onclick="addWater()">+ 250ml Water</button></div>
+              </div>
+            </div>
+            <table class="data-table">
+              <thead><tr><th>Meal</th><th>Calories</th><th>Protein</th><th>Logged</th></tr></thead>
+              <tbody>
+                ${sp.meals.map(m => `<tr><td style="font-weight:600;">${m.meal}</td><td>${m.kcal} kcal</td><td><span class="status-tag ok">${m.protein}</span></td><td>${m.time}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      if (s.type === 'health_plan') {
+        return `
+          <div class="surface-card">
+            <div class="surface-header">
+              <div class="surface-title-group">
+                <h2>📋 ${s.title}</h2>
+                <div class="surface-subtitle">${s.subtitle}</div>
+              </div>
+              ${headerControls}
+            </div>
+            <p style="font-size:0.86rem; color:var(--slate); line-height:1.55; margin-bottom:14px;">
+              Simple daily habits to feel strong, energized, and well-rested — connected directly to your Meal Log.
+            </p>
+            <div class="habit-item done" onclick="this.classList.toggle('done')">✅ Hit 140g+ protein baseline (Currently at 142g)</div>
+            <div class="habit-item done" onclick="this.classList.toggle('done')">✅ 45-minute morning outdoor walk &amp; sunlight</div>
+            <div class="habit-item" onclick="this.classList.toggle('done')">⬜ 2,500 ml hydration &amp; screens off by 10:30 PM</div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="surface-card">
+          <div class="surface-header">
+            <div class="surface-title-group">
+              <h2>✨ ${s.title}</h2>
+              <div class="surface-subtitle">${s.subtitle}</div>
+            </div>
+            ${headerControls}
+          </div>
+          <p style="font-size:0.86rem; color:var(--slate);">Live surface ready on your Smart Stage. Use it directly at $0 AI cost or reshape it anytime with Nebula.</p>
+        </div>
+      `;
+    }
+
+    renderStage();
+  </script>
+</body>
+</html>

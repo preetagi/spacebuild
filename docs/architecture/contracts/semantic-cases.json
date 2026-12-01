@@ -1,0 +1,125 @@
+{
+  "status": "specified, not executed; requires host/storage implementation",
+  "cases": [
+    {
+      "id": "S01",
+      "name": "Cross-workspace collection",
+      "given": "Structurally valid reference names a collection owned by another workspace.",
+      "expected": "Deny before materializing protected data; no mutation or existence disclosure."
+    },
+    {
+      "id": "S02",
+      "name": "Mismatched immutable pin",
+      "given": "ID/version are registered but digest differs, or implementation is unavailable.",
+      "expected": "Reject exact binding; no nearest-version fallback."
+    },
+    {
+      "id": "S03",
+      "name": "Provider identity collision",
+      "given": "Two accounts/calendars return identical external IDs or recurring occurrences.",
+      "expected": "Distinct qualified source identities; no automatic merge."
+    },
+    {
+      "id": "S04",
+      "name": "Changed replay",
+      "given": "Same actor/scope/request key carries changed target, instance, operation pin or arguments.",
+      "expected": "Conflict; preserve original receipt and do not execute again."
+    },
+    {
+      "id": "S05",
+      "name": "Exact replay before state checks and after revocation",
+      "given": "Completion succeeded from version N to N+1. Exact original request still carries expected version N and domain resource is now completed. Repeat once with current authority, then after revoking result access.",
+      "expected": "With authority return original authorized receipt/result references without another mutation, stale-version rejection or completed-state error. After revocation deny protected result retrieval; never repeat the effect."
+    },
+    {
+      "id": "S06",
+      "name": "Concurrent completion/reschedule",
+      "given": "Two writes share expected version N.",
+      "expected": "One wins; the other conflicts atomically unless exact replay; never silent overwrite."
+    },
+    {
+      "id": "S07",
+      "name": "Approval mismatch",
+      "given": "Target, inputs, capability pin, delegation or relevant preconditions change.",
+      "expected": "Invalidate approval; digest cannot replace protected recovery payload."
+    },
+    {
+      "id": "S08",
+      "name": "Expired read",
+      "given": "Calendar result is structurally fresh but now is later than expires_at.",
+      "expected": "Treat as stale and recheck current source access."
+    },
+    {
+      "id": "S09",
+      "name": "Incomplete pagination",
+      "given": "Calendar adapter exhausts its page budget or cannot normalize a provider record.",
+      "expected": "Mark partial/unknown coverage; never assert a complete empty result."
+    },
+    {
+      "id": "S10",
+      "name": "Inverted intervals",
+      "given": "Calendar end <= start or coverage end <= start; timezone string is unknown.",
+      "expected": "Reject semantically; date-time format alone is insufficient."
+    },
+    {
+      "id": "S11",
+      "name": "Foreign relationship",
+      "given": "Concern relationship endpoints are wrong types or cross workspaces; actor provenance is forged.",
+      "expected": "Reject before insert; user_confirmed provenance is server-established."
+    },
+    {
+      "id": "S12",
+      "name": "Invalid execution graph",
+      "given": "Step IDs duplicate, dependency is missing/cyclic, a run claims success with failed/cancelled/unresolved steps, a successful step lacks matching confirmed receipt, or an active/unknown step drops invocation identity.",
+      "expected": "Reject transition. Successful runs require all steps succeeded and matching successful/no_change receipts. Terminal failed/cancelled runs have no unresolved steps. Retain invocation identity for recovery; never replay implicitly."
+    },
+    {
+      "id": "S13",
+      "name": "Shared session / uninstall",
+      "given": "Two sessions share collection, then one installation is removed.",
+      "expected": "Keep navigation/drafts independent; preserve resources, other installation and receipts."
+    },
+    {
+      "id": "S14",
+      "name": "Historical access / evidence deletion",
+      "given": "A source grant is revoked or evidence is deleted after a summary was cached.",
+      "expected": "Current policy denies historical access; invalidate affected derived content."
+    },
+    {
+      "id": "S15",
+      "name": "Binding aliases or type mismatch",
+      "given": "Aliases duplicate; declared collection type or scope differs from its bound contract.",
+      "expected": "Reject installation atomically; type compatibility never implies authorization."
+    },
+    {
+      "id": "S16",
+      "name": "Source-envelope mismatch",
+      "given": "Returned item source binding/container/scope differs from calendar response coverage.",
+      "expected": "Reject contamination and report incomplete provider result, without leaking foreign data."
+    },
+    {
+      "id": "S17",
+      "name": "Complete already completed",
+      "given": "New request key completes a commitment already completed, expected version current.",
+      "expected": "Return PRECONDITION_FAILED with no mutation; exact original replay still deduplicates."
+    },
+    {
+      "id": "S18",
+      "name": "No-change reschedule",
+      "given": "New request key requests the existing due date/timezone.",
+      "expected": "Succeed as no_change with no version bump or resource-change event; retain receipt."
+    },
+    {
+      "id": "S19",
+      "name": "Resource ownership transfer",
+      "given": "Applet update or uninstall attempts to move/delete a collection.",
+      "expected": "Deny: separate explicit authorized lifecycle operation required."
+    },
+    {
+      "id": "S20",
+      "name": "Invalid query",
+      "given": "Caller requests arbitrary SQL, an unknown field/operator, an unbounded scan or an unsigned cursor.",
+      "expected": "Reject or bound through registered typed query; no raw query execution."
+    }
+  ]
+}

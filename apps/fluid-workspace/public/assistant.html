@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0a0a">
+  <meta name="color-scheme" content="dark light">
+  <title>Space Mango — Start with what you need</title>
+  <script nonce="__CSP_NONCE__">if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.dataset.embed='true';</script>
+  <link rel="stylesheet" href="/apps/fluid-workspace/public/assistant.css">
+  <script type="importmap" nonce="__CSP_NONCE__">{"imports":{"zero-dom-virtual-layout":"/dist/index.js","zero-dom-virtual-layout/kits/general":"/dist/kits/general.js","zero-dom-virtual-layout/kits/business":"/dist/kits/business.js","layout-sans":"/node_modules/layout-sans/dist/index.js","@chenglou/pretext":"/node_modules/@chenglou/pretext/dist/layout.js"}}</script>
+  <script type="module" src="/apps/fluid-workspace/public/assistant.js"></script>
+</head>
+<body data-space-state="home">
+<a class="skip-link" href="#main-content">Skip to the prompt</a>
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" href="/assistant" aria-label="Space Mango home">
+      <span class="brand-mark" aria-hidden="true"><span></span></span>
+      <span>Space Mango</span>
+    </a>
+    <div class="top-actions">
+      <button id="assistant-new-space" class="new-space-button" type="button" hidden>New space</button>
+      <button id="assistant-save-app" class="new-space-button" type="button" hidden>Save app</button>
+      <button id="assistant-theme-toggle" class="icon-button" type="button" aria-label="Switch to light theme" aria-pressed="false" title="Switch theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.1A8.4 8.4 0 0 1 8.9 3.8 8.5 8.5 0 1 0 20.2 15.1Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main-content" class="main-content">
+    <section id="assistant-empty" class="home-view" aria-labelledby="home-title">
+      <h1 id="home-title">Start with what you need.</h1>
+    </section>
+
+    <div id="workspace-layout" class="workspace-layout" data-active-panel="workspace" hidden>
+      <div class="workspace-switch" role="tablist" aria-label="Task view">
+        <button id="thread-tab" class="workspace-tab" type="button" role="tab" aria-selected="true" aria-controls="assistant-thread-panel">Conversation</button>
+        <button id="workspace-tab" class="workspace-tab" type="button" role="tab" aria-selected="false" aria-controls="assistant-stage" tabindex="-1">Workspace</button>
+      </div>
+      <section id="assistant-thread-panel" class="task-conversation" role="tabpanel" aria-labelledby="thread-tab" tabindex="0">
+        <header class="thread-header">
+          <div class="thread-title-wrap">
+            <h2 id="thread-title">Task conversation</h2>
+            <p id="thread-subtitle">Your task, its decisions, and its app stay together.</p>
+          </div>
+          <span class="thread-privacy" aria-label="Private to you">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V4.8a3.5 3.5 0 0 1 7 0V7M3.5 7h9v7h-9z"/></svg>
+            Private
+          </span>
+        </header>
+        <div id="thread-scroll" class="thread-scroll">
+          <div id="assistant-thread-messages" class="thread-messages" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Task messages"></div>
+        </div>
+      </section>
+      <section id="assistant-stage" class="workspace-stage" role="tabpanel" aria-labelledby="workspace-tab" aria-label="Generated workspace" tabindex="0">
+        <canvas id="assistant-canvas" aria-label="Adaptive workspace"></canvas>
+        <div id="assistant-bridge" class="a11y" aria-label="Workspace controls"></div>
+      </section>
+    </div>
+
+    <section class="command-dock" aria-label="Space Mango command bar">
+      <div class="command-bar">
+        <form id="assistant-command" class="prompt-form">
+          <label class="visually-hidden" for="assistant-prompt">Describe the task you want Space Mango to help with</label>
+          <textarea id="assistant-prompt" name="prompt" maxlength="2000" rows="1" placeholder="Describe your task…" autocomplete="off"></textarea>
+          <button id="assistant-send" class="send-button" type="submit" aria-label="Build space" title="Build space">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+          </button>
+          <button id="assistant-cancel" class="cancel-button" type="button" hidden>Stop</button>
+        </form>
+        <details id="workspace-tools" class="workspace-tools">
+          <summary id="workspace-summary" aria-label="Options" title="Options">
+            <span id="workspace-summary-text" class="options-label">Options</span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/></svg>
+          </summary>
+          <div class="options-panel">
+            <details class="secondary-panel">
+              <summary>Workspace &amp; settings</summary>
+              <div class="settings">
+                <label>Workspace<select id="assistant-workspaces" aria-label="Resource workspace"></select></label>
+                <label>Ask behavior<select id="assistant-execution"><option value="direct">Build a workspace</option><option value="review">Prepare a resumable review</option><option value="complete">Review completion of selected</option></select></label>
+                <label>View choice<select id="assistant-mode"><option value="auto">Choose for me</option><option value="compose">Build a new view</option><option value="navigate">Open a known view</option></select></label>
+                <label>Timezone<input id="assistant-timezone" name="timezone" value="UTC" autocomplete="off"></label>
+              </div>
+              <details class="secondary-panel">
+                <summary>Workspace controls</summary>
+                <div class="tool-actions">
+                  <button id="view-today" class="button button-secondary" type="button" aria-pressed="true">Today</button>
+                  <button id="view-review" class="button button-secondary" type="button" aria-pressed="false">Weekly review</button>
+                  <button id="new-commitment" class="button button-secondary" type="button">Add commitment</button>
+                  <button id="refresh-assistant" class="button button-secondary" type="button">Refresh</button>
+                  <button id="assistant-next" class="text-button" type="button" hidden>More commitments</button>
+                  <button id="assistant-first" class="text-button" type="button" hidden>First page</button>
+                </div>
+                <p id="resource-count"></p>
+              </details>
+
+              <details class="secondary-panel">
+                <summary>Calendar</summary>
+                <div class="tool-actions">
+                  <span id="calendar-state" role="status">Calendar not loaded</span>
+                  <button id="assistant-google-connect" class="button button-secondary" type="button">Connect calendar · read only</button>
+                </div>
+              </details>
+
+              <details class="secondary-panel">
+                <summary>Reusable applet</summary>
+                <p>Export shares the applet definition. Your records and private context stay here.</p>
+                <textarea id="package-source" aria-label="Applet Markdown source" rows="6" spellcheck="false"></textarea>
+                <div class="tool-actions">
+                  <button id="package-export" class="button button-secondary" type="button">Export contract</button>
+                  <button id="package-install" class="button button-secondary" type="button">Validate &amp; install</button>
+                  <label>Installed applet<select id="assistant-instances"></select></label>
+                </div>
+                <p id="package-status" role="status"></p>
+              </details>
+
+              <details class="secondary-panel">
+                <summary>Share this collection</summary>
+                <p>Sharing includes the whole commitment collection and its notes. Calendar access stays private.</p>
+                <p>Your member ID: <code id="assistant-member-id"></code></p>
+                <form id="assistant-grant" class="tool-actions">
+                  <label>Member ID<input name="actor_id" required autocomplete="off" placeholder="usr_…"></label>
+                  <label>Access<select name="role"><option value="reader">Read only</option><option value="writer">Read &amp; edit</option></select></label>
+                  <button class="button button-secondary" type="submit">Grant access</button>
+                  <button id="assistant-revoke" class="text-button" type="button">Revoke member</button>
+                </form>
+              </details>
+
+              <details class="secondary-panel">
+                <summary>Import from the interface studio</summary>
+                <p>Import copies selected records as open commitments. The original records remain unchanged.</p>
+                <form id="legacy-import" class="tool-actions">
+                  <label>Applet ID<input name="applet_id" required autocomplete="off"></label>
+                  <label>Entity<input name="entity" required autocomplete="off"></label>
+                  <label>Title field<input name="title_field" required autocomplete="off"></label>
+                  <label>Due date field · optional<input name="due_field" autocomplete="off"></label>
+                  <label>Notes field · optional<input name="notes_field" autocomplete="off"></label>
+                  <button class="button button-secondary" type="submit">Import selected records</button>
+                </form>
+              </details>
+            </details>
+
+            <details id="saved-tasks" class="secondary-panel">
+              <summary>Saved apps and tasks</summary>
+              <label class="saved-task-label">Saved apps<select id="assistant-saved-apps"><option value="">Choose an app</option></select></label>
+              <button id="assistant-delete-app" class="text-button" type="button" hidden>Delete saved app</button>
+              <div class="continuity">
+                <div class="saved-task">
+                  <label>Agent task<select id="agent-tasks"><option value="">Choose a task</option></select></label>
+                  <p id="agent-task-status" role="status"></p>
+                  <div class="task-actions">
+                    <button id="agent-task-approve" class="button button-primary" type="button" hidden>Confirm completion</button>
+                    <button id="agent-task-decline" class="button button-secondary" type="button" hidden>Keep open</button>
+                    <button id="agent-task-resume" class="button button-secondary" type="button" hidden>Retry / continue</button>
+                    <button id="agent-task-cancel" class="text-button" type="button" hidden>Cancel task</button>
+                  </div>
+                </div>
+                <label>Saved task<select id="assistant-runs"><option value="">Choose a saved task</option></select></label>
+                <label>Presentation history<select id="assistant-history"><option value="">Current presentation</option></select></label>
+                <p id="assistant-metrics"></p>
+              </div>
+            </details>
+
+            <p id="assistant-scope" class="scope-note"></p>
+          </div>
+        </details>
+      </div>
+
+      <p id="assistant-status" class="status-line" role="status" aria-live="polite">Connecting to your workspace…</p>
+    </section>
+  </main>
+</div>
+</body>
+</html>

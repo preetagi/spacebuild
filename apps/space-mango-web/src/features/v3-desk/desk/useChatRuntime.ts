@@ -1,0 +1,583 @@
+import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react"
+import type { SpaceCardDefinition as CardSpec, SpaceDocumentV3 } from "@space-mango/spec"
+import {
+  createNebulaThread,
+  decideNebulaAction,
+  getNebulaMessages,
+  listNebulaThreads,
+  sendNebulaTurn,
+  stopNebulaTurn,
+  type RequestOptions,
+} from "../api"
+import {
+  makeLocalId,
+  mergeEmittedBlocks,
+} from "./desk-helpers"
+import { createNebulaStreamCallbacks } from "./chat-stream-helpers"
+import type {
+  BackgroundJobInfo,
+  NebulaDecisionInput,
+  NebulaMessage,
+  NebulaThread,
+  PollData,
+  SpaceDetailResponse,
+  SpaceSummary,
+} from "./ui-types"
+
+export type ChatRuntimeEvent =
+  | { type: "status"; caption: string }
+  | { type: "message_updated"; messageId: string }
+  | { type: "error"; message: string }
+  | { type: "stopped" }
+
+export interface ChatRuntime {
+  threads: NebulaThread[]
+  activeThreadId: string
+  messages: NebulaMessage[]
+  draft: string
+  busy: boolean
+  caption: string
+  replyingTo: NebulaMessage | null
+  pendingDecisionIds: Record<string, boolean>
+  send: (
+    promptOverride?: string,
+    retryOpts?: { clientId?: string; retryAssistantMsgId?: string },
+  ) => Promise<void>
+  stop: () => Promise<void>
+  retry: (assistantMsg: NebulaMessage) => Promise<void>
+  decide: (msg: NebulaMessage, decision: NebulaDecisionInput) => Promise<void>
+  subscribe: (listener: (event: ChatRuntimeEvent) => void) => () => void
+  setDraft: (value: string) => void
+  setReplyingTo: (msg: NebulaMessage | null) => void
+  setMessages: (updater: SetStateAction<NebulaMessage[]>) => void
+  selectThread: (threadId: string) => Promise<void>
+  newThread: () => Promise<void>
+}
+
+export type UseChatRuntimeOptions = {
+  showNebula: boolean
+  actorId?: string
+  spaceDetail: SpaceDetailResponse | null
+  openCards: CardSpec[]
+  activeContextCard: CardSpec | null
+  reqOpts: (signal?: AbortSignal) => RequestOptions
+  hydratePollsForSpace: (spaceId: string) => Promise<void>
+  onSpaceDetailUpdated: (updater: SetStateAction<SpaceDetailResponse | null>) => void
+  onSpacesUpdated: (updater: SetStateAction<SpaceSummary[]>) => void
+  onActiveSpaceIdChange: (spaceId: string) => void
+  onPollsMerged: (polls: PollData[]) => void
+  onJobsDispatched: (jobs: BackgroundJobInfo[], delayMs: number) => void
+  onDocumentDraft: (draftDoc: SpaceDocumentV3) => void
+  onBroadcastDataChange: (reason: string) => void
+  onBannerError: (message: string) => void
+  onFocusInput?: () => void
+}
+
+export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
+  const {
+    showNebula,
+    actorId,
+    spaceDetail,
+    openCards,
+    activeContextCard,
+    reqOpts,
+    hydratePollsForSpace,
+    onSpaceDetailUpdated,
+    onSpacesUpdated,
+    onActiveSpaceIdChange,
+    onPollsMerged,
+    onJobsDispatched,
+    onDocumentDraft,
+    onBroadcastDataChange,
+    onBannerError,
+    onFocusInput,
+  } = options
+
+  const [threads, setThreads] = useState<NebulaThread[]>([])
+  const [activeThreadId, setActiveThreadId] = useState<string>("")
+  const [messages, setMessages] = useState<NebulaMessage[]>([])
+  const [draft, setDraft] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [caption, setCaption] = useState(
+    "Ask Nebula to shape cards, add trackers, or summarize.",
+  )
+  const [replyingTo, setReplyingTo] = useState<NebulaMessage | null>(null)
+  const [pendingDecisionIds, setPendingDecisionIds] = useState<Record<string, boolean>>({})
+
+  const abortRef = useRef<AbortController | null>(null)
+  const activeTurnRef = useRef<{
+    turnId: string
+    threadId: string
+    assistantMsgId: string
+  } | null>(null)
+  const listenersRef = useRef<Set<(event: ChatRuntimeEvent) => void>>(new Set())
+
+  const emit = useCallback((event: ChatRuntimeEvent) => {
+    for (const listener of listenersRef.current) {
+      try {
+        listener(event)
+      } catch {
+        // Ignore subscriber failures
+      }
+    }
+  }, [])
+
+  const subscribe = useCallback((listener: (event: ChatRuntimeEvent) => void) => {
+    listenersRef.current.add(listener)
+    return () => {
+      listenersRef.current.delete(listener)
+    }
+  }, [])
+
+  const hydratePollsFromMessages = useCallback(
+    (msgs: NebulaMessage[]) => {
+      const spaceIds = new Set<string>()
+      for (const m of msgs) {
+        for (const blk of m.blocks ?? []) {
+          if (blk.type === "poll_card" && blk.spaceId) {
+            spaceIds.add(blk.spaceId)
+          }
+        }
+      }
+      for (const sid of spaceIds) {
+        void hydratePollsForSpace(sid)
+      }
+    },
+    [hydratePollsForSpace],
+  )
+
+  useEffect(() => {
+    if (!showNebula) return
+    let cancelled = false
+    void listNebulaThreads(reqOpts())
+      .then(async (threadList) => {
+        if (cancelled) return
+        setThreads(threadList)
+        const chosen = threadList[0]
+        if (chosen) {
+          setActiveThreadId(chosen.id)
+          const msgs = await getNebulaMessages(chosen.id, reqOpts())
+          if (!cancelled) {
+            setMessages(msgs)
+            hydratePollsFromMessages(msgs)
+          }
+        }
+      })
+      .catch(() => {
+        // Thread list loads lazily when Chat opens if unavailable
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [showNebula, actorId, reqOpts, hydratePollsFromMessages])
+
+  const ensureThread = useCallback(async (): Promise<string> => {
+    if (activeThreadId) return activeThreadId
+    const res = await createNebulaThread(
+      {
+        scope: "personal",
+        spaceId: spaceDetail?.space.id ?? null,
+        title: spaceDetail?.space.name ?? "New Chat",
+      },
+      reqOpts(),
+    )
+    setThreads((prev) => [res.thread, ...prev])
+    setActiveThreadId(res.thread.id)
+    return res.thread.id
+  }, [activeThreadId, spaceDetail?.space.id, spaceDetail?.space.name, reqOpts])
+
+  const selectThread = useCallback(
+    async (threadId: string) => {
+      setActiveThreadId(threadId)
+      try {
+        const msgs = await getNebulaMessages(threadId, reqOpts())
+        setMessages(msgs)
+        hydratePollsFromMessages(msgs)
+      } catch (error) {
+        onBannerError(error instanceof Error ? error.message : "Could not load Chat messages.")
+      }
+    },
+    [reqOpts, hydratePollsFromMessages, onBannerError],
+  )
+
+  const newThread = useCallback(async () => {
+    try {
+      const res = await createNebulaThread(
+        { scope: "personal", spaceId: spaceDetail?.space.id ?? null, title: "New Chat" },
+        reqOpts(),
+      )
+      setThreads((prev) => [res.thread, ...prev])
+      setActiveThreadId(res.thread.id)
+      setMessages([])
+      onFocusInput?.()
+    } catch (error) {
+      onBannerError(error instanceof Error ? error.message : "Could not start a new Chat.")
+    }
+  }, [spaceDetail, reqOpts, onFocusInput, onBannerError])
+
+  const decide = useCallback(
+    async (msg: NebulaMessage, decision: NebulaDecisionInput) => {
+      const busyKey = `decision:${decision.toolUseId}`
+      if (pendingDecisionIds[busyKey]) return
+      setPendingDecisionIds((prev) => ({ ...prev, [busyKey]: true }))
+      onBannerError("")
+      try {
+        const threadId = msg.threadId || activeThreadId
+        if (!threadId) throw new Error("Chat session not ready.")
+        const res = await decideNebulaAction(
+          {
+            threadId,
+            messageId: msg.id,
+            toolUseId: decision.toolUseId,
+            confirmationToken: decision.confirmationToken,
+            outcome: decision.outcome,
+            choiceId: decision.choiceId,
+          },
+          reqOpts(),
+        )
+
+        const mergedBlocks = mergeEmittedBlocks(res.message.blocks, res.emittedBlocks)
+        const nextMsg: NebulaMessage = {
+          ...res.message,
+          ...(mergedBlocks ? { blocks: mergedBlocks } : {}),
+        }
+        setMessages((prev) => prev.map((m) => (m.id === msg.id ? nextMsg : m)))
+        emit({ type: "message_updated", messageId: msg.id })
+
+        if (res.poll) {
+          onPollsMerged([res.poll])
+        }
+        if (res.dispatchedJobs && res.dispatchedJobs.length > 0) {
+          onJobsDispatched(res.dispatchedJobs, 900)
+        }
+        if (res.updatedSpace) {
+          onSpacesUpdated((prev) => [
+            res.updatedSpace!.space,
+            ...prev.filter((s) => s.id !== res.updatedSpace!.space.id),
+          ])
+          onSpaceDetailUpdated(res.updatedSpace)
+          onActiveSpaceIdChange(res.updatedSpace.space.id)
+          onBroadcastDataChange("nebula:decision")
+        }
+
+        const execMessage =
+          res.executedResult && typeof res.executedResult.message === "string"
+            ? res.executedResult.message
+            : null
+        if (execMessage) {
+          const nextCaption = execMessage.slice(0, 110)
+          setCaption(nextCaption)
+          emit({ type: "status", caption: nextCaption })
+        }
+      } catch (error) {
+        const errText =
+          error instanceof Error ? error.message : "Could not complete that action right now."
+        onBannerError(errText)
+        emit({ type: "error", message: errText })
+      } finally {
+        setPendingDecisionIds((prev) => {
+          const next = { ...prev }
+          delete next[busyKey]
+          return next
+        })
+      }
+    },
+    [
+      pendingDecisionIds,
+      activeThreadId,
+      reqOpts,
+      emit,
+      onPollsMerged,
+      onJobsDispatched,
+      onSpacesUpdated,
+      onSpaceDetailUpdated,
+      onActiveSpaceIdChange,
+      onBroadcastDataChange,
+      onBannerError,
+    ],
+  )
+
+  const stop = useCallback(async () => {
+    const active = activeTurnRef.current
+    abortRef.current?.abort()
+    if (active) {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === active.assistantMsgId ? { ...m, status: "cancelled" } : m)),
+      )
+      setCaption("Stopped.")
+      emit({ type: "stopped" })
+      try {
+        await stopNebulaTurn(active.turnId, { threadId: active.threadId }, reqOpts())
+      } catch {
+        // Turn may already have completed on server
+      }
+    }
+  }, [reqOpts, emit])
+
+  const send = useCallback(
+    async (
+      overridePrompt?: string,
+      retryOpts?: { clientId?: string; retryAssistantMsgId?: string },
+    ) => {
+      const prompt = (overridePrompt ?? draft).trim()
+      if (!prompt || busy) return
+
+      abortRef.current?.abort()
+      const controller = new AbortController()
+      abortRef.current = controller
+
+      if (!overridePrompt) setDraft("")
+      setBusy(true)
+      setCaption("Nebula is thinking…")
+      emit({ type: "status", caption: "Nebula is thinking…" })
+      onBannerError("")
+
+      const clientId = retryOpts?.clientId || makeLocalId("clt")
+      const turnId = makeLocalId("trn")
+      const streamTextBlockId = makeLocalId("blk_txt")
+      const userMsgId = makeLocalId("msg_local_u")
+      let currentAssistantId = retryOpts?.retryAssistantMsgId || makeLocalId("msg_local_a")
+      const openIds = openCards.map((c) => c.id)
+
+      try {
+        const threadId = await ensureThread()
+        activeTurnRef.current = {
+          turnId,
+          threadId,
+          assistantMsgId: currentAssistantId,
+        }
+
+        if (retryOpts?.retryAssistantMsgId) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === currentAssistantId
+                ? { ...m, content: "", blocks: [], status: "streaming", turnId, clientId }
+                : m,
+            ),
+          )
+        } else {
+          const userMsg: NebulaMessage = {
+            id: userMsgId,
+            threadId,
+            sequence: messages.length + 1,
+            role: "user",
+            authorUserId: actorId ?? null,
+            parentMessageId: replyingTo?.id ?? null,
+            activeSpaceId: spaceDetail?.space.id ?? null,
+            openCardIds: openIds,
+            content: prompt,
+            createdAt: new Date().toISOString(),
+            turnId,
+            clientId: `${clientId}:user`,
+            status: "completed",
+          }
+          const placeholderAssistant: NebulaMessage = {
+            id: currentAssistantId,
+            threadId,
+            sequence: messages.length + 2,
+            role: "assistant",
+            parentMessageId: replyingTo?.id ?? null,
+            activeSpaceId: spaceDetail?.space.id ?? null,
+            openCardIds: openIds,
+            content: "",
+            blocks: [],
+            createdAt: new Date().toISOString(),
+            turnId,
+            clientId,
+            status: "streaming",
+          }
+          setMessages((prev) => [...prev, userMsg, placeholderAssistant])
+        }
+
+        const replyTargetId = replyingTo?.id ?? null
+        setReplyingTo(null)
+
+        const result = await sendNebulaTurn(
+          {
+            threadId,
+            message: prompt,
+            parentMessageId: replyTargetId,
+            activeSpaceId: spaceDetail?.space.id ?? null,
+            openCardIds: openIds,
+            activeCardId: activeContextCard?.id ?? null,
+            activeViewId: activeContextCard
+              ? spaceDetail?.desk.activeViewMap[activeContextCard.id] ??
+                activeContextCard.defaultViewId
+              : null,
+            clientId,
+            turnId,
+            streamVersion: "v4",
+          },
+          createNebulaStreamCallbacks({
+            getAssistantId: () => currentAssistantId,
+            setAssistantId: (id) => {
+              currentAssistantId = id
+            },
+            streamTextBlockId,
+            setMessages,
+            setActiveTurnAssistantId: (id) => {
+              if (activeTurnRef.current) activeTurnRef.current.assistantMsgId = id
+            },
+            setActiveTurnId: (id) => {
+              if (activeTurnRef.current) activeTurnRef.current.turnId = id
+            },
+            setCaption,
+            onStatus: (statusText) => emit({ type: "status", caption: statusText }),
+            hydratePollsForSpace,
+            hydratePollsFromMessages,
+            onDocumentDraft,
+            reqOpts: () => reqOpts(),
+          }),
+          reqOpts(controller.signal),
+        )
+
+        const resolvedMsgId =
+          result.messageId || result.assistantMessage?.id || currentAssistantId
+        const finalStatus =
+          (result.status as NebulaMessage["status"]) ||
+          result.assistantMessage?.status ||
+          "completed"
+
+        setMessages((prev) =>
+          prev.map((m) => {
+            if (m.id === userMsgId && result.message?.id) {
+              return { ...m, id: result.message.id }
+            }
+            if (m.id === currentAssistantId || m.id === resolvedMsgId) {
+              const finalBlocks = result.blocks ?? result.assistantMessage?.blocks ?? m.blocks
+              return {
+                ...m,
+                id: resolvedMsgId,
+                turnId: result.turnId ?? m.turnId,
+                content:
+                  result.reply || m.content || (finalStatus === "cancelled" ? "" : "Done."),
+                blocks: finalBlocks,
+                status: finalStatus,
+              }
+            }
+            return m
+          }),
+        )
+        emit({ type: "message_updated", messageId: resolvedMsgId })
+
+        if (result.poll) {
+          onPollsMerged([result.poll])
+        }
+
+        const firstSentence = (result.reply || "Ready.").split(/(?<=[.!?])\s+/)[0]
+        setCaption(firstSentence.slice(0, 110))
+
+        if (result.dispatchedJobs && result.dispatchedJobs.length > 0) {
+          onJobsDispatched(result.dispatchedJobs, 1200)
+        }
+
+        if (result.createdSpace) {
+          onSpaceDetailUpdated(result.createdSpace)
+          onActiveSpaceIdChange(result.createdSpace.space.id)
+          onSpacesUpdated((prev) => [
+            result.createdSpace!.space,
+            ...prev.filter((s) => s.id !== result.createdSpace!.space.id),
+          ])
+          onBroadcastDataChange("nebula:space")
+        } else if (result.updatedSpace) {
+          onSpaceDetailUpdated(result.updatedSpace)
+          onBroadcastDataChange("nebula:update")
+        } else if (result.draftDocument) {
+          onDocumentDraft(result.draftDocument)
+          onBroadcastDataChange("nebula:draft")
+        }
+      } catch (error) {
+        if (controller.signal.aborted) {
+          setCaption("Stopped.")
+          emit({ type: "stopped" })
+          setMessages((prev) =>
+            prev.map((m) => (m.id === currentAssistantId ? { ...m, status: "cancelled" } : m)),
+          )
+        } else {
+          const msg =
+            error instanceof Error ? error.message : "Nebula could not reply right now."
+          onBannerError(msg)
+          setCaption("Nebula had trouble completing that.")
+          emit({ type: "error", message: msg })
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === currentAssistantId
+                ? { ...m, content: m.content || msg, status: "failed" }
+                : m,
+            ),
+          )
+        }
+      } finally {
+        activeTurnRef.current = null
+        setBusy(false)
+      }
+    },
+    [
+      draft,
+      busy,
+      emit,
+      onBannerError,
+      openCards,
+      ensureThread,
+      messages.length,
+      actorId,
+      replyingTo,
+      spaceDetail,
+      activeContextCard,
+      reqOpts,
+      hydratePollsForSpace,
+      hydratePollsFromMessages,
+      onDocumentDraft,
+      onPollsMerged,
+      onJobsDispatched,
+      onSpaceDetailUpdated,
+      onActiveSpaceIdChange,
+      onSpacesUpdated,
+      onBroadcastDataChange,
+    ],
+  )
+
+  const retry = useCallback(
+    async (assistantMsg: NebulaMessage) => {
+      if (busy) return
+      const idx = messages.findIndex((m) => m.id === assistantMsg.id)
+      let promptText = ""
+      for (let i = idx - 1; i >= 0; i--) {
+        if (messages[i]?.role === "user" && messages[i].content.trim()) {
+          promptText = messages[i].content.trim()
+          break
+        }
+      }
+      if (!promptText) {
+        onBannerError("Could not find the message to retry.")
+        return
+      }
+      await send(promptText, {
+        clientId: assistantMsg.clientId || undefined,
+        retryAssistantMsgId: assistantMsg.id,
+      })
+    },
+    [busy, messages, onBannerError, send],
+  )
+
+  return {
+    threads,
+    activeThreadId,
+    messages,
+    draft,
+    busy,
+    caption,
+    replyingTo,
+    pendingDecisionIds,
+    send,
+    stop,
+    retry,
+    decide,
+    subscribe,
+    setDraft,
+    setReplyingTo,
+    setMessages,
+    selectThread,
+    newThread,
+  }
+}

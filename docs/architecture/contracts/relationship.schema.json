@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flow.example/spec/resource/1/relationship.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^rel_[A-Za-z0-9_-]{8,64}$"
+    },
+    "type": {
+      "allOf": [
+        {
+          "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/pin"
+        },
+        {
+          "properties": {
+            "id": {
+              "const": "flow.core/concerns-meeting"
+            },
+            "version": {
+              "const": "1.0.0"
+            }
+          }
+        }
+      ]
+    },
+    "from": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/resource_ref"
+    },
+    "to": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/resource_ref"
+    },
+    "record_version": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/version"
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "user_confirmed"
+        },
+        "actor_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^usr_[A-Za-z0-9_-]{8,64}$"
+        },
+        "recorded_at": {
+          "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/instant"
+        }
+      },
+      "required": [
+        "kind",
+        "actor_ref",
+        "recorded_at"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "type",
+    "from",
+    "to",
+    "record_version",
+    "provenance"
+  ]
+}

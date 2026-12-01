@@ -1,0 +1,6 @@
+{
+  "summary": "Architectural and UX plan to shift Personal Nebula to an agent-first spatial desk (\"Iron Man Holotable for everyone\") keeping the current light theme, unifying bi-temporal graph memory with provenance-safe auto-extraction, letting Nebula autonomously manage routines, memory, access, and connectors via chat and interactive Desk Cards while demoting Settings to a quiet reconfiguration sheet, and verifying everything end-to-end.",
+  "updatedAt": "2026-12-01T19:08:30.406868102Z",
+  "requestFeedback": true,
+  "userFacing": true
+}

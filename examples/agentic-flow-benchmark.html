@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dummy agent: code vs flow</title>
+  <style>
+    :root { font: 14px/1.45 system-ui, sans-serif; color: #1f2328; background: #f6f8fa; }
+    body { margin: 0 auto; padding: 24px; max-width: 980px; }
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    p { margin: 0 0 12px; color: #59636e; }
+    label { display: inline-flex; gap: 8px; align-items: center; margin: 8px 0 16px; }
+    input { width: 84px; padding: 5px; }
+    button { border: 0; border-radius: 6px; padding: 9px 14px; color: white; background: #0969da; font: inherit; cursor: pointer; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 16px; background: #fff; border: 1px solid #d0d7de; border-radius: 8px; min-height: 120px; }
+    .rendered { display: flex; gap: 24px; align-items: flex-start; margin-top: 18px; }
+    canvas { width: 420px; height: 900px; border: 1px solid #d0d7de; background: white; }
+    #dom-output { width: 420px; max-height: 900px; overflow: auto; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "layout-sans": "/node_modules/layout-sans/dist/index.js",
+      "@chenglou/pretext": "/node_modules/@chenglou/pretext/dist/layout.js"
+    } }
+  </script>
+</head>
+<body>
+  <h1>Dummy agent: interface code vs flow</h1>
+  <p>Both paths build the same customer dashboard. This simulates generation latency from approximate output-token counts, then measures browser rendering. It does not call a language model.</p>
+  <label>Simulated agent speed <input id="rate" type="number" min="1" max="2000" value="200"> tokens/s</label>
+  <button id="run">Run 5 paired trials</button>
+  <pre id="results">Ready.</pre>
+  <div class="rendered"><canvas id="canvas" width="420" height="900"></canvas><div id="dom-output"></div></div>
+
+  <script type="module">
+    import { LayoutParser } from '../dist/parser/parser.js';
+    import { VirtualLayoutCompiler } from '../dist/engine/layout-compiler.js';
+    import { VirtualCanvasDriver } from '../dist/renderer/canvas-driver.js';
+    import { FlowRuntime } from '../dist/flow/runtime.js';
+    import { FlowCodec } from '../dist/flow/codec.js';
+    import { InterfaceRuntime } from '../dist/interface/runtime.js';
+    import { ActionCapabilityRegistry } from '../dist/agent/action-capabilities.js';
+    import { GENERAL_APP_KIT } from '../dist/kits/general.js';
+    import { BUSINESS_APP_KIT } from '../dist/kits/business.js';
+
+    const customers = [
+      { name: 'Ada Lovelace', plan: 'Enterprise', status: 'Active' },
+      { name: 'Grace Hopper', plan: 'Team', status: 'Review' },
+      { name: 'Katherine Johnson', plan: 'Starter', status: 'Active' },
+      { name: 'Edsger Dijkstra', plan: 'Enterprise', status: 'Paused' },
+      { name: 'Barbara Liskov', plan: 'Team', status: 'Active' },
+      { name: 'Donald Knuth', plan: 'Starter', status: 'Review' },
+      { name: 'Frances Allen', plan: 'Team', status: 'Active' },
+      { name: 'Margaret Hamilton', plan: 'Enterprise', status: 'Active' }
+    ];
+    const data = { customers: customers.map((c) => `${c.name} · ${c.status}`), accounts: customers };
+    const canvas = document.querySelector('#canvas');
+    const ctx = canvas.getContext('2d');
+    const domOutput = document.querySelector('#dom-output');
+    const result = document.querySelector('#results');
+
+    const grammar = "card-[ heading-'Customer Overview';1 search-'Find customer';query;viewModel.accounts;'name,status' row-[ metric-'Customers';'{{viewModel.accounts.length}}' metric-'Monthly Revenue';'$84,200';+8.4% ] list-'Recent customers';viewModel.customers table-'Customer accounts';viewModel.accounts;'Name,Plan,Status' button-'Add customer';customer.create;primary ]";
+    const css = `*{box-sizing:border-box}.agent-app{width:420px;padding:16px;font:15px/1.45 Inter,system-ui,sans-serif;color:#1f2328}.card{padding:16px;border:1px solid #d0d7de;border-radius:8px;margin-bottom:12px;background:#fff}.heading{font-size:24px;font-weight:700;margin-bottom:12px}.search{width:100%;padding:9px 11px;border:1px solid #d0d7de;border-radius:6px}.metrics{display:flex;gap:12px;margin:12px 0}.metric{flex:1;padding:12px;border:1px solid #d0d7de;border-radius:6px}.muted{font-size:12px;color:#59636e}.value{font-size:20px;font-weight:700}.list-row{padding:7px 0;border-bottom:1px solid #d8dee4}.table{width:100%;table-layout:fixed;border-collapse:collapse}.table th,.table td{text-align:left;vertical-align:top;padding:6px;border-bottom:1px solid #d8dee4;overflow-wrap:anywhere}.button{margin-top:12px;padding:9px 14px;background:#0969da;color:white;border:0;border-radius:6px}`;
+
+    function dummyAgentCode() {
+      const rows = customers.map((c) => `<tr><td>${c.name}</td><td>${c.plan}</td><td>${c.status}</td></tr>`).join('');
+      const items = customers.map((c) => `<div class="list-row">${c.name} · ${c.status}</div>`).join('');
+      return `<style>${css}</style><main class="agent-app"><section class="card"><div class="heading">Customer Overview</div><input class="search" placeholder="Find customer"><div class="metrics"><div class="metric"><div class="muted">Customers</div><div class="value">${customers.length}</div></div><div class="metric"><div class="muted">Monthly Revenue</div><div class="value">$84,200</div></div></div><section class="card"><strong>Recent customers</strong>${items}</section><section class="card"><strong>Customer accounts</strong><table class="table"><thead><tr><th>Name</th><th>Plan</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></section><button class="button">Add customer</button></section></main>`;
+    }
+
+    function dummyAgentFlow() {
+      const flow = FlowRuntime.create('customer-dashboard', [{ id: 'home', title: 'Customers', intent: grammar }], [], { createId: () => 'rev_1', now: () => new Date('2026-01-01T00:00:00.000Z') });
+      return FlowCodec.toText(flow.snapshot());
+    }
+
+    function estimateTokens(text) { return Math.ceil((text.match(/[A-Za-z0-9_$]+|[^\s]/g) || []).length); }
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    async function simulateAgentOutput(text, rate) {
+      const tokens = estimateTokens(text);
+      await wait(tokens / rate * 1000);
+      return tokens;
+    }
+    function mountGeneratedCode(output) {
+      domOutput.replaceChildren();
+      const parsed = document.createElement('div'); parsed.innerHTML = output;
+      const style = parsed.querySelector('style');
+      if (style) document.head.append(style);
+      const root = parsed.querySelector('.agent-app');
+      domOutput.append(root);
+      let checksum = 0;
+      for (const element of [root, ...root.querySelectorAll('*')]) { const rect = element.getBoundingClientRect(); checksum += rect.width + rect.height; }
+      return { style, checksum };
+    }
+    function renderGeneratedFlow(text) {
+      const document = FlowCodec.fromText(text);
+      const flow = new FlowRuntime(document);
+      const actions = new ActionCapabilityRegistry(); actions.register('customer.create');
+      const runtime = new InterfaceRuntime({ flow, kits: [GENERAL_APP_KIT, BUSINESS_APP_KIT], actionCapabilities: actions });
+      const start = performance.now();
+      runtime.renderScreen(ctx, 'home', { containerWidth: 420, viewModel: data });
+      const elapsed = performance.now() - start;
+      runtime.dispose();
+      return elapsed;
+    }
+    function stats(values) {
+      const sorted = [...values].sort((a, b) => a - b);
+      const pct = (p) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
+      return { p50: pct(.5), p95: pct(.95), mean: sorted.reduce((a, b) => a + b, 0) / sorted.length };
+    }
+    const fmt = (ms) => `${ms.toFixed(2)} ms`;
+
+    document.querySelector('#run').addEventListener('click', async () => {
+      const rate = Math.max(1, Number(document.querySelector('#rate').value) || 200);
+      result.textContent = 'Running dummy agent trials…';
+      await new Promise(requestAnimationFrame);
+      const timings = { codeGeneration: [], codeRender: [], codeTotal: [], flowGeneration: [], flowParseAndRender: [], flowTotal: [] };
+      const outputs = { codeChars: 0, codeTokens: 0, flowChars: 0, flowTokens: 0 };
+      // Warm both browser rendering paths before timing.
+      const warmCode = dummyAgentCode(); const mounted = mountGeneratedCode(warmCode); mounted.style?.remove();
+      renderGeneratedFlow(dummyAgentFlow());
+      for (let i = 0; i < 5; i++) {
+        let start = performance.now(); const code = dummyAgentCode(); const codeGen = performance.now() - start;
+        const codeTokens = await simulateAgentOutput(code, rate);
+        start = performance.now(); const codeMount = mountGeneratedCode(code); const codeRender = performance.now() - start;
+        codeMount.style?.remove();
+
+        start = performance.now(); const flowText = dummyAgentFlow(); const flowGen = performance.now() - start;
+        const flowTokens = await simulateAgentOutput(flowText, rate);
+        start = performance.now(); const flowRender = renderGeneratedFlow(flowText); const flowParseRender = performance.now() - start;
+
+        timings.codeGeneration.push(codeGen); timings.codeRender.push(codeRender); timings.codeTotal.push(codeTokens / rate * 1000 + codeRender);
+        timings.flowGeneration.push(flowGen); timings.flowParseAndRender.push(flowParseRender); timings.flowTotal.push(flowTokens / rate * 1000 + flowParseRender);
+        outputs.codeChars = code.length; outputs.codeTokens = codeTokens; outputs.flowChars = flowText.length; outputs.flowTokens = flowTokens;
+        result.textContent = `Completed ${i + 1}/5 paired trials…`;
+      }
+      const rows = Object.entries(timings).map(([name, values]) => `${name.padEnd(20)} p50 ${fmt(stats(values).p50)}   p95 ${fmt(stats(values).p95)}   mean ${fmt(stats(values).mean)}`);
+      result.textContent = [
+        `Dummy generation rate: ${rate} estimated tokens/s; no model/network call`,
+        `HTML/CSS output: ${outputs.codeChars} chars, ~${outputs.codeTokens} approximate tokens`,
+        `Flow text output: ${outputs.flowChars} chars, ~${outputs.flowTokens} approximate tokens`,
+        `Workload: one customer dashboard, 8 list entries, 8×3 table`,
+        '', ...rows,
+        '', 'Generation latency in totals is simulated as estimated output tokens ÷ selected tokens/s. Serialization timings are local JS construction only. Code render includes HTML parse/mount and forced geometry reads. Flow parse/render includes versioned flow text parsing, runtime construction, screen validation/compile, and Canvas draw.'
+      ].join('\n');
+    });
+  </script>
+</body>
+</html>

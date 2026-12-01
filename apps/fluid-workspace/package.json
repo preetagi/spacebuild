@@ -1,0 +1,50 @@
+{
+  "name": "fluid-interface-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An end-to-end host application for on-demand Flow SDK interfaces",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "start:worker": "node worker.js",
+    "start:google": "node server.js",
+    "start:local": "node server.js",
+    "supabase:start": "node scripts/supabase-local.js start",
+    "supabase:stop": "node scripts/supabase-local.js stop",
+    "supabase:status": "node scripts/supabase-local.js status",
+    "supabase:env": "node scripts/supabase-local.js env",
+    "import:workspace:postgres": "node scripts/import-workspace-postgres.js",
+    "import:resource:postgres": "node scripts/import-resource-postgres.js",
+    "test:postgres-migration": "node --test test/postgres-sql-adapter.test.js test/postgres-app-build-store.test.js test/postgres-collaboration-store.test.js test/workspace-import-postgres.test.js test/resource-postgres-migration.test.js",
+    "test:supabase": "node scripts/test-supabase-local.js",
+    "benchmark:orchestration": "FLUID_WORKSPACE_LEGACY_SQLITE=1 node scripts/test-resources.js --benchmark",
+    "benchmark:models": "node scripts/benchmark-models.js",
+    "benchmark:app-builds": "node --env-file=.env.local scripts/benchmark-app-builds.js",
+    "evaluate:catalog": "node scripts/evaluate-catalog.js",
+    "test": "npm run test:legacy",
+    "test:browser": "FLUID_WORKSPACE_LEGACY_SQLITE=1 node scripts/test-browser.js",
+    "test:resources": "FLUID_WORKSPACE_LEGACY_SQLITE=1 node scripts/test-resources.js",
+    "test:assistant:browser": "FLUID_WORKSPACE_LEGACY_SQLITE=1 node scripts/test-resources.js --browser",
+    "resources:stop": "node scripts/resource-storage.js stop",
+    "test:legacy": "FLUID_WORKSPACE_LEGACY_SQLITE=1 node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@ai-sdk/code-mode": "^1.0.138",
+    "@langchain/langgraph": "1.6.0",
+    "@langchain/langgraph-checkpoint-postgres": "1.1.2",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
+    "ai": "^7.0.181",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "drizzle-orm": "^0.45.4",
+    "firebase-admin": "^14.5.1",
+    "openid-client": "^6.8.8",
+    "pg": "^8.23.1",
+    "@space-mango/spec": "file:../../packages/space-spec",
+    "zero-dom-virtual-layout": "file:../..",
+    "zod": "^4.6.7"
+  }
+}

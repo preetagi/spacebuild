@@ -1,0 +1,857 @@
+{
+  "status": "specification fixtures; no runtime acceptance implied",
+  "digest_note": "Repeated a is a shape-only placeholder; registry verification is semantic.",
+  "cases": [
+    {
+      "id": "local-resource",
+      "schema": "resource.schema.json",
+      "valid": true,
+      "instance": {
+        "ref": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01",
+          "resource_id": "rsc_commitment01"
+        },
+        "type": {
+          "id": "flow.core/commitment",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "record_version": 1,
+        "authority": "flow",
+        "source": null,
+        "observed_at": "2026-10-31T09:00:00Z",
+        "state": {
+          "title": "Send Acme proposal",
+          "notes": "",
+          "status": "open",
+          "due": {
+            "date": "2026-11-01",
+            "time_zone": "Asia/Kolkata"
+          },
+          "completed_at": null
+        }
+      }
+    },
+    {
+      "id": "external-resource",
+      "schema": "resource.schema.json",
+      "valid": true,
+      "instance": {
+        "ref": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_calendar01",
+          "resource_id": "rsc_meeting0001"
+        },
+        "type": {
+          "id": "flow.core/calendar-event-reference",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "record_version": 1,
+        "authority": "external",
+        "source": {
+          "provider": "google.calendar",
+          "account_binding_id": "src_calendar01",
+          "container_id": "primary",
+          "external_id": "provider_event_1",
+          "occurrence_key": null
+        },
+        "observed_at": "2026-10-31T09:00:00Z",
+        "state": {
+          "summary": "Acme review",
+          "status": "confirmed",
+          "provider_version": "provider-v1",
+          "time": {
+            "kind": "timed",
+            "start_at": "2026-11-01T08:00:00Z",
+            "end_at": "2026-11-01T08:30:00Z",
+            "time_zone": "Asia/Kolkata"
+          }
+        }
+      }
+    },
+    {
+      "id": "complete-intent",
+      "schema": "command.schema.json",
+      "valid": true,
+      "instance": {
+        "request_key": "request_complete_0001",
+        "instance_id": "app_today0001",
+        "run_id": "run_prepare0001",
+        "operation": {
+          "id": "flow.core/commitment.complete",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "target": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01",
+          "resource_id": "rsc_commitment01"
+        },
+        "expected_version": 1,
+        "input": {}
+      }
+    },
+    {
+      "id": "binding",
+      "schema": "applet-binding.schema.json",
+      "valid": true,
+      "instance": {
+        "instance_id": "app_today0001",
+        "scope": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01"
+        },
+        "applet": {
+          "id": "flow.personal/today",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "datasets": [
+          {
+            "alias": "commitments",
+            "collection": {
+              "tenant_id": "ten_personal01",
+              "workspace_id": "wsp_private01",
+              "collection_id": "col_commitments01"
+            },
+            "resource_type": {
+              "id": "flow.core/commitment",
+              "version": "1.0.0",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "requested_operations": [
+              {
+                "id": "flow.core/commitment.complete",
+                "version": "1.0.0",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            ]
+          }
+        ],
+        "lifecycle": "installed"
+      }
+    },
+    {
+      "id": "relationship",
+      "schema": "relationship.schema.json",
+      "valid": true,
+      "instance": {
+        "id": "rel_meeting0001",
+        "type": {
+          "id": "flow.core/concerns-meeting",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "from": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01",
+          "resource_id": "rsc_commitment01"
+        },
+        "to": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_calendar01",
+          "resource_id": "rsc_meeting0001"
+        },
+        "record_version": 1,
+        "provenance": {
+          "kind": "user_confirmed",
+          "actor_ref": "usr_personal01",
+          "recorded_at": "2026-10-31T09:00:00Z"
+        }
+      }
+    },
+    {
+      "id": "execution",
+      "schema": "execution-run.schema.json",
+      "valid": true,
+      "instance": {
+        "id": "run_prepare0001",
+        "scope": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01"
+        },
+        "owner_actor_id": "usr_personal01",
+        "record_version": 1,
+        "objective": "Prepare tomorrow",
+        "status": "pending",
+        "resource_refs": [
+          {
+            "tenant_id": "ten_personal01",
+            "workspace_id": "wsp_private01",
+            "collection_id": "col_commitments01",
+            "resource_id": "rsc_commitment01"
+          }
+        ],
+        "steps": [
+          {
+            "id": "stp_complete001",
+            "operation": {
+              "id": "flow.core/commitment.complete",
+              "version": "1.0.0",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "status": "ready",
+            "depends_on": [],
+            "invocation_id": null
+          }
+        ],
+        "updated_at": "2026-10-31T09:00:00Z"
+      }
+    },
+    {
+      "id": "calendar-result",
+      "schema": "calendar-result.schema.json",
+      "valid": true,
+      "instance": {
+        "source_binding_id": "src_calendar01",
+        "coverage": {
+          "container_id": "primary",
+          "start_at": "2026-11-01T00:00:00Z",
+          "end_at": "2026-11-02T00:00:00Z"
+        },
+        "availability": "available",
+        "freshness": "fresh",
+        "completeness": "complete",
+        "observed_at": "2026-10-31T09:00:00Z",
+        "expires_at": "2026-10-31T09:05:00Z",
+        "items": [
+          {
+            "ref": {
+              "tenant_id": "ten_personal01",
+              "workspace_id": "wsp_private01",
+              "collection_id": "col_calendar01",
+              "resource_id": "rsc_meeting0001"
+            },
+            "type": {
+              "id": "flow.core/calendar-event-reference",
+              "version": "1.0.0",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "record_version": 1,
+            "authority": "external",
+            "source": {
+              "provider": "google.calendar",
+              "account_binding_id": "src_calendar01",
+              "container_id": "primary",
+              "external_id": "provider_event_1",
+              "occurrence_key": null
+            },
+            "observed_at": "2026-10-31T09:00:00Z",
+            "state": {
+              "summary": "Acme review",
+              "status": "confirmed",
+              "provider_version": "provider-v1",
+              "time": {
+                "kind": "timed",
+                "start_at": "2026-11-01T08:00:00Z",
+                "end_at": "2026-11-01T08:30:00Z",
+                "time_zone": "Asia/Kolkata"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "create-intent",
+      "schema": "command.schema.json",
+      "valid": true,
+      "instance": {
+        "request_key": "request_complete_0001",
+        "instance_id": "app_today0001",
+        "run_id": "run_prepare0001",
+        "operation": {
+          "id": "flow.core/commitment.create",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "target": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01"
+        },
+        "expected_version": null,
+        "input": {
+          "title": "Follow up",
+          "notes": "",
+          "due": null
+        }
+      }
+    },
+    {
+      "id": "reschedule-intent",
+      "schema": "command.schema.json",
+      "valid": true,
+      "instance": {
+        "request_key": "request_complete_0001",
+        "instance_id": "app_today0001",
+        "run_id": "run_prepare0001",
+        "operation": {
+          "id": "flow.core/commitment.reschedule",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "target": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01",
+          "resource_id": "rsc_commitment01"
+        },
+        "expected_version": 1,
+        "input": {
+          "due": {
+            "date": "2026-11-02",
+            "time_zone": "UTC"
+          }
+        }
+      }
+    },
+    {
+      "id": "completed-resource",
+      "schema": "resource.schema.json",
+      "valid": true,
+      "instance": {
+        "ref": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01",
+          "resource_id": "rsc_commitment01"
+        },
+        "type": {
+          "id": "flow.core/commitment",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "record_version": 1,
+        "authority": "flow",
+        "source": null,
+        "observed_at": "2026-10-31T09:00:00Z",
+        "state": {
+          "title": "Send Acme proposal",
+          "notes": "",
+          "status": "completed",
+          "due": {
+            "date": "2026-11-01",
+            "time_zone": "Asia/Kolkata"
+          },
+          "completed_at": "2026-10-31T09:00:00Z"
+        }
+      }
+    },
+    {
+      "id": "fresh-empty-with-coverage",
+      "schema": "calendar-result.schema.json",
+      "valid": true,
+      "instance": {
+        "source_binding_id": "src_calendar01",
+        "coverage": {
+          "container_id": "primary",
+          "start_at": "2026-11-01T00:00:00Z",
+          "end_at": "2026-11-02T00:00:00Z"
+        },
+        "availability": "available",
+        "freshness": "fresh",
+        "completeness": "complete",
+        "observed_at": "2026-10-31T09:00:00Z",
+        "expires_at": "2026-10-31T09:05:00Z",
+        "items": []
+      }
+    },
+    {
+      "id": "unavailable-not-empty-success",
+      "schema": "calendar-result.schema.json",
+      "valid": true,
+      "instance": {
+        "source_binding_id": "src_calendar01",
+        "coverage": {
+          "container_id": "primary",
+          "start_at": "2026-11-01T00:00:00Z",
+          "end_at": "2026-11-02T00:00:00Z"
+        },
+        "availability": "unavailable",
+        "freshness": "unknown",
+        "completeness": "unknown",
+        "observed_at": null,
+        "expires_at": null,
+        "items": []
+      }
+    },
+    {
+      "id": "extra-authority",
+      "schema": "command.schema.json",
+      "valid": false,
+      "instance": {
+        "request_key": "request_complete_0001",
+        "instance_id": "app_today0001",
+        "run_id": "run_prepare0001",
+        "operation": {
+          "id": "flow.core/commitment.complete",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "target": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01",
+          "resource_id": "rsc_commitment01"
+        },
+        "expected_version": 1,
+        "input": {},
+        "actor_id": "usr_forged001"
+      }
+    },
+    {
+      "id": "version-string",
+      "schema": "command.schema.json",
+      "valid": false,
+      "instance": {
+        "request_key": "request_complete_0001",
+        "instance_id": "app_today0001",
+        "run_id": "run_prepare0001",
+        "operation": {
+          "id": "flow.core/commitment.complete",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "target": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01",
+          "resource_id": "rsc_commitment01"
+        },
+        "expected_version": "1",
+        "input": {}
+      }
+    },
+    {
+      "id": "missing-version",
+      "schema": "command.schema.json",
+      "valid": false,
+      "instance": {
+        "request_key": "request_complete_0001",
+        "instance_id": "app_today0001",
+        "run_id": "run_prepare0001",
+        "operation": {
+          "id": "flow.core/commitment.complete",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "target": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01",
+          "resource_id": "rsc_commitment01"
+        },
+        "input": {}
+      }
+    },
+    {
+      "id": "unknown-operation",
+      "schema": "command.schema.json",
+      "valid": false,
+      "instance": {
+        "request_key": "request_complete_0001",
+        "instance_id": "app_today0001",
+        "run_id": "run_prepare0001",
+        "operation": {
+          "id": "flow.core/payment.send",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "target": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01",
+          "resource_id": "rsc_commitment01"
+        },
+        "expected_version": 1,
+        "input": {}
+      }
+    },
+    {
+      "id": "undeclared-v2",
+      "schema": "command.schema.json",
+      "valid": false,
+      "instance": {
+        "request_key": "request_complete_0001",
+        "instance_id": "app_today0001",
+        "run_id": "run_prepare0001",
+        "operation": {
+          "id": "flow.core/commitment.complete",
+          "version": "2.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "target": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01",
+          "resource_id": "rsc_commitment01"
+        },
+        "expected_version": 1,
+        "input": {}
+      }
+    },
+    {
+      "id": "external-without-source",
+      "schema": "resource.schema.json",
+      "valid": false,
+      "instance": {
+        "ref": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_calendar01",
+          "resource_id": "rsc_meeting0001"
+        },
+        "type": {
+          "id": "flow.core/calendar-event-reference",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "record_version": 1,
+        "authority": "external",
+        "source": null,
+        "observed_at": "2026-10-31T09:00:00Z",
+        "state": {
+          "summary": "Acme review",
+          "status": "confirmed",
+          "provider_version": "provider-v1",
+          "time": {
+            "kind": "timed",
+            "start_at": "2026-11-01T08:00:00Z",
+            "end_at": "2026-11-01T08:30:00Z",
+            "time_zone": "Asia/Kolkata"
+          }
+        }
+      }
+    },
+    {
+      "id": "local-with-external-authority",
+      "schema": "resource.schema.json",
+      "valid": false,
+      "instance": {
+        "ref": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01",
+          "resource_id": "rsc_commitment01"
+        },
+        "type": {
+          "id": "flow.core/commitment",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "record_version": 1,
+        "authority": "external",
+        "source": null,
+        "observed_at": "2026-10-31T09:00:00Z",
+        "state": {
+          "title": "Send Acme proposal",
+          "notes": "",
+          "status": "open",
+          "due": {
+            "date": "2026-11-01",
+            "time_zone": "Asia/Kolkata"
+          },
+          "completed_at": null
+        }
+      }
+    },
+    {
+      "id": "invalid-date",
+      "schema": "resource.schema.json",
+      "valid": false,
+      "instance": {
+        "ref": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01",
+          "resource_id": "rsc_commitment01"
+        },
+        "type": {
+          "id": "flow.core/commitment",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "record_version": 1,
+        "authority": "flow",
+        "source": null,
+        "observed_at": "2026-10-31T09:00:00Z",
+        "state": {
+          "title": "Send Acme proposal",
+          "notes": "",
+          "status": "open",
+          "due": {
+            "date": "2026-02-30",
+            "time_zone": "Asia/Kolkata"
+          },
+          "completed_at": null
+        }
+      }
+    },
+    {
+      "id": "completed-without-time",
+      "schema": "resource.schema.json",
+      "valid": false,
+      "instance": {
+        "ref": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01",
+          "resource_id": "rsc_commitment01"
+        },
+        "type": {
+          "id": "flow.core/commitment",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "record_version": 1,
+        "authority": "flow",
+        "source": null,
+        "observed_at": "2026-10-31T09:00:00Z",
+        "state": {
+          "title": "Send Acme proposal",
+          "notes": "",
+          "status": "completed",
+          "due": {
+            "date": "2026-11-01",
+            "time_zone": "Asia/Kolkata"
+          },
+          "completed_at": null
+        }
+      }
+    },
+    {
+      "id": "command-field-injection",
+      "schema": "command.schema.json",
+      "valid": false,
+      "instance": {
+        "request_key": "request_complete_0001",
+        "instance_id": "app_today0001",
+        "run_id": "run_prepare0001",
+        "operation": {
+          "id": "flow.core/commitment.complete",
+          "version": "1.0.0",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "target": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01",
+          "collection_id": "col_commitments01",
+          "resource_id": "rsc_commitment01"
+        },
+        "expected_version": 1,
+        "input": {
+          "status": "completed"
+        }
+      }
+    },
+    {
+      "id": "invalid-pin",
+      "schema": "applet-binding.schema.json",
+      "valid": false,
+      "instance": {
+        "instance_id": "app_today0001",
+        "scope": {
+          "tenant_id": "ten_personal01",
+          "workspace_id": "wsp_private01"
+        },
+        "applet": {
+          "id": "flow.personal/today",
+          "version": "1.0.0",
+          "sha256": "latest"
+        },
+        "datasets": [
+          {
+            "alias": "commitments",
+            "collection": {
+              "tenant_id": "ten_personal01",
+              "workspace_id": "wsp_private01",
+              "collection_id": "col_commitments01"
+            },
+            "resource_type": {
+              "id": "flow.core/commitment",
+              "version": "1.0.0",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "requested_operations": [
+              {
+                "id": "flow.core/commitment.complete",
+                "version": "1.0.0",
+                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            ]
+          }
+        ],
+        "lifecycle": "installed"
+      }
+    },
+    {
+      "id": "missing-calendar-freshness",
+      "schema": "calendar-result.schema.json",
+      "valid": false,
+      "instance": {
+        "source_binding_id": "src_calendar01",
+        "coverage": {
+          "container_id": "primary",
+          "start_at": "2026-11-01T00:00:00Z",
+          "end_at": "2026-11-02T00:00:00Z"
+        },
+        "availability": "available",
+        "completeness": "complete",
+        "observed_at": "2026-10-31T09:00:00Z",
+        "expires_at": "2026-10-31T09:05:00Z",
+        "items": [
+          {
+            "ref": {
+              "tenant_id": "ten_personal01",
+              "workspace_id": "wsp_private01",
+              "collection_id": "col_calendar01",
+              "resource_id": "rsc_meeting0001"
+            },
+            "type": {
+              "id": "flow.core/calendar-event-reference",
+              "version": "1.0.0",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "record_version": 1,
+            "authority": "external",
+            "source": {
+              "provider": "google.calendar",
+              "account_binding_id": "src_calendar01",
+              "container_id": "primary",
+              "external_id": "provider_event_1",
+              "occurrence_key": null
+            },
+            "observed_at": "2026-10-31T09:00:00Z",
+            "state": {
+              "summary": "Acme review",
+              "status": "confirmed",
+              "provider_version": "provider-v1",
+              "time": {
+                "kind": "timed",
+                "start_at": "2026-11-01T08:00:00Z",
+                "end_at": "2026-11-01T08:30:00Z",
+                "time_zone": "Asia/Kolkata"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "unavailable-claims-complete",
+      "schema": "calendar-result.schema.json",
+      "valid": false,
+      "instance": {
+        "source_binding_id": "src_calendar01",
+        "coverage": {
+          "container_id": "primary",
+          "start_at": "2026-11-01T00:00:00Z",
+          "end_at": "2026-11-02T00:00:00Z"
+        },
+        "availability": "unavailable",
+        "freshness": "fresh",
+        "completeness": "complete",
+        "observed_at": "2026-10-31T09:00:00Z",
+        "expires_at": "2026-10-31T09:05:00Z",
+        "items": [
+          {
+            "ref": {
+              "tenant_id": "ten_personal01",
+              "workspace_id": "wsp_private01",
+              "collection_id": "col_calendar01",
+              "resource_id": "rsc_meeting0001"
+            },
+            "type": {
+              "id": "flow.core/calendar-event-reference",
+              "version": "1.0.0",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "record_version": 1,
+            "authority": "external",
+            "source": {
+              "provider": "google.calendar",
+              "account_binding_id": "src_calendar01",
+              "container_id": "primary",
+              "external_id": "provider_event_1",
+              "occurrence_key": null
+            },
+            "observed_at": "2026-10-31T09:00:00Z",
+            "state": {
+              "summary": "Acme review",
+              "status": "confirmed",
+              "provider_version": "provider-v1",
+              "time": {
+                "kind": "timed",
+                "start_at": "2026-11-01T08:00:00Z",
+                "end_at": "2026-11-01T08:30:00Z",
+                "time_zone": "Asia/Kolkata"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "denied-exposes-records",
+      "schema": "calendar-result.schema.json",
+      "valid": false,
+      "instance": {
+        "source_binding_id": "src_calendar01",
+        "coverage": {
+          "container_id": "primary",
+          "start_at": "2026-11-01T00:00:00Z",
+          "end_at": "2026-11-02T00:00:00Z"
+        },
+        "availability": "denied",
+        "freshness": "stale",
+        "completeness": "unknown",
+        "observed_at": "2026-10-31T09:00:00Z",
+        "expires_at": "2026-10-31T09:05:00Z",
+        "items": [
+          {
+            "ref": {
+              "tenant_id": "ten_personal01",
+              "workspace_id": "wsp_private01",
+              "collection_id": "col_calendar01",
+              "resource_id": "rsc_meeting0001"
+            },
+            "type": {
+              "id": "flow.core/calendar-event-reference",
+              "version": "1.0.0",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "record_version": 1,
+            "authority": "external",
+            "source": {
+              "provider": "google.calendar",
+              "account_binding_id": "src_calendar01",
+              "container_id": "primary",
+              "external_id": "provider_event_1",
+              "occurrence_key": null
+            },
+            "observed_at": "2026-10-31T09:00:00Z",
+            "state": {
+              "summary": "Acme review",
+              "status": "confirmed",
+              "provider_version": "provider-v1",
+              "time": {
+                "kind": "timed",
+                "start_at": "2026-11-01T08:00:00Z",
+                "end_at": "2026-11-01T08:30:00Z",
+                "time_zone": "Asia/Kolkata"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

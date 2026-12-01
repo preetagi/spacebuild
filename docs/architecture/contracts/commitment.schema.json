@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flow.example/spec/resource/1/commitment.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "notes": {
+      "type": "string",
+      "maxLength": 8192
+    },
+    "status": {
+      "enum": [
+        "open",
+        "completed"
+      ]
+    },
+    "due": {
+      "anyOf": [
+        {
+          "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/due"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "completed_at": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/nullable_instant"
+    }
+  },
+  "required": [
+    "title",
+    "notes",
+    "status",
+    "due",
+    "completed_at"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "completed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "completed_at": {
+            "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/instant"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "completed_at": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0d12">
+  <title>Fluid Interface Workspace</title>
+  <link rel="stylesheet" href="/apps/fluid-workspace/public/workspace.css">
+  <link rel="stylesheet" href="/apps/fluid-workspace/public/nebula.css">
+  <script type="importmap" nonce="__CSP_NONCE__">
+    {
+      "imports": {
+        "zero-dom-virtual-layout": "/dist/index.js",
+        "zero-dom-virtual-layout/kits/general": "/dist/kits/general.js",
+        "zero-dom-virtual-layout/kits/business": "/dist/kits/business.js",
+        "layout-sans": "/node_modules/layout-sans/dist/index.js",
+        "@chenglou/pretext": "/node_modules/@chenglou/pretext/dist/layout.js"
+      }
+    }
+  </script>
+  <script type="module" src="/apps/fluid-workspace/public/workspace.js"></script>
+</head>
+<body>
+  <div class="workspace-shell">
+    <aside class="sidebar" aria-label="Workspace navigation">
+      <div class="brand"><span class="brand-mark">✳</span><span>fluid</span><span class="brand-sub">workspace</span></div>
+      <a class="new-flow" href="/assistant">✳ Personal assistant</a>
+      <button class="new-flow" id="new-flow"><span>＋</span> New interface</button>
+      <div class="section-label">PINNED APPLETS</div>
+      <div class="applet-list" id="applet-list"><div class="empty-library">Useful interfaces you pin will live here.</div></div>
+      <section class="google-connector-card" aria-label="Google app connection">
+        <div><strong>Google Calendar &amp; Tasks</strong><small id="google-connector-status">Checking connector…</small></div>
+        <button id="google-connect" type="button">Connect Google</button>
+        <button id="google-disconnect" type="button" hidden>Disconnect</button>
+      </section>
+      <div class="sidebar-bottom"><span class="online-dot"></span><span id="health-label">Local workspace</span><button class="sign-out-button" id="sign-out" type="button" hidden>Sign out</button><span class="version-label">FLOW V2</span></div>
+    </aside>
+
+    <main class="main-column">
+      <header class="topbar">
+        <div class="title-group"><div class="eyebrow" id="workspace-state">READY WHEN YOU ARE</div><h1 id="active-title">Fluid workspace</h1><div class="subtitle" id="active-summary">Ask for an interface around the work you need to do.</div></div>
+        <div class="top-actions">
+          <label class="connector-select"><span>INTERFACE</span><select id="generation-format"><option value="task">Compiled task</option><option value="surface">Advanced surface</option></select></label>
+          <label class="connector-select"><span>AGENT</span><select id="connector"><option value="mock">Mock · deterministic</option><option value="openrouter">OpenRouter · BYOK</option></select></label>
+          <label class="model-field" id="model-field" hidden><span>MODEL</span><input id="model" value="nvidia/nemotron-3-ultra-550b-a55b:free" autocomplete="off" spellcheck="false"></label>
+          <label class="key-field" id="key-field" hidden><span>API KEY · MEMORY ONLY</span><input id="api-key" type="password" autocomplete="off" placeholder="sk-or-v1-…"></label>
+          <button class="key-clear-button" id="clear-key" type="button" aria-label="Clear the in-memory OpenRouter key" title="Clear the in-memory OpenRouter key" hidden disabled>Clear key</button>
+          <button class="memory-open-button" id="memory-open" type="button">Memory &amp; goals</button>
+          <button class="nebula-open-button" id="nebula-open" type="button">✦ Ask Nebula</button>
+          <button class="pin-button" id="pin-button" disabled title="Pin this temporary session">☆ <span>Pin</span></button>
+        </div>
+      </header>
+
+      <section class="stage-wrap" id="stage-wrap" aria-label="Active generated interface">
+        <div class="stage-empty" id="stage-empty">
+          <div class="orbit-mark"><span></span><i></i><b></b></div>
+          <p class="eyebrow">NO ACTIVE INTERFACE</p>
+          <h2>Bring the right interface into the room.</h2>
+          <p>Describe the task. The agent will shape a flow around it; screens and actions stay editable through conversation.</p>
+          <div class="empty-note"><span>⌘</span> Your flow starts as a temporary session. Pin it when you want to reuse it.</div>
+        </div>
+        <canvas id="interface-canvas" aria-label="Generated interface" hidden></canvas>
+        <div class="a11y-bridge" id="accessibility-bridge" aria-label="Generated interface controls"></div>
+        <div class="stage-badge" id="stage-badge" hidden><span class="stage-badge-dot"></span><span id="stage-badge-text">TEMPORARY SESSION</span></div>
+        <div class="screen-switcher" id="screen-switcher" hidden aria-label="Flow screens"></div>
+      </section>
+
+      <section class="command-area">
+        <details><summary>Generation diagnostics</summary><pre id="generation-diagnostics" style="max-height:180px;overflow:auto;white-space:pre-wrap"></pre></details>
+        <div class="command-heading"><span class="command-orb">✳</span><div><strong>What should the interface help you do?</strong><small id="task-indicator">Natural language in; a usable flow out.</small></div><kbd>↵</kbd></div>
+        <form class="command-form" id="command-form">
+          <textarea id="prompt" rows="1" maxlength="4000" placeholder="Describe a task, a workflow, or what to change in the current interface…" aria-label="Interface request"></textarea>
+          <button id="cancel-generation" type="button" hidden>Cancel generation</button>
+          <button class="send-button" id="send-button" type="submit" aria-label="Generate interface"><span>↑</span></button>
+        </form>
+        <div class="command-footer"><span id="command-status">The SDK renders saved screens locally; the host calls the agent only for new intent.</span><span id="timing-summary" class="timing-summary"></span></div>
+        <div class="benchmark-strip" id="benchmark-strip" hidden><span>LATENCY</span><div class="benchmark-details"><span id="benchmark-values">Waiting for a run</span><span id="benchmark-models">Run OpenRouter models to compare provider latency.</span></div></div>
+      </section>
+    </main>
+
+    <aside class="inspector" aria-label="Flow and revision inspector">
+      <div class="inspector-head"><div><div class="eyebrow">LIVE FLOW</div><h2>Structure</h2></div><button class="icon-button" id="refresh-button" title="Refresh flow details">↻</button></div>
+      <div class="inspector-empty" id="inspector-empty"><div class="mini-flow"><i></i><i></i><i></i></div><p>When the agent builds an interface, its screens and local routes appear here.</p></div>
+      <div id="flow-inspector" hidden>
+        <section class="inspect-section"><div class="inspect-title"><span>SCREENS</span><span id="screen-count" class="count-pill">0</span></div><div class="screen-list" id="screen-list"></div></section>
+        <section class="inspect-section"><div class="inspect-title"><span>LOCAL ROUTES</span><span class="local-tag">NO AGENT</span></div><div class="route-list" id="route-list"></div></section>
+        <section class="inspect-section revisions-section"><div class="inspect-title"><span>REVISION HISTORY</span><span id="revision-count" class="count-pill">0</span></div><div class="revision-list" id="revision-list"></div></section>
+        <section class="inspect-section data-migrations-section" id="data-migrations-section" hidden><div class="inspect-title"><span>DATA RECOVERY</span><span id="data-migration-count" class="count-pill">0</span></div><div class="data-migration-list" id="data-migration-list"></div></section>
+        <section class="inspect-section contract-section"><div class="inspect-title"><span>HOST CONTRACT</span></div><div class="contract-info" id="contract-info"></div></section>
+        <section class="inspect-section receipt-section" id="receipt-section" hidden><div class="inspect-title"><span>UNCONFIRMED ACTIONS</span><span class="local-tag">HOST RECEIPTS</span></div><div class="receipt-list" id="receipt-list"></div></section>
+      </div>
+      <div class="inspector-foot"><span class="lock-symbol">⌑</span> Agent output is declarative. Host tools are allowlisted and data stays in this workspace.</div>
+    </aside>
+  </div>
+  <dialog class="memory-dialog" id="memory-dialog" aria-labelledby="memory-title">
+    <header class="memory-dialog-head"><div><div class="eyebrow">HOST-OWNED CONTEXT</div><h2 id="memory-title">Memory &amp; goals</h2></div><button class="icon-button" id="memory-close" type="button" aria-label="Close memory and goals">×</button></header>
+    <p class="memory-intro">Saved context is never added to an agent request unless you select it below. Checked items are included in the next command only. User memory is separate from flow history and business records.</p>
+    <div class="memory-columns">
+      <section class="memory-panel"><h3>Personal memory</h3><div class="memory-list" id="memory-list"><p class="memory-empty">No saved preferences or goals.</p></div>
+        <form class="memory-form" id="memory-form">
+          <input id="memory-id" type="hidden">
+          <label>Type<select id="memory-kind"><option value="preference">Preference · until forgotten</option><option value="goal">Goal · expires</option><option value="context">Context · expires</option></select></label>
+          <label>Label<input id="memory-label" maxlength="100" required placeholder="e.g. Workday starts at 9"></label>
+          <label>Details<textarea id="memory-content" maxlength="2000" required placeholder="What should be remembered?"></textarea></label>
+          <label>Keep for<select id="memory-retention"><option value="30">30 days</option><option value="90">90 days</option><option value="365">1 year</option><option value="never">Until I forget (preferences only)</option></select></label>
+          <div class="memory-form-actions"><button class="memory-save" type="submit" id="memory-save">Save memory</button><button class="memory-cancel" type="button" id="memory-cancel" hidden>Cancel edit</button></div>
+        </form>
+      </section>
+      <section class="memory-panel"><h3>Task continuity</h3><div class="task-list" id="task-list"><p class="memory-empty">Generated task goals appear here.</p></div>
+        <form class="memory-form" id="task-form" hidden>
+          <input id="task-id" type="hidden"><input id="task-version" type="hidden">
+          <label>Goal<input id="task-goal" maxlength="1000" required></label>
+          <label>Next step<textarea id="task-next-step" maxlength="1000"></textarea></label>
+          <div class="memory-form-actions"><button class="memory-save" type="submit">Save task</button><button class="memory-cancel" type="button" id="task-cancel">Cancel</button></div>
+        </form>
+      </section>
+    </div>
+    <p class="memory-footnote">Task checkpoints expire after 90 days unless refreshed. Pin a temporary flow before closing it if you want to reopen its interface and checkpoint later. External-source memories are unavailable until a connector can verify current access.</p>
+  </dialog>
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+  <dialog class="nebula-dialog" id="nebula-dialog" aria-labelledby="nebula-title">
+    <header class="nebula-head"><div><span class="nebula-kicker">SPACE MANGO · CENTRAL AGENT</span><h2 id="nebula-title">Nebula</h2><p>Find the right app, recover your data, or connect workflows.</p></div><button id="nebula-close" class="nebula-close" type="button" aria-label="Close Nebula">×</button></header>
+    <div class="nebula-body">
+      <section class="nebula-access" aria-label="App data permissions"><div><strong>Your apps</strong><small id="nebula-access-note">Data stays private to your account. App reads require your approval.</small></div><label>App<select id="nebula-app-select"><option value="">Choose an app</option></select></label><label>Collection<select id="nebula-entity-select"><option value="">Choose a collection</option></select></label><button id="nebula-grant" type="button" disabled>Allow a 15 minute read</button></section>
+      <div class="nebula-messages" id="nebula-messages" role="log" aria-live="polite"><p class="nebula-welcome">Try “Find my renovation tracker” or “Help me recover the project costs.”</p></div>
+    </div>
+    <form id="nebula-form" class="nebula-form"><textarea id="nebula-prompt" rows="2" maxlength="4000" placeholder="What are you trying to do?" aria-label="Message Nebula" required></textarea><button id="nebula-send" type="submit">Send</button></form>
+    <p class="nebula-foot">Nebula uses your connected account permissions. Transfers are shown for review and require your confirmation.</p>
+  </dialog>
+  <script type="module" src="/apps/fluid-workspace/public/nebula-panel.js"></script>
+</body>
+</html>

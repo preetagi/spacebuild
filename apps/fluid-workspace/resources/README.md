@@ -1,0 +1,22 @@
+# Resource host runtime
+
+This module is separate from the browser SDK. PostgreSQL owns scoped collections/resources, grants, receipts/outbox, immutable package pins, execution checkpoints and evidence/history. Applets bind explicit collections; uninstall does not delete business data.
+
+`grammar.js` generates versioned scoped syntax, bindings, actions, examples and describe/validate tool descriptors from public SDK grammar exports. `/api/assistant/grammar` and its validation/tool routes expose metadata without records. Custom assistant surfaces are checked before activation and again on resume against the selected installation's operation ceiling and current grants. The [agent grammar guide](../../../docs/architecture/AGENT_GRAMMAR.md) documents integration and the reusable skill; provider and HTTP transport stay host-owned.
+
+`ResourceStore.open({connectionConfig, namespace})` initializes its validated namespace. `bootstrap(actorId)` takes a **trusted host-established** actor, never an authenticated identity from a browser body. `bootstrapScope` requires current membership and collection grants. `command` validates exact pins and resolves replay before new version/domain checks. Use the exported typed contracts and registered operation descriptors; schemas alone do not grant authority.
+
+The first local resource is a Commitment; calendar records are external observations. Current OAuth/source access must be rechecked by the service before exposing saved external projections. Application policy and SQL constraints enforce isolation; database RLS is not claimed for this connection.
+
+Built-in `applet.md` packages are self-contained declarative sources. Compilation/export includes only definitions, with referenced validation dependencies in contract pins. No arbitrary scripts, SQL, remote imports or private installation snapshots execute through these contracts.
+
+`pg`, `ajv` and `ajv-formats` are host dependencies. Schemas under repository `docs/architecture/contracts/` remain authoritative; include them when deploying this repository-hosted app. These files/dependencies are not part of the published SDK.
+
+The React task workspace registers validated generated-app entity schemas here. PostgreSQL stores per-app entity collections, exact schema pins and type history; the host exposes list/get/create/update/archive/report/export actions with bounded inputs, optimistic record versions, idempotent write receipts, and outbox events. On first registration, the host imports compatible legacy SQLite records once and leaves the SQLite source intact. Additive optional fields are preserved automatically. Removing or constraining an existing field requires explicit confirmation; incompatible old values are removed from the active projection while prior resource versions remain in history. App definitions and task messages still live in SQLite during this migration slice. This is not yet a unified app/task persistence boundary.
+
+Graphiti is not an app-record dependency. `context-gateway.js` derives opaque tenant-and-actor Graphiti group IDs from trusted host scope, authenticates calls to the private Python adapter, and bounds search/write/delete operations. The React workspace offers per-request retrieval only when the user turns on Context and saves or forgets individual messages only after a button action. The Graphiti service is not started by default; configure and run the private Neo4j/Graphiti sidecar using the [workspace guide](../README.md#optional-graphiti-context). App records and permissions remain in PostgreSQL ResourceStore, and the upstream reference REST/MCP servers are not exposed. See [Space Mango's module boundaries](../../../docs/architecture/SPACE_MANGO_MODULE_BOUNDARIES.md).
+
+Tests: with an isolated PostgreSQL connection JSON identified by `FLUID_RESOURCE_TEST_CONFIG`, run `node --test test/resource-contracts.test.js test/resource-store.test.js` from the app directory. Tests create and remove their own namespace. No actual user database should be supplied as a fixture. Without explicit test configuration, PostgreSQL acceptance is not inferred from the legacy suite.
+
+
+`orchestration.js` embeds LangGraph with the official PostgreSQL checkpointer in a separate host schema. Bounded review/completion tasks call existing resource authorization and operation receipts, then publish our validated V2 surface. Source rows, raw form drafts and API keys are excluded from graph state. See [task APIs, recovery and verification](../../../docs/architecture/AGENT_ORCHESTRATION.md).

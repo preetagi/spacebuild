@@ -1,0 +1,45 @@
+CREATE TABLE workspaces(tenant_id text NOT NULL, id text NOT NULL, PRIMARY KEY(tenant_id,id));
+CREATE TABLE resource_types(id text NOT NULL, version text NOT NULL, digest text NOT NULL, PRIMARY KEY(id,version));
+CREATE TABLE collections(tenant_id text NOT NULL,workspace_id text NOT NULL,id text NOT NULL,type_id text NOT NULL,type_version text NOT NULL,PRIMARY KEY(id),UNIQUE(tenant_id,workspace_id,id),FOREIGN KEY(tenant_id,workspace_id) REFERENCES workspaces,FOREIGN KEY(type_id,type_version) REFERENCES resource_types);
+CREATE TABLE grants(collection_id text NOT NULL REFERENCES collections(id),actor_id text NOT NULL,can_write boolean NOT NULL DEFAULT false, PRIMARY KEY(collection_id,actor_id));
+CREATE TABLE resources(tenant_id text NOT NULL,workspace_id text NOT NULL,collection_id text NOT NULL,id text PRIMARY KEY,version bigint NOT NULL CHECK(version>0),state jsonb NOT NULL,UNIQUE(collection_id,id),FOREIGN KEY(tenant_id,workspace_id,collection_id) REFERENCES collections(tenant_id,workspace_id,id));
+CREATE INDEX resources_collection_state ON resources(collection_id,(state->>'status'),id);
+CREATE TABLE receipts(actor_id text NOT NULL,request_key text NOT NULL,fingerprint text NOT NULL,resource_id text NOT NULL REFERENCES resources(id),result_version bigint NOT NULL,PRIMARY KEY(actor_id,request_key));
+CREATE TABLE outbox(id bigserial PRIMARY KEY,resource_id text NOT NULL REFERENCES resources(id),resource_version bigint NOT NULL,UNIQUE(resource_id,resource_version));
+CREATE TABLE relationships(id text PRIMARY KEY,from_id text NOT NULL REFERENCES resources(id),to_id text NOT NULL REFERENCES resources(id),UNIQUE(from_id,to_id));
+CREATE TABLE assertions(id text NOT NULL,value text NOT NULL,valid_during tstzrange NOT NULL,recorded_during tstzrange NOT NULL,PRIMARY KEY(id,valid_during,recorded_during));
+CREATE TABLE evidence(id text PRIMARY KEY,deleted boolean NOT NULL DEFAULT false);
+CREATE TABLE derived(id text PRIMARY KEY,evidence_id text NOT NULL REFERENCES evidence(id),content text);
+CREATE FUNCTION complete(p_actor text,p_key text,p_id text,p_expected bigint,p_fingerprint text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE current_resource resources; previous receipts;
+BEGIN
+ PERFORM pg_advisory_xact_lock(hashtextextended(p_actor || ':' || p_key,0));
+ IF NOT EXISTS(SELECT 1 FROM resources r JOIN grants g ON r.collection_id=g.collection_id WHERE r.id=p_id AND g.actor_id=p_actor AND g.can_write) THEN RETURN 'denied'; END IF;
+ SELECT * INTO previous FROM receipts WHERE actor_id=p_actor AND request_key=p_key;
+ IF FOUND THEN
+  IF previous.fingerprint<>p_fingerprint OR previous.resource_id<>p_id THEN RETURN 'idempotency_conflict'; END IF;
+  RETURN 'replay:' || previous.result_version;
+ END IF;
+ SELECT * INTO current_resource FROM resources WHERE id=p_id FOR UPDATE;
+ IF current_resource.version<>p_expected THEN RETURN 'version_conflict'; END IF;
+ IF current_resource.state->>'status'<>'open' THEN RETURN 'precondition_failed'; END IF;
+ UPDATE resources SET state=jsonb_set(state,'{status}','"completed"'),version=version+1 WHERE id=p_id;
+ INSERT INTO receipts VALUES(p_actor,p_key,p_fingerprint,p_id,p_expected+1);
+ INSERT INTO outbox(resource_id,resource_version) VALUES(p_id,p_expected+1);
+ RETURN 'success:' || (p_expected+1);
+END $$;
+INSERT INTO workspaces VALUES('personal','private'),('org','shared'),('other','private');
+INSERT INTO resource_types VALUES('flow.core/commitment','1.0.0','fixture-digest');
+INSERT INTO collections VALUES('personal','private','personal_items','flow.core/commitment','1.0.0'),('org','shared','shared_items','flow.core/commitment','1.0.0'),('other','private','other_items','flow.core/commitment','1.0.0');
+INSERT INTO grants VALUES('personal_items','alice',true),('shared_items','alice',true),('shared_items','bob',true);
+INSERT INTO resources SELECT 'org','shared','shared_items','r'||n,1,jsonb_build_object('title','Commitment '||n,'status','open','due','2026-11-01') FROM generate_series(1,100000) n;
+INSERT INTO resources VALUES('personal','private','personal_items','private_r',1,'{"title":"Private","status":"open"}'),('other','private','other_items','foreign_r',1,'{"title":"Foreign","status":"open"}');
+INSERT INTO relationships VALUES('link1','r1','r2'),('link2','r2','r3');
+INSERT INTO assertions VALUES('a1','Old','[2026-01-01,2026-02-01)','[2026-01-01,2026-03-01)'),('a1','Corrected','[2026-01-01,2026-02-01)','[2026-03-01,infinity)');
+INSERT INTO evidence VALUES('e1',false);
+INSERT INTO derived VALUES('d1','e1','Derived private value');
+CREATE ROLE flow_eval_reader NOLOGIN;
+GRANT USAGE ON SCHEMA public TO flow_eval_reader;
+GRANT SELECT ON resources,grants TO flow_eval_reader;
+ALTER TABLE resources ENABLE ROW LEVEL SECURITY;
+CREATE POLICY resource_actor_read ON resources FOR SELECT TO flow_eval_reader USING(EXISTS(SELECT 1 FROM grants g WHERE g.collection_id=resources.collection_id AND g.actor_id=current_setting('flow.actor',true)));

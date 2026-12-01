@@ -1,0 +1,8 @@
+{
+  "firestore": {
+    "databaseId": "ai-studio-bigturd-77e10a3d-aa48-4005-abe2-f2ec1816decf",
+    "rules": "firestore.rules",
+    "edition": "ENTERPRISE",
+    "dataAccessMode": "FIRESTORE_NATIVE"
+  }
+}

@@ -1,0 +1,57 @@
+.manifesto-page { background: var(--cream); }
+.manifesto-nav { position: relative; z-index: 4; }
+.manifesto-nav nav a[aria-current="page"] { color: var(--navy); font-weight: 650; }
+.manifesto-opening { display: grid; width: min(100%, 1440px); min-height: min(740px, calc(100svh - 82px)); grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(32px, 6vw, 88px); margin-inline: auto; padding: 90px clamp(20px, 8vw, 120px); }
+.manifesto-opening > img { grid-column: 2; grid-row: 1; display: block; width: min(100%, 833px); height: auto; justify-self: end; border-radius: 22px; object-fit: contain; }
+.manifesto-opening-copy { grid-column: 1; grid-row: 1; width: 100%; }
+.manifesto-opening h1 { max-width: 9ch; font-size: clamp(64px, 8.5vw, 116px); font-weight: 700; letter-spacing: -.08em; line-height: .95; }
+.manifesto-opening-lede { margin-top: 16px !important; font-size: clamp(26px, 3.2vw, 42px); font-weight: 540; letter-spacing: -.05em; }
+.manifesto-opening .primary-cta { margin-top: 27px; }
+.manifesto-chapter { display: grid; grid-template-columns: .82fr 1.18fr; gap: 36px 90px; padding: clamp(86px, 11vw, 148px) clamp(20px, 10vw, 150px); }
+.manifesto-chapter > .eyebrow { grid-column: 1 / -1; margin-bottom: -16px !important; }
+.manifesto-chapter h2, .manifesto-today h2, .manifesto-ending h2 { max-width: 12ch; font-size: clamp(42px, 5.4vw, 72px); font-weight: 670; letter-spacing: -.075em; line-height: 1; }
+.manifesto-prose { max-width: 64ch; color: var(--body); }
+.manifesto-prose p + p { margin-top: 17px; }
+.manifesto-prose .manifesto-emphasis { color: var(--navy); font-size: 22px; font-weight: 680; }
+.manifesto-chapter-tint { background: #f0edf5; }
+.manifesto-image-break { width: min(100%, 1440px); margin: 0 auto; padding: clamp(32px, 6vw, 72px) clamp(20px, 8vw, 120px); background: white; }
+.manifesto-image-break img { display: block; width: min(100%, 833px); height: auto; margin-inline: auto; border-radius: 24px; object-fit: contain; }
+.manifesto-today { display: grid; grid-template-columns: 1fr .72fr; align-items: center; gap: 48px; padding: clamp(90px, 11vw, 150px) clamp(20px, 10vw, 150px); background: var(--navy); color: white; }
+.manifesto-today .eyebrow { color: var(--sun); }
+.manifesto-today h2 { max-width: 11ch; }
+.manifesto-today > div:first-child > p:last-child { max-width: 54ch; margin-top: 20px; color: #d3d9e3; }
+.manifesto-coming { padding: 26px 28px; border: 1px solid rgb(255 255 255 / 25%); border-radius: 20px; }
+.manifesto-coming > span { display: inline-flex; padding: 5px 10px; border-radius: 999px; background: var(--sun); color: var(--navy); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.manifesto-coming p { margin-top: 16px; color: #edf0f5; font-size: 16px; line-height: 1.7; }
+.manifesto-ending { display: flex; flex-direction: column; align-items: center; padding: clamp(90px, 12vw, 150px) 24px 96px; background: var(--sun); text-align: center; }
+.manifesto-ending > img { width: 52px; height: 52px; margin-bottom: 18px; }
+.manifesto-ending .eyebrow { margin-bottom: 15px !important; }
+.manifesto-ending h2 { max-width: 14ch; }
+.manifesto-ending > p:not(.eyebrow) { max-width: 45ch; margin-top: 16px; color: #443719; }
+.manifesto-ending .closing-cta { margin-top: 25px; }
+.manifesto-signature { margin-top: 58px; color: #493817; font-size: 13px; font-weight: 630; }
+
+@media (max-width: 900px) {
+  .manifesto-chapter { grid-template-columns: .9fr 1.1fr; gap: 28px; }
+}
+@media (max-width: 640px) {
+  .manifesto-nav nav { display: none; }
+  .manifesto-opening { display: flex; min-height: initial; flex-direction: column; align-items: stretch; gap: 25px; padding: 60px 20px 35px; }
+  .manifesto-opening > img { order: 2; width: min(100%, 833px); align-self: center; border-radius: 16px; }
+  .manifesto-opening-copy { order: 1; width: 100%; }
+  .manifesto-opening h1 { max-width: 9ch; font-size: clamp(58px, 15vw, 80px); }
+  .manifesto-opening-lede { font-size: 27px; }
+  .manifesto-chapter { grid-template-columns: 1fr; gap: 20px; padding: 78px 20px 84px; }
+  .manifesto-chapter > .eyebrow { margin-bottom: -8px !important; }
+  .manifesto-chapter h2, .manifesto-today h2, .manifesto-ending h2 { font-size: clamp(39px, 10.5vw, 58px); }
+  .manifesto-prose { font-size: 15px; }
+  .manifesto-image-break { padding: 25px 20px; }
+  .manifesto-image-break img { border-radius: 16px; }
+  .manifesto-today { grid-template-columns: 1fr; gap: 28px; padding: 78px 20px 84px; }
+  .manifesto-today > div:first-child > p:last-child { font-size: 15px; }
+  .manifesto-coming { padding: 20px; border-radius: 16px; }
+  .manifesto-coming p { font-size: 14px; }
+  .manifesto-ending { padding: 78px 20px 82px; }
+  .manifesto-ending > p:not(.eyebrow) { font-size: 14px; }
+  .manifesto-signature { margin-top: 43px; }
+}

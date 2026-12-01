@@ -1,0 +1,331 @@
+{
+  "suite": "intent-routing",
+  "version": "1.0.0",
+  "description": "25 golden intent-routing cases covering typos, confirmations, choice replies, create-vs-edit isolation, desk/job controls, and clarifications.",
+  "cases": [
+    {
+      "id": "ir-01",
+      "category": "typo",
+      "userText": "make me home renovation all",
+      "activeSpace": false,
+      "expected": {
+        "dispatchedJobKind": "builder_subagent",
+        "intent": "create_space",
+        "spaceIdNull": true,
+        "replyIncludesAny": ["shaping", "renovation", "ready"]
+      }
+    },
+    {
+      "id": "ir-02",
+      "category": "typo",
+      "userText": "build a workout traker",
+      "activeSpace": false,
+      "expected": {
+        "dispatchedJobKind": "builder_subagent",
+        "intent": "create_space",
+        "spaceIdNull": true,
+        "replyIncludesAny": ["shaping", "workout", "ready"]
+      }
+    },
+    {
+      "id": "ir-03",
+      "category": "typo",
+      "userText": "create a weekly meal schdule",
+      "activeSpace": false,
+      "expected": {
+        "dispatchedJobKind": "builder_subagent",
+        "intent": "create_space",
+        "spaceIdNull": true,
+        "replyIncludesAny": ["shaping", "meal", "ready"]
+      }
+    },
+    {
+      "id": "ir-04",
+      "category": "typo",
+      "userText": "make me baby vaccine ap",
+      "activeSpace": true,
+      "expected": {
+        "dispatchedJobKind": "builder_subagent",
+        "intent": "create_space",
+        "spaceIdNull": true,
+        "replyIncludesAny": ["shaping", "vaccine", "ready"]
+      }
+    },
+    {
+      "id": "ir-05",
+      "category": "confirm_yes",
+      "userText": "yes",
+      "activeSpace": false,
+      "pendingDecision": {
+        "type": "action_card",
+        "title": "Create \"Plant Care\" Space?",
+        "actionKind": "create_space",
+        "actionPayload": { "goal": "Plant Care tracker", "suggestedName": "Plant Care" }
+      },
+      "expected": {
+        "dispatchedJobKind": "builder_subagent",
+        "intent": "create_space",
+        "spaceIdNull": true,
+        "replyIncludesAny": ["started", "shaping", "ready", "plant"]
+      }
+    },
+    {
+      "id": "ir-06",
+      "category": "confirm_yes",
+      "userText": "go ahead",
+      "activeSpace": false,
+      "pendingDecision": {
+        "type": "action_card",
+        "title": "Create \"Reading List\" Space?",
+        "actionKind": "create_space",
+        "actionPayload": { "goal": "Reading List tracker", "suggestedName": "Reading List" }
+      },
+      "expected": {
+        "dispatchedJobKind": "builder_subagent",
+        "intent": "create_space",
+        "spaceIdNull": true,
+        "replyIncludesAny": ["started", "shaping", "ready", "reading"]
+      }
+    },
+    {
+      "id": "ir-07",
+      "category": "choice_reply",
+      "userText": "the second one",
+      "activeSpace": false,
+      "priorUserText": "help me organize",
+      "pendingDecision": {
+        "type": "question_card",
+        "question": "What kind of Space would you like to shape first?",
+        "choices": [
+          { "id": "ch_tracker", "label": "Track items or habits", "nextTool": "create_space" },
+          { "id": "ch_planner", "label": "Plan a project or trip", "nextTool": "create_space" },
+          { "id": "ch_notes", "label": "Keep shared notes & checklists", "nextTool": "create_space" }
+        ]
+      },
+      "expected": {
+        "dispatchedJobKind": "builder_subagent",
+        "intent": "create_space",
+        "spaceIdNull": true,
+        "replyIncludesAny": ["shaping", "plan", "ready"]
+      }
+    },
+    {
+      "id": "ir-08",
+      "category": "confirm_cancel",
+      "userText": "no",
+      "activeSpace": false,
+      "pendingDecision": {
+        "type": "action_card",
+        "title": "Create \"Budget\" Space?",
+        "actionKind": "create_space",
+        "actionPayload": { "goal": "Budget", "suggestedName": "Budget" }
+      },
+      "expected": {
+        "dispatchedJobCount": 0,
+        "replyIncludesAny": ["no problem", "as it is"]
+      }
+    },
+    {
+      "id": "ir-09",
+      "category": "create_space",
+      "userText": "create a new space for my bakery daily prep and waste log",
+      "activeSpace": true,
+      "expected": {
+        "dispatchedJobKind": "builder_subagent",
+        "intent": "create_space",
+        "spaceIdNull": true,
+        "replyIncludesAny": ["shaping", "bakery", "ready"]
+      }
+    },
+    {
+      "id": "ir-10",
+      "category": "create_space",
+      "userText": "build me a wedding vendor budget space",
+      "activeSpace": false,
+      "expected": {
+        "dispatchedJobKind": "builder_subagent",
+        "intent": "create_space",
+        "spaceIdNull": true,
+        "replyIncludesAny": ["shaping", "wedding", "ready"]
+      }
+    },
+    {
+      "id": "ir-11",
+      "category": "create_space",
+      "userText": "set up a pet vet and meds tracker",
+      "activeSpace": false,
+      "expected": {
+        "dispatchedJobKind": "builder_subagent",
+        "intent": "create_space",
+        "spaceIdNull": true,
+        "replyIncludesAny": ["shaping", "pet", "ready"]
+      }
+    },
+    {
+      "id": "ir-12",
+      "category": "evolve_space",
+      "userText": "add a new card for packing checklist",
+      "activeSpace": true,
+      "expected": {
+        "dispatchedJobKind": "builder_subagent",
+        "intent": "evolve_space",
+        "spaceIdNonNull": true,
+        "replyIncludesAny": ["updating", "shaping", "adding", "ready", "checklist"]
+      }
+    },
+    {
+      "id": "ir-13",
+      "category": "evolve_space",
+      "userText": "create a new view for overdue items",
+      "activeSpace": true,
+      "expected": {
+        "dispatchedJobKind": "builder_subagent",
+        "intent": "evolve_space",
+        "spaceIdNonNull": true,
+        "replyIncludesAny": ["updating", "shaping", "adding", "ready", "view"]
+      }
+    },
+    {
+      "id": "ir-14",
+      "category": "custom_widget",
+      "userText": "build a split bill calculator",
+      "activeSpace": true,
+      "expected": {
+        "dispatchedJobKind": "widget_subagent",
+        "intent": "create_custom_widget",
+        "spaceIdNonNull": true,
+        "replyIncludesAny": ["building", "shaping", "calculator", "widget", "ready"]
+      }
+    },
+    {
+      "id": "ir-15",
+      "category": "record_log",
+      "userText": "log oat milk 45",
+      "activeSpace": true,
+      "expected": {
+        "dispatchedJobCount": 0,
+        "replyIncludesAny": ["saved", "staged", "oat milk"]
+      }
+    },
+    {
+      "id": "ir-16",
+      "category": "record_log",
+      "userText": "add tomatoes 30",
+      "activeSpace": true,
+      "expected": {
+        "dispatchedJobCount": 0,
+        "replyIncludesAny": ["saved", "staged", "tomatoes"]
+      }
+    },
+    {
+      "id": "ir-17",
+      "category": "desk_control",
+      "userText": "minimize this card",
+      "activeSpace": true,
+      "expected": {
+        "dispatchedJobCount": 0,
+        "updatedSpace": true,
+        "replyIncludesAny": ["minimized", "tucked", "hidden", "card"]
+      }
+    },
+    {
+      "id": "ir-18",
+      "category": "desk_control",
+      "userText": "switch theme to mango",
+      "activeSpace": true,
+      "expected": {
+        "dispatchedJobCount": 0,
+        "updatedSpace": true,
+        "replyIncludesAny": ["mango", "theme"]
+      }
+    },
+    {
+      "id": "ir-19",
+      "category": "share_link",
+      "userText": "create a share link",
+      "activeSpace": true,
+      "expected": {
+        "dispatchedJobCount": 0,
+        "updatedSpace": true,
+        "replyIncludesAny": ["/s/", "share link"]
+      }
+    },
+    {
+      "id": "ir-20",
+      "category": "poll",
+      "userText": "start a poll: Dinner spot? Pizza, Tacos, Ramen",
+      "activeSpace": true,
+      "expected": {
+        "dispatchedJobCount": 0,
+        "hasPoll": true,
+        "replyIncludesAny": ["poll", "dinner"]
+      }
+    },
+    {
+      "id": "ir-21",
+      "category": "living_doc",
+      "userText": "add to my notes: Bring extra sunscreen for the beach",
+      "activeSpace": "goa",
+      "expected": {
+        "dispatchedJobCount": 0,
+        "emittedBlockTypes": ["tool_result"],
+        "replyIncludesAny": ["drafted", "note", "sunscreen", "proposed", "update", "added"]
+      }
+    },
+    {
+      "id": "ir-22",
+      "category": "job_control",
+      "userText": "how's the build going?",
+      "activeSpace": true,
+      "runningJob": true,
+      "expected": {
+        "dispatchedJobCount": 0,
+        "replyIncludesAny": ["running", "build", "shaping", "active", "job"]
+      }
+    },
+    {
+      "id": "ir-23",
+      "category": "job_control",
+      "userText": "cancel the running build",
+      "activeSpace": true,
+      "runningJob": true,
+      "expected": {
+        "dispatchedJobCount": 0,
+        "replyIncludesAny": ["cancel", "stopped"]
+      }
+    },
+    {
+      "id": "ir-24",
+      "category": "clarification",
+      "userText": "help",
+      "activeSpace": false,
+      "expected": {
+        "dispatchedJobCount": 0,
+        "emittedBlockTypes": ["question_card"],
+        "replyIncludesAny": ["what kind of space", "shape first"]
+      }
+    },
+    {
+      "id": "ir-25",
+      "category": "clarification",
+      "userText": "apartment",
+      "activeSpace": false,
+      "expected": {
+        "dispatchedJobCount": 0,
+        "emittedBlockTypes": ["action_card"],
+        "replyIncludesAny": ["create", "apartment"]
+      }
+    },
+    {
+      "id": "ir-26",
+      "category": "restricted",
+      "userText": "create a share link",
+      "activeSpace": true,
+      "actorRole": "viewer",
+      "expected": {
+        "dispatchedJobCount": 0,
+        "replyIncludesAny": ["only space owners", "editors", "cannot", "permission"]
+      }
+    }
+  ]
+}

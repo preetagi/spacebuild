@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PreDOM browser benchmark</title>
+  <style>
+    :root { font: 14px/1.45 system-ui, sans-serif; color: #1f2328; background: #f6f8fa; }
+    body { margin: 0 auto; padding: 24px; max-width: 960px; }
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    p { margin: 0 0 16px; color: #59636e; }
+    button { border: 0; border-radius: 6px; padding: 9px 14px; color: white; background: #0969da; font: inherit; cursor: pointer; }
+    canvas { display: block; width: 420px; height: 900px; margin-top: 16px; background: white; border: 1px solid #d0d7de; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 16px; background: #fff; border: 1px solid #d0d7de; border-radius: 8px; min-height: 80px; }
+    #dom-stage { position: fixed; left: -10000px; top: 0; width: 420px; contain: layout style; }
+    .dom-card { box-sizing: border-box; width: 420px; padding: 16px; margin-bottom: 12px; border: 1px solid #d0d7de; border-radius: 8px; background: white; }
+    .dom-heading { font-size: 20px; font-weight: 700; margin-bottom: 12px; }
+    .dom-search { box-sizing: border-box; width: 100%; padding: 9px 11px; border: 1px solid #d0d7de; border-radius: 6px; font: inherit; }
+    .dom-metrics { display: flex; gap: 12px; margin: 12px 0; }
+    .dom-metric { flex: 1; min-width: 0; padding: 12px; border: 1px solid #d0d7de; border-radius: 6px; }
+    .dom-label { color: #59636e; font-size: 12px; }
+    .dom-value { font-size: 20px; font-weight: 700; }
+    .dom-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .dom-table th, .dom-table td { text-align: left; vertical-align: top; padding: 6px; border-bottom: 1px solid #d8dee4; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <h1>PreDOM vs DOM layout benchmark</h1>
+  <p>Browser-only comparison for the same fixed dashboard workload. It reports compact intent parse, Pretext + LayoutSans compile, Canvas draw, and DOM construction + forced layout/readback separately.</p>
+  <button id="run">Run batched comparison</button>
+  <pre id="results">Waiting to run…</pre>
+  <canvas id="canvas" width="420" height="900"></canvas>
+  <div id="dom-stage" aria-hidden="true"></div>
+  <script type="importmap">
+    { "imports": {
+      "layout-sans": "/node_modules/layout-sans/dist/index.js",
+      "@chenglou/pretext": "/node_modules/@chenglou/pretext/dist/layout.js"
+    } }
+  </script>
+  <script type="module">
+    import { LayoutParser } from '../dist/parser/parser.js';
+    import { VirtualLayoutCompiler } from '../dist/engine/layout-compiler.js';
+    import { VirtualCanvasDriver } from '../dist/renderer/canvas-driver.js';
+
+    const customers = Array.from({ length: 8 }, (_, i) => ({
+      name: ['Ada Lovelace', 'Grace Hopper', 'Katherine Johnson', 'Edsger Dijkstra', 'Barbara Liskov', 'Donald Knuth', 'Frances Allen', 'Margaret Hamilton'][i],
+      plan: ['Enterprise', 'Team', 'Starter', 'Enterprise', 'Team', 'Starter', 'Team', 'Enterprise'][i],
+      status: ['Active', 'Review', 'Active', 'Paused', 'Active', 'Review', 'Active', 'Active'][i]
+    }));
+    const intent = "card-[ heading-'Customer Overview';1 search-'Find customer';query row-[ metric-'Customers';248;+12% metric-'Monthly Revenue';'$84,200';+8.4% ] list-'Recent activity';activity table-'Accounts';accounts;'Name,Plan,Status' ]";
+    const parser = new LayoutParser();
+    const compiler = new VirtualLayoutCompiler();
+    const driver = new VirtualCanvasDriver();
+    const context = document.querySelector('#canvas').getContext('2d');
+    const stage = document.querySelector('#dom-stage');
+    const out = document.querySelector('#results');
+
+    function canvasPass() {
+      const ast = parser.parse(intent).nodes;
+      ast[0].children[3].items = customers.map((item) => `${item.name} · ${item.status}`);
+      ast[0].children[4].rows = customers;
+      const frame = compiler.compile(ast, { containerWidth: 420 });
+      driver.setFrame(frame);
+      driver.render(context, frame);
+    }
+
+    function add(parent, tag, className, text) {
+      const el = document.createElement(tag);
+      if (className) el.className = className;
+      if (text !== undefined) el.textContent = text;
+      parent.append(el);
+      return el;
+    }
+
+    function domPass() {
+      const root = add(stage, 'section', 'dom-card');
+      add(root, 'div', 'dom-heading', 'Customer Overview');
+      const input = add(root, 'input', 'dom-search'); input.placeholder = 'Find customer';
+      const metrics = add(root, 'div', 'dom-metrics');
+      for (const [label, value] of [['Customers', '248'], ['Monthly Revenue', '$84,200']]) {
+        const cell = add(metrics, 'div', 'dom-metric');
+        add(cell, 'div', 'dom-label', label); add(cell, 'div', 'dom-value', value);
+      }
+      const list = add(root, 'section', 'dom-card'); add(list, 'strong', '', 'Recent activity');
+      for (const customer of customers) add(list, 'div', '', `${customer.name} · ${customer.status}`);
+      const table = document.createElement('table'); table.className = 'dom-table'; root.append(table);
+      const thead = add(table, 'thead', ''); const tr = add(thead, 'tr', '');
+      for (const name of ['Name', 'Plan', 'Status']) add(tr, 'th', '', name);
+      const tbody = add(table, 'tbody', '');
+      for (const customer of customers) {
+        const row = add(tbody, 'tr', '');
+        for (const key of ['name', 'plan', 'status']) add(row, 'td', '', customer[key]);
+      }
+      const start = performance.now();
+      const elements = [root, ...root.querySelectorAll('*')];
+      let checksum = 0;
+      for (const element of elements) { const rect = element.getBoundingClientRect(); checksum += rect.width + rect.height; }
+      const elapsed = performance.now() - start;
+      stage.replaceChildren();
+      return elapsed + checksum * 0;
+    }
+
+    function stats(samples) {
+      const sorted = [...samples].sort((a, b) => a - b);
+      const pct = (p) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
+      return { p50: pct(.5), p95: pct(.95), mean: sorted.reduce((a, b) => a + b, 0) / sorted.length };
+    }
+    const fmt = (value) => `${(value * 1000).toFixed(2)} µs`;
+
+    document.querySelector('#run').addEventListener('click', async () => {
+      out.textContent = 'Running…';
+      await new Promise(requestAnimationFrame);
+      // Warm fonts and both code paths before collecting steady-state samples.
+      for (let i = 0; i < 15; i++) { canvasPass(); domPass(); }
+      const samples = { parse: [], compile: [], canvasDraw: [], preDomTotal: [], domCreateLayoutRead: [] };
+      const batchSize = 100, sampleCount = 50;
+      for (let i = 0; i < sampleCount; i++) {
+        let start = performance.now();
+        for (let j = 0; j < batchSize; j++) parser.parse(intent);
+        samples.parse.push((performance.now() - start) / batchSize);
+
+        const ast = parser.parse(intent).nodes;
+        ast[0].children[3].items = customers.map((item) => `${item.name} · ${item.status}`);
+        ast[0].children[4].rows = customers;
+        start = performance.now();
+        for (let j = 0; j < batchSize; j++) compiler.compile(ast, { containerWidth: 420 });
+        samples.compile.push((performance.now() - start) / batchSize);
+
+        const frame = compiler.compile(ast, { containerWidth: 420 }); driver.setFrame(frame);
+        start = performance.now();
+        for (let j = 0; j < batchSize; j++) driver.render(context, frame);
+        samples.canvasDraw.push((performance.now() - start) / batchSize);
+
+        start = performance.now();
+        for (let j = 0; j < batchSize; j++) {
+          const fresh = parser.parse(intent).nodes;
+          fresh[0].children[3].items = customers.map((item) => `${item.name} · ${item.status}`);
+          fresh[0].children[4].rows = customers;
+          const compiled = compiler.compile(fresh, { containerWidth: 420 });
+          driver.setFrame(compiled); driver.render(context, compiled);
+        }
+        samples.preDomTotal.push((performance.now() - start) / batchSize);
+
+        start = performance.now();
+        for (let j = 0; j < batchSize; j++) domPass();
+        samples.domCreateLayoutRead.push((performance.now() - start) / batchSize);
+        if (i % 5 === 0) { out.textContent = `Running ${i + 1}/${sampleCount} batches…`; await new Promise(requestAnimationFrame); }
+      }
+      const rows = Object.entries(samples).map(([name, values]) => `${name.padEnd(19)} p50 ${fmt(stats(values).p50)}   p95 ${fmt(stats(values).p95)}   mean ${fmt(stats(values).mean)}`);
+      out.textContent = [
+        `Browser: ${navigator.userAgent}`,
+        `Viewport: ${innerWidth}×${innerHeight}; DPR ${devicePixelRatio}; ${sampleCount} samples averaging ${batchSize} operations each, after 15 warmups`,
+        `Intent: one card, title, search, two metrics, 8 list entries, 8×3 table`,
+        `DOM baseline builds the equivalent nodes, appends offscreen, and reads every element rect to force style/layout. Canvas row uses the compiled frame.`,
+        '', ...rows,
+        '', 'Times are one browser/session/workload. Each sample averages a batch to reduce timer quantization. DOM numbers include node construction and synchronous layout; Canvas numbers include parse + compile + draw in the total.'
+      ].join('\n');
+    });
+  </script>
+</body>
+</html>

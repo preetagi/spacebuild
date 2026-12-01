@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createCollaborationStore } from '../archive/sqlite/collaboration-store.js';
+
+test('task collaboration invitations require verified matching identity and retain attributed messages', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'fluid-collab-'));
+  const store = createCollaborationStore(join(directory, 'shared.sqlite'));
+  t.after(async () => { store.close(); await rm(directory, { recursive: true, force: true }); });
+  const owner = { issuer: 'https://identity.test', subject: 'owner-1', email: 'owner@example.test', email_verified: true, name: 'Owner' };
+  const invited = { issuer: owner.issuer, subject: 'member-2', email: 'member@example.test', email_verified: true, name: 'Member' };
+  const appletId = 'applet_test_123';
+  store.ensureOwner(appletId, owner, '/private/owner.sqlite');
+  store.setResourceScope(appletId, owner, { tenant_id: 'ten_collab12345678', workspace_id: 'wsp_collab12345678' });
+  const invitation = store.invite(appletId, owner, invited.email, 'contribute', '/private/owner.sqlite');
+  assert.equal(store.info(appletId, owner).invites.length, 1);
+  assert.throws(() => store.accept(invitation.token, { ...invited, email_verified: false }), /verified email/);
+  assert.throws(() => store.accept(invitation.token, { ...invited, email: 'other@example.test' }), /verified email/);
+  assert.equal(store.accept(invitation.token, invited).role, 'contribute');
+  assert.equal(store.member(appletId, invited).role, 'contribute');
+  assert.equal(store.info(appletId, invited).members.length, 2);
+  const invitedMemberId = store.info(appletId, owner).members.find(member => member.role === 'contribute').id;
+  assert.equal(typeof store.removeMember(appletId, owner, invitedMemberId), 'string');
+  assert.equal(store.member(appletId, invited), null);
+  const secondInvite = store.invite(appletId, owner, invited.email, 'view', '/private/owner.sqlite');
+  assert.equal(store.revokeInvite(appletId, owner, secondInvite.inviteId), true);
+  assert.equal(store.revokeInvite(appletId, owner, secondInvite.inviteId), false);
+  const rejoinInvite = store.invite(appletId, owner, invited.email, 'contribute', '/private/owner.sqlite');
+  store.accept(rejoinInvite.token, invited);
+  assert.deepEqual(store.resourceAccess(appletId, invited), { tenant_id: 'ten_collab12345678', workspace_id: 'wsp_collab12345678', role: 'contribute', owner_identity: `${owner.issuer}\u0000${owner.subject}` });
+  const message = { message_id: 'msg_collab0001', content: 'Please add a neighborhood field.' };
+  assert.equal(store.appendMessage(appletId, invited, message).author_name, 'Member');
+  assert.deepEqual(store.messages(appletId, owner).map(item => item.content), [message.content]);
+  assert.throws(() => store.appendMessage(appletId, invited, { ...message, content: 'Spoof' }), /different content/);
+});

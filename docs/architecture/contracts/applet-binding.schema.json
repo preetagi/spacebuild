@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flow.example/spec/resource/1/applet-binding.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "instance_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^app_[A-Za-z0-9_-]{8,64}$"
+    },
+    "scope": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/scope"
+    },
+    "applet": {
+      "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/pin"
+    },
+    "datasets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "alias": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48,
+            "pattern": "^[a-z][a-z0-9_]{0,47}$"
+          },
+          "collection": {
+            "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/collection_ref"
+          },
+          "resource_type": {
+            "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/pin"
+          },
+          "requested_operations": {
+            "type": "array",
+            "items": {
+              "$ref": "https://flow.example/spec/resource/1/common.schema.json#/$defs/pin"
+            },
+            "maxItems": 16,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "alias",
+          "collection",
+          "resource_type",
+          "requested_operations"
+        ]
+      },
+      "maxItems": 8,
+      "minItems": 1
+    },
+    "lifecycle": {
+      "enum": [
+        "installed",
+        "disabled",
+        "uninstalled"
+      ]
+    }
+  },
+  "required": [
+    "instance_id",
+    "scope",
+    "applet",
+    "datasets",
+    "lifecycle"
+  ],
+  "description": "Requested operations are an installation ceiling, not grants. Readiness and current permissions are computed, not an authoritative stored boolean."
+}

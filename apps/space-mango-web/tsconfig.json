@@ -1,0 +1,16 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" }
+  ],
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "@space-mango/spec": ["../../packages/space-spec/dist/index.d.ts"],
+      "zero-dom-virtual-layout": ["../../dist/index.d.ts"],
+      "zero-dom-virtual-layout/kits/general": ["../../dist/kits/general.d.ts"],
+      "zero-dom-virtual-layout/kits/business": ["../../dist/kits/business.d.ts"]
+    }
+  }
+}

@@ -1,0 +1,133 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run smoke:package
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/fluid-workspace/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci
+        working-directory: apps/fluid-workspace
+      - run: node scripts/run-evals.js --mode=offline
+  resources:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      # Disposable CI service only; production requires managed credentials/roles.
+      FLUID_RESOURCE_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/space-mango-web/package-lock.json
+            apps/fluid-workspace/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: apps/space-mango-web
+      - run: npm --prefix apps/space-mango-web run lint
+      - run: npm run build
+        working-directory: apps/space-mango-web
+      - name: Check Space Mango initial bundle budget
+        run: node scripts/check-bundle-budget.js
+      - run: npm ci
+        working-directory: apps/fluid-workspace
+      - run: npm test
+        working-directory: apps/fluid-workspace
+      - run: npm run test:resources
+        working-directory: apps/fluid-workspace
+      - run: npx playwright install --with-deps chromium firefox webkit
+        working-directory: apps/fluid-workspace
+      - run: npm run test:assistant:browser
+        working-directory: apps/fluid-workspace
+        env:
+          FLUID_BROWSER_ENGINES: chromium,firefox,webkit
+      - name: Run Space Mango V4 Playwright E2E suite (Chromium + WebKit)
+        run: npm run test:e2e:v4 -- --project=chromium --project=webkit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resource-browser-acceptance
+          path: |
+            output/playwright/assistant*
+            test-results/
+          if-no-files-found: ignore
+  lighthouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/space-mango-web/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: apps/space-mango-web
+      - run: npm --prefix apps/space-mango-web run build
+      - name: Check Space Mango initial bundle budget
+        run: node scripts/check-bundle-budget.js
+      - name: Lighthouse LCP <= 2.5s gate on local preview dist
+        run: |
+          npm --prefix apps/space-mango-web run preview -- --host 127.0.0.1 --port 4173 &
+          PREVIEW_PID=$!
+          trap "kill $PREVIEW_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          npx --yes lighthouse http://127.0.0.1:4173/ \
+            --only-categories=performance \
+            --throttling-method=simulate \
+            --chrome-flags="--headless=new --no-sandbox --disable-dev-shm-usage" \
+            --output=json \
+            --output-path=/tmp/lighthouse-report.json
+          node -e '
+            const report = require("/tmp/lighthouse-report.json");
+            const lcp = report.audits["largest-contentful-paint"]?.numericValue;
+            console.log(`Lighthouse LCP: ${lcp} ms (budget: <= 2500 ms)`);
+            if (typeof lcp !== "number" || lcp > 2500) {
+              console.error(`LCP ${lcp} ms exceeded 2500 ms budget`);
+              process.exit(1);
+            }
+          '

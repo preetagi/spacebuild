@@ -1,0 +1,6 @@
+{
+  "summary": "Clean cutover migration plan moving Space Mango from Supabase and Vercel to Google Cloud SQL (PostgreSQL via Drizzle), Firebase Authentication (Google Sign-In + Email/Password), Cloud Firestore (live presence and viewport sync), and Google Cloud Run, while preserving the existing OpenRouter AI layer and Space Mango visual identity.",
+  "updatedAt": "2026-11-30T20:56:42.406542050Z",
+  "requestFeedback": true,
+  "userFacing": true
+}

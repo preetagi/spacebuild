@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-18",
+  "scope": "App creation, persistence, collaboration, loading and theme regressions",
+  "local": {
+    "supabase_auth_postgres": {
+      "command": "npm --prefix apps/fluid-workspace run test:supabase",
+      "result": "passed",
+      "identities": "Two disposable synthetic Auth users, cleaned by the acceptance script",
+      "coverage": ["durable creation", "private app and record isolation", "contributor invitation and acceptance", "shared record writes", "verified chat authorship", "viewer read and write denial", "owner deletion cascades", "build leases"],
+      "live_model_calls": false
+    },
+    "resource_acceptance": { "command": "npm --prefix apps/fluid-workspace run test:resources", "passed": 54, "failed": 0, "skipped": 0 },
+    "loading_and_routing": {
+      "command": "cd apps/fluid-workspace && node --test test/workspace-loading.test.js test/postgres-sql-adapter.test.js test/frontend-loading.test.js test/vercel-handler.test.js",
+      "passed": 34, "failed": 0, "skipped": 0
+    },
+    "themes": { "command": "node --test tests/app-themes.test.js apps/fluid-workspace/test/app-themes.test.js", "passed": 7, "failed": 0 },
+    "frontend_build": { "command": "npm --prefix apps/space-mango-web run build --ignore-scripts", "result": "passed" },
+    "query_measurements": {
+      "existing_owner_startup_wire_calls_before": 19,
+      "existing_owner_startup_wire_calls_after": 4,
+      "first_principal_maintenance_passes_before": 2,
+      "first_principal_maintenance_passes_after": 1,
+      "basis": "Targeted local query instrumentation and isolated PostgreSQL checks; not hosted latency measurements"
+    }
+  },
+  "hosted": {
+    "prior_smoke_check": "Live model generated Deployment Check; a note was created and remained after page reload on the routing-fix deployment",
+    "new_loading_release_browser_check": "not verified",
+    "multi_account_browser_check": "not verified",
+    "blocker": "Browser automatic approval review hit its usage limit; no bypass attempted"
+  },
+  "limits": ["Local HTTP fixtures do not establish browser appearance", "Local test-ID acceptance does not establish hosted multi-account behavior", "No arbitrary-app generation quality or latency guarantee", "Historical local user data was not migrated"]
+}

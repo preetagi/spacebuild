@@ -1,0 +1,221 @@
+import { useMemo, useState, type FormEvent } from "react"
+import { CheckCircle2, Clock, Inbox, Plus, Tag, UserCheck } from "lucide-react"
+import type { SpaceBlockFor } from "@space-mango/spec"
+import type { BlockComponentProps } from "../shared/types"
+import { applyViewFilter, canWriteAccess, pickPrimaryLabelField } from "../shared/formatters"
+import type { SpaceRecord } from "../../desk/ui-types"
+
+export default function CaptureQueueBlock({
+  block,
+  document,
+  access,
+  effectiveReadOnly,
+  recordsByEntity,
+  resolvedViewFilter,
+  onCreateRecord,
+  onUpdateRecord,
+  openRowDetail,
+}: BlockComponentProps<SpaceBlockFor<"capture-queue">>) {
+  const entity = document.entities[block.props.entityId]
+  const writable = canWriteAccess(access, effectiveReadOnly)
+  const statusFieldId = block.props.statusFieldId
+  const unclassifiedValue = block.props.unclassifiedStatus ?? "Inbox"
+  const deferredStatus = block.props.deferredStatus ?? "Deferred"
+  const resolvedStatus = block.props.resolvedStatus ?? "Resolved"
+  const titleFieldId = pickPrimaryLabelField(entity, [block.props.titleFieldId])
+  const categoryFieldId = block.props.categoryFieldId
+
+  const [quickText, setQuickText] = useState("")
+  const [filterMode, setFilterMode] = useState<"unclassified" | "all">("unclassified")
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [errorMsg, setErrorMsg] = useState("")
+
+  const allActive = useMemo(() => {
+    const active = (recordsByEntity[block.props.entityId] ?? []).filter((r) => !r.archived)
+    return applyViewFilter(active, resolvedViewFilter, entity)
+  }, [recordsByEntity, block.props.entityId, resolvedViewFilter, entity])
+
+  const unclassifiedRecords = useMemo(() => {
+    return allActive.filter((r) => {
+      const val = String(r.values[statusFieldId] ?? "").trim()
+      return !val || val.toLowerCase() === unclassifiedValue.toLowerCase()
+    })
+  }, [allActive, statusFieldId, unclassifiedValue])
+
+  const visibleRecords = filterMode === "unclassified" ? unclassifiedRecords : allActive
+
+  if (!entity) {
+    return (
+      <div className="v3-block-empty" role="status">
+        Capture Queue is waiting for a configured inbox entity.
+      </div>
+    )
+  }
+
+  async function handleQuickCapture(e: FormEvent) {
+    e.preventDefault()
+    if (!writable || !quickText.trim()) return
+    setCreating(true)
+    setErrorMsg("")
+    try {
+      const payload: Record<string, unknown> = {
+        [statusFieldId]: unclassifiedValue,
+      }
+      if (titleFieldId) payload[titleFieldId] = quickText.trim()
+      await onCreateRecord(block.props.entityId, payload)
+      setQuickText("")
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not capture item.")
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  async function applyTriage(rec: SpaceRecord, nextStatus: string, extra: Record<string, unknown> = {}) {
+    if (!writable) return
+    setBusyId(rec.id)
+    setErrorMsg("")
+    try {
+      await onUpdateRecord(block.props.entityId, rec.id, {
+        [statusFieldId]: nextStatus,
+        ...extra,
+      })
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not update item (check for concurrent edits).")
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Inbox size={16} className="text-amber-600" aria-hidden="true" />
+          <h3 className="text-sm font-semibold text-stone-900">{block.props.title || "Capture & Review Queue"}</h3>
+        </div>
+        <div className="flex items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-xs">
+          <button
+            type="button"
+            className={`rounded-md px-2.5 py-1 font-medium ${
+              filterMode === "unclassified" ? "bg-white text-stone-900 shadow-xs" : "text-stone-600"
+            }`}
+            onClick={() => setFilterMode("unclassified")}
+          >
+            Unclassified ({unclassifiedRecords.length})
+          </button>
+          <button
+            type="button"
+            className={`rounded-md px-2.5 py-1 font-medium ${
+              filterMode === "all" ? "bg-white text-stone-900 shadow-xs" : "text-stone-600"
+            }`}
+            onClick={() => setFilterMode("all")}
+          >
+            All ({allActive.length})
+          </button>
+        </div>
+      </div>
+
+      {writable && (
+        <form onSubmit={(e) => void handleQuickCapture(e)} className="flex gap-2">
+          <input
+            type="text"
+            value={quickText}
+            onChange={(e) => setQuickText(e.target.value)}
+            placeholder="Quick capture a note, task, or link…"
+            aria-label="Quick capture input"
+            disabled={creating}
+            className="flex-1 rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={creating || !quickText.trim()}
+            className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+          >
+            <Plus size={14} aria-hidden="true" />
+            Capture
+          </button>
+        </form>
+      )}
+
+      {errorMsg && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          {errorMsg}
+        </div>
+      )}
+
+      {visibleRecords.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-stone-200 p-6 text-center text-xs text-stone-500">
+          {filterMode === "unclassified" ? "Inbox zero! All items have been triaged." : "No items captured yet."}
+        </div>
+      ) : (
+        <ul className="divide-y divide-stone-100" role="list">
+          {visibleRecords.map((rec) => {
+            const label = titleFieldId ? String(rec.values[titleFieldId] ?? "Untitled item") : rec.id
+            const status = String(rec.values[statusFieldId] ?? unclassifiedValue)
+            const isBusy = busyId === rec.id
+            return (
+              <li key={rec.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 text-left"
+                  onClick={() => openRowDetail(block.props.entityId, rec)}
+                >
+                  <div className="truncate text-sm font-medium text-stone-900 hover:underline">{label}</div>
+                  <div className="text-[11px] text-stone-500">Status: {status}</div>
+                </button>
+                {writable && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      className="inline-flex items-center gap-1 rounded-md border border-stone-200 px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100"
+                      onClick={() =>
+                        void applyTriage(
+                          rec,
+                          "Triaged",
+                          categoryFieldId ? { [categoryFieldId]: "Classified" } : {},
+                        )
+                      }
+                    >
+                      <Tag size={11} aria-hidden="true" />
+                      Classify
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      className="inline-flex items-center gap-1 rounded-md border border-stone-200 px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100"
+                      onClick={() => void applyTriage(rec, "Assigned")}
+                    >
+                      <UserCheck size={11} aria-hidden="true" />
+                      Assign
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      className="inline-flex items-center gap-1 rounded-md border border-stone-200 px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100"
+                      onClick={() => void applyTriage(rec, deferredStatus)}
+                    >
+                      <Clock size={11} aria-hidden="true" />
+                      Defer
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                      onClick={() => void applyTriage(rec, resolvedStatus)}
+                    >
+                      <CheckCircle2 size={11} aria-hidden="true" />
+                      Resolve
+                    </button>
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}

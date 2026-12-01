@@ -1,0 +1,25 @@
+{
+  "scope": "one live generic plant-care development request",
+  "status": "ready",
+  "valid": true,
+  "screenSources": {
+    "plant_list": "inherited",
+    "plant_detail": "inherited",
+    "plant_form": "inherited",
+    "plant_care_report": "inherited"
+  },
+  "repairRounds": 0,
+  "modelStages": [
+    {
+      "stage": "blueprint",
+      "promptChars": 7286,
+      "schemaChars": 5149,
+      "durationMs": 122669
+    }
+  ],
+  "limitations": [
+    "Single development example, not a benchmark or general outcome score",
+    "Attention-needed is a manual boolean; automatic due-date calculation was not implemented",
+    "Provider usage was reported inconsistently; no token-efficiency claim is derived"
+  ]
+}

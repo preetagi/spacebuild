@@ -1,0 +1,209 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isRoomOwner(spaceId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/spaceRooms/$(spaceId)) &&
+        get(/databases/$(database)/documents/spaceRooms/$(spaceId)).data.ownerUid == request.auth.uid;
+    }
+
+    function isRoomMember(spaceId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/spaceRooms/$(spaceId)) &&
+        (
+          get(/databases/$(database)/documents/spaceRooms/$(spaceId)).data.ownerUid == request.auth.uid ||
+          request.auth.uid in get(/databases/$(database)/documents/spaceRooms/$(spaceId)).data.memberUids
+        );
+    }
+
+    // =========================================================================
+    // Domain Schema Validators
+    // =========================================================================
+    function isValidSpaceRoom(data, spaceId) {
+      return data.keys().hasAll(['spaceId', 'ownerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['spaceId', 'ownerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+        data.spaceId is string &&
+        data.spaceId == spaceId &&
+        isValidId(data.ownerUid) &&
+        data.memberUids is list &&
+        data.memberUids.size() >= 1 &&
+        data.memberUids.size() <= 50 &&
+        data.ownerUid in data.memberUids &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSpacePresence(data, userId) {
+      return data.keys().hasAll(['userId', 'displayName', 'avatarInitials', 'active', 'lastSeenAt']) &&
+        data.keys().hasOnly(['userId', 'displayName', 'avatarInitials', 'active', 'lastSeenAt']) &&
+        data.userId is string &&
+        data.userId == userId &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 80 &&
+        data.avatarInitials is string &&
+        data.avatarInitials.size() >= 1 &&
+        data.avatarInitials.size() <= 4 &&
+        data.active is bool &&
+        data.lastSeenAt is timestamp;
+    }
+
+    function isValidSpaceViewport(data, userId) {
+      return data.keys().hasAll(['userId', 'focusedCardId', 'activeViewMap', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'focusedCardId', 'activeViewMap', 'updatedAt']) &&
+        data.userId is string &&
+        data.userId == userId &&
+        data.focusedCardId is string &&
+        data.focusedCardId.size() <= 128 &&
+        data.activeViewMap is map &&
+        data.activeViewMap.size() <= 30 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSpaceSignal(data) {
+      return data.keys().hasAll(['senderUid', 'reason', 'createdAt']) &&
+        data.keys().hasOnly(['senderUid', 'reason', 'createdAt']) &&
+        data.senderUid is string &&
+        isValidId(data.senderUid) &&
+        data.reason is string &&
+        data.reason.size() >= 1 &&
+        data.reason.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Space Realtime Rooms
+    // =========================================================================
+    match /spaceRooms/{spaceId} {
+      allow get: if isSignedIn() && isValidId(spaceId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(spaceId) &&
+        isValidSpaceRoom(request.resource.data, spaceId) &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.memberUids.size() == 1 &&
+        request.resource.data.memberUids.hasOnly([request.auth.uid]) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(spaceId) &&
+        isValidSpaceRoom(request.resource.data, spaceId) &&
+        request.resource.data.spaceId == resource.data.spaceId &&
+        request.resource.data.ownerUid == resource.data.ownerUid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        (
+          (
+            resource.data.ownerUid == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+          ) ||
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+            request.resource.data.memberUids.hasAll(resource.data.memberUids) &&
+            request.resource.data.memberUids.removeAll(resource.data.memberUids).hasOnly([request.auth.uid])
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(spaceId) &&
+        resource.data.ownerUid == request.auth.uid;
+
+      // Presence heartbeats scoped to room members
+      match /presence/{userId} {
+        allow get, list: if isSignedIn() && isValidId(spaceId) && isRoomMember(spaceId);
+
+        allow create: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(spaceId) &&
+          isValidId(userId) &&
+          isRoomMember(spaceId) &&
+          isValidSpacePresence(request.resource.data, userId) &&
+          request.resource.data.lastSeenAt == request.time;
+
+        allow update: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(spaceId) &&
+          isValidId(userId) &&
+          isRoomMember(spaceId) &&
+          isValidSpacePresence(request.resource.data, userId) &&
+          request.resource.data.userId == resource.data.userId &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'avatarInitials', 'active', 'lastSeenAt']) &&
+          request.resource.data.lastSeenAt == request.time;
+
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(spaceId);
+      }
+
+      // View-together viewport state scoped to room members
+      match /viewports/{userId} {
+        allow get, list: if isSignedIn() && isValidId(spaceId) && isRoomMember(spaceId);
+
+        allow create: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(spaceId) &&
+          isValidId(userId) &&
+          isRoomMember(spaceId) &&
+          isValidSpaceViewport(request.resource.data, userId) &&
+          request.resource.data.updatedAt == request.time;
+
+        allow update: if isVerifiedUser() &&
+          isOwner(userId) &&
+          isValidId(spaceId) &&
+          isValidId(userId) &&
+          isRoomMember(spaceId) &&
+          isValidSpaceViewport(request.resource.data, userId) &&
+          request.resource.data.userId == resource.data.userId &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['focusedCardId', 'activeViewMap', 'updatedAt']) &&
+          request.resource.data.updatedAt == request.time;
+
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(spaceId);
+      }
+
+      // Append-only invalidation signals scoped to room members
+      match /signals/{signalId} {
+        allow get, list: if isSignedIn() && isValidId(spaceId) && isRoomMember(spaceId);
+
+        allow create: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          isValidId(signalId) &&
+          isRoomMember(spaceId) &&
+          isValidSpaceSignal(request.resource.data) &&
+          request.resource.data.senderUid == request.auth.uid &&
+          request.resource.data.createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(spaceId) &&
+          (resource.data.senderUid == request.auth.uid || isRoomOwner(spaceId));
+      }
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

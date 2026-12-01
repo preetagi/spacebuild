@@ -1,0 +1,219 @@
+{
+  "suite": "diff-evolution",
+  "version": "1.0.0",
+  "description": "10 v1->v2 additive-only AppSpecDiff evolution cases preserving existing cards, entities, and records.",
+  "cases": [
+    {
+      "id": "de-01",
+      "description": "Add a priority field to grocery inventory items",
+      "baseSpace": "grocery",
+      "diff": {
+        "ops": [
+          {
+            "op": "add_field",
+            "entityId": "ent_inventory",
+            "fieldId": "fld_priority",
+            "field": { "label": "Priority", "slug": "priority", "type": "string", "options": ["Urgent", "Normal", "Low"] }
+          }
+        ]
+      },
+      "expected": { "valid": true, "addedField": { "entityId": "ent_inventory", "fieldId": "fld_priority" } }
+    },
+    {
+      "id": "de-02",
+      "description": "Add a supplier entity and link query to grocery space",
+      "baseSpace": "grocery",
+      "diff": {
+        "ops": [
+          {
+            "op": "add_entity",
+            "entityId": "ent_supplier",
+            "entity": {
+              "label": "Suppliers",
+              "slug": "suppliers",
+              "fields": {
+                "fld_sup_name": { "label": "Supplier Name", "slug": "supplier_name", "type": "string", "required": true },
+                "fld_sup_phone": { "label": "Phone", "slug": "phone", "type": "string" }
+              }
+            }
+          },
+          {
+            "op": "upsert_query",
+            "queryId": "qry_supplier_count",
+            "query": { "entityId": "ent_supplier", "aggregate": "count" }
+          }
+        ]
+      },
+      "expected": { "valid": true, "addedEntityId": "ent_supplier" }
+    },
+    {
+      "id": "de-03",
+      "description": "Add a new checklist card to Goa trip space",
+      "baseSpace": "goa",
+      "diff": {
+        "ops": [
+          {
+            "op": "add_entity",
+            "entityId": "ent_packing",
+            "entity": {
+              "label": "Packing Items",
+              "slug": "packing_items",
+              "fields": {
+                "fld_pack_item": { "label": "Item", "slug": "item", "type": "string", "required": true },
+                "fld_packed": { "label": "Packed", "slug": "packed", "type": "boolean" }
+              }
+            }
+          },
+          {
+            "op": "add_card",
+            "card": {
+              "id": "crd_packing",
+              "schemaVersion": 1,
+              "title": "Packing Checklist",
+              "icon": "checklist",
+              "entityId": "ent_packing",
+              "defaultViewId": "vw_packing",
+              "permissions": { "owner": "shape", "editor": "shape", "member": "use", "viewer": "view" },
+              "social": { "reactionsEnabled": true, "celebrateMilestones": true },
+              "views": [
+                {
+                  "id": "vw_packing",
+                  "label": "Checklist",
+                  "blocks": [
+                    { "id": "blk_pack_tbl", "schemaVersion": 1, "type": "table", "props": { "entityId": "ent_packing", "fieldIds": ["fld_pack_item", "fld_packed"] } }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "expected": { "valid": true, "addedCardId": "crd_packing" }
+    },
+    {
+      "id": "de-04",
+      "description": "Add a living doc note to health space",
+      "baseSpace": "health",
+      "diff": {
+        "ops": [
+          {
+            "op": "upsert_doc",
+            "docId": "doc_sleep_notes",
+            "title": "Sleep & Recovery Notes",
+            "initialMarkdown": "# Sleep & Recovery\n- Aim for 7.5+ hours."
+          }
+        ]
+      },
+      "expected": { "valid": true, "addedDocId": "doc_sleep_notes" }
+    },
+    {
+      "id": "de-05",
+      "description": "Update space metadata (subtitle and theme) without touching layout",
+      "baseSpace": "goa",
+      "diff": {
+        "ops": [
+          {
+            "op": "update_meta",
+            "subtitle": "Updated autumn beach getaway plan",
+            "theme": "mango"
+          }
+        ]
+      },
+      "expected": { "valid": true, "expectedTheme": "mango" }
+    },
+    {
+      "id": "de-06",
+      "description": "Add a focus rating field to health check-ins",
+      "baseSpace": "health",
+      "diff": {
+        "ops": [
+          {
+            "op": "add_field",
+            "entityId": "ent_checkins",
+            "fieldId": "fld_focus",
+            "field": { "label": "Focus (1-5)", "slug": "focus", "type": "rating" }
+          }
+        ]
+      },
+      "expected": { "valid": true, "addedField": { "entityId": "ent_checkins", "fieldId": "fld_focus" } }
+    },
+    {
+      "id": "de-07",
+      "description": "Add a view to an existing grocery stock card",
+      "baseSpace": "grocery",
+      "diff": {
+        "ops": [
+          {
+            "op": "upsert_view",
+            "cardId": "crd_stock",
+            "view": {
+              "id": "vw_quick_add",
+              "label": "Quick Add",
+              "blocks": [
+                { "id": "blk_quick_form", "schemaVersion": 1, "type": "form", "props": { "entityId": "ent_inventory", "fieldIds": ["fld_item_name", "fld_qty"] } }
+              ]
+            }
+          }
+        ]
+      },
+      "expected": { "valid": true }
+    },
+    {
+      "id": "de-08",
+      "description": "Add a structured approval rule to grocery space",
+      "baseSpace": "grocery",
+      "diff": {
+        "ops": [
+          {
+            "op": "upsert_approval_rule",
+            "rule": {
+              "id": "apr_low_stock_alert",
+              "entityId": "ent_inventory",
+              "trigger": ["update"],
+              "approverRole": "owner",
+              "predicate": { "op": "lt", "fieldId": "fld_qty", "value": 2 },
+              "message": "Confirm low-stock adjustment"
+            }
+          }
+        ]
+      },
+      "expected": { "valid": true }
+    },
+    {
+      "id": "de-09",
+      "description": "Update field metadata label on grocery item",
+      "baseSpace": "grocery",
+      "diff": {
+        "ops": [
+          {
+            "op": "update_field_meta",
+            "entityId": "ent_inventory",
+            "fieldId": "fld_qty",
+            "label": "Units in Stock"
+          }
+        ]
+      },
+      "expected": { "valid": true }
+    },
+    {
+      "id": "de-10",
+      "description": "Add companion greeting update on health space",
+      "baseSpace": "health",
+      "diff": {
+        "ops": [
+          {
+            "op": "update_meta",
+            "companion": {
+              "enabled": true,
+              "name": "Sol",
+              "avatar": "sun.svg",
+              "tagline": "Virtual companion · not a clinician or advisor",
+              "tone": "warm"
+            }
+          }
+        ]
+      },
+      "expected": { "valid": true }
+    }
+  ]
+}
