@@ -297,6 +297,7 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      { find: "@space-mango/spec/formula", replacement: resolve(import.meta.dirname, "../../packages/space-spec/dist/formula.js") },
       { find: "@space-mango/spec", replacement: resolve(import.meta.dirname, "../../packages/space-spec/dist/index.js") },
       { find: "zero-dom-virtual-layout/kits/general", replacement: resolve(import.meta.dirname, "../../dist/kits/general.js") },
       { find: "zero-dom-virtual-layout/kits/business", replacement: resolve(import.meta.dirname, "../../dist/kits/business.js") },

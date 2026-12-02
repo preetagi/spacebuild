@@ -1,9 +1,9 @@
-import {
-  evaluateFormula,
-  type CardAccess as CardAccessLevel,
-  type SpaceEntityDefinition as EntitySpec,
-  type SpaceFieldDefinition as EntityFieldSpec,
-  type SpaceQueryDefinition as QuerySpec,
+import { evaluateFormula } from "@space-mango/spec/formula"
+import type {
+  CardAccess as CardAccessLevel,
+  SpaceEntityDefinition as EntitySpec,
+  SpaceFieldDefinition as EntityFieldSpec,
+  SpaceQueryDefinition as QuerySpec,
 } from "@space-mango/spec"
 import type { FilterPredicate, SpaceRecord } from "../../desk/ui-types"
 import type { ViewFilterState } from "./types"

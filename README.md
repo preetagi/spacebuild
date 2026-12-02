@@ -129,6 +129,9 @@ Other repository commands:
 | `npm run demo` | Run the command-line compatibility demo. |
 | `npm run chat` | Start the localhost agent comparison lab and proxy. |
 | `npm run visual` | Open the visual test page on macOS. |
+| `npm run db:migrate` | Run `scripts/migrate-production.mjs` with `pg_advisory_lock` and SHA-256 `schema_migrations` verification. |
+| `npm run codex:dispatch` | Dispatch a Codex CLI worktree task via `scripts/codex-dispatch.mjs` (`--ticket=... --branch=...`). |
+| `npm run codex:review` | Run a read-only Principal Architect branch review via `scripts/codex-review.mjs` (`--branch=...`). |
 
 ## Fluid workspace proof app
 
@@ -149,9 +152,13 @@ Workspace **Settings** includes General, Connectors, and Privacy & Security. The
 
 ### Deploy Space Mango
 
-The repository supports both **Google Cloud Run + Cloud SQL PostgreSQL** (`cloudrun-service.yaml`, Drizzle ORM `src/db/schema.ts`) and Vercel + Supabase Postgres (`supabase/migrations/`), keeping DDL parity across both environments. On Cloud Run, `cloudrun-service.yaml` configures `containerConcurrency: 500`, `timeoutSeconds: 3600` (60-minute SSE stream lifetime), `cpu: "2"`, `memory: 1Gi`, Cloud SQL Unix socket binding (`SQL_HOST`), and Secret Manager credentials; a standalone worker runs via `npm run worker` (`apps/fluid-workspace/worker.js`). A Vercel static React build + Node function adapter and a Render Blueprint ([`render.yaml`](render.yaml)) remain configured as well.
+The repository supports both **Google Cloud Run + Cloud SQL PostgreSQL** (`cloudrun-service.yaml`, `cloudrun-worker.yaml`, Drizzle ORM `src/db/schema.ts`) and Vercel + Supabase Postgres (`supabase/migrations/`), keeping DDL parity across both environments. On Cloud Run, `cloudrun-service.yaml` configures `containerConcurrency: 500`, `timeoutSeconds: 3600` (60-minute SSE stream lifetime), `cpu: "2"`, `memory: 1Gi`, Cloud SQL Unix socket binding (`SQL_HOST`), and Secret Manager credentials; a standalone worker runs via `npm run worker` (`apps/fluid-workspace/worker.js`, `cloudrun-worker.yaml`). A Vercel static React build + Node function adapter and a Render Blueprint ([`render.yaml`](render.yaml)) remain configured as well.
 
-Postgres app-build checkpoints use an expiring, owner-checked lease so instances cannot resume and overwrite the same build concurrently. Apply the ordered migrations in [`supabase/migrations/`](supabase/migrations/) (through `202612020000_v50_reconcile_drift_and_drop_dead_tables.sql` and `202612020001_v51_petri_kernel.sql`, totaling 51 reconciled `public` tables in [`src/db/schema.ts`](src/db/schema.ts)) before deploying. Temporary sessions remain process-local; saved React apps, conversations, collaboration, Petri transitions, Space blocks/events, and hosted OAuth state/tokens use PostgreSQL.
+Automated Git-to-Cloud-Run production delivery is wired in [`.github/workflows/deploy-production.yml`](.github/workflows/deploy-production.yml):
+1. **Verify job**: Runs `npm ci`, `npm run build`, `npm test`, v5.1/v5.2 suites, `node scripts/run-evals.js --mode=offline`, and `node scripts/check-bundle-budget.js`.
+2. **Deploy job**: Authenticates via keyless GCP Workload Identity Federation ([`scripts/setup-gcp-wif.sh`](scripts/setup-gcp-wif.sh)), opens Cloud SQL Auth Proxy, runs `npm run db:migrate` ([`scripts/migrate-production.mjs`](scripts/migrate-production.mjs) with `pg_advisory_lock` and SHA-256 `schema_migrations`), builds the multi-workspace [`Dockerfile`](Dockerfile), deploys `space-mango-worker`, and deploys `space-mango` as a `--no-traffic` canary verified on `/api/health` with automatic rollback on failure.
+
+Postgres app-build checkpoints use an expiring, owner-checked lease so instances cannot resume and overwrite the same build concurrently. Apply the ordered migrations in [`supabase/migrations/`](supabase/migrations/) (through `202612030001_v53_lite_ontology.sql`, totaling 53 reconciled `public` tables in [`src/db/schema.ts`](src/db/schema.ts) plus `schema_migrations`) before deploying. Temporary sessions remain process-local; saved React apps, conversations, collaboration, Petri transitions, Space blocks/events, and hosted OAuth state/tokens use PostgreSQL.
 
 ### Supabase accounts and local development
 
@@ -747,6 +754,7 @@ Use `FlowRuntime.importLegacyIntent(intent, flowId?)` to validate a supported le
 | --- | --- | --- |
 | `@space-mango/spec` | [`packages/space-spec/`](packages/space-spec/) | Canonical `SpaceDocument` / `AppSpec` Zod schemas, `defineBlock` discriminated registry (`generatePrunedBlockCatalog`), `CompactBlueprint` + `summarizeSpaceOutline`, zero-eval `formula.ts` engine, `SpaceActionStep`, `SpaceQueryConnectorSource`, `AppSpecDiff`, and `sanitizeDocumentForRemix`. |
 | `@space-mango/petri-kernel` | [`packages/petri-kernel/`](packages/petri-kernel/) | Lite Petri Net scheduler (`scheduler.ts`), 5 Agentic Lanes (`lanes.ts`), `<= 16 KiB` token contracts (`contracts.ts`), and 4 Future-Tier Seam interfaces + Stage 1 defaults (`interfaces.ts`, `providers-default.ts`). |
+| `@space-mango/lite-ontology` | [`packages/lite-ontology/`](packages/lite-ontology/) | Zero-Touch Auto-Ontology (`165`-line `engine.ts`, `profiler.ts`, `contracts.ts`): automatic column profiling, Jaccard value-overlap cross-Space join discovery, abbreviation + optional LLM semantic auto-drafter, `draft -> validated -> certified` metric lifecycle, `checkAnswerable` anti-hallucination gate, and portable OSI YAML/JSON export/import. |
 
 The package build removes `dist/` before compilation, omits source maps, and excludes stale Yoga output. The package smoke also bundles public core and kit imports with esbuild, includes external runtime dependencies, minifies browser ESM, and reports gzip/Brotli sizes for matching main-thread and Worker entries. It checks that unused kits are tree-shaken and that each Worker imports the same kit set as its host entry. A separate source-closure report remains available for tracking module distribution.
 
@@ -860,10 +868,12 @@ The workspace includes a twenty-task contract benchmark and a browser acceptance
 
 The resource-backed personal assistant APIs and Today/Weekly Review implementation are documented in [the operating guide](docs/architecture/RESOURCE_IMPLEMENTATION.md); the old `/assistant` screen redirects to the current React workspace. The service uses PostgreSQL resources, declarative applet contracts, explicit import and shared collection grants. See [acceptance and remaining scope](docs/strategy/RESOURCE_ACCEPTANCE.md) for measured evidence and enterprise/provider limits.
 
-### Lite ontology package (ONT-01)
+### Zero-Touch Auto-Ontology (`@space-mango/lite-ontology`, `ONT-01` & `ONT-02`)
 
-`@space-mango/lite-ontology` profiles `SpaceDocumentV3` entity, field, query, and action maps with `ingestSpaceProfile({ tenantId, spaceId, document, recordsByEntity }, store)`. Records may be flat objects or `{ id, values }` envelopes. The package creates entity and field concepts, column profiles, query and formula metrics, explicit relation links, and candidate cross-Space links from matching field names. IDs are deterministic for the same tenant, Space, and definition. A store is required to discover links to previously ingested Spaces.
+[`@space-mango/lite-ontology`](packages/lite-ontology/) and [`apps/fluid-workspace/modules/ontology-runtime/auto-ontology.js`](apps/fluid-workspace/modules/ontology-runtime/auto-ontology.js) provide automatic semantic indexing at `$0` GPU cost across every Space build, record mutation, and connector sync:
 
-`createLiteOntologyEngine(store)` filters concepts, links, metrics, and actions by `allowedSpaceIds` on every read. Competing measure definitions require a certified choice before answering. `exportPortableOntologyYaml(graph)` emits OSI YAML; `importPortableOntologyYaml(text, tenantId)` accepts that emitted YAML or JSON, validates each item with Zod, and assigns the requested tenant. The YAML parser accepts the package's emitted subset, not arbitrary YAML syntax. Name-based cross-Space links are candidates and need confirmation before use for consequential decisions.
+- **Profiling & Cross-Space Joins**: `ingestSpaceProfile({ tenantId, spaceId, document, recordsByEntity }, store)` profiles `SpaceDocumentV3` entities, fields (`ColumnProfile`), formulas/queries, and actions with deterministic IDs, discovering cross-Space join paths from both field-name similarity and **Jaccard sample-value overlap** (`inferred_value_join`) across differently named columns, plus behavioral confidence boosts (`recordBehavioralJoinUsage`).
+- **Auto-Drafting & Anti-Hallucination Gate**: `autoDraftSemanticEnrichment` expands cryptic abbreviations (`cust`, `amt`, `mrr`, `arr`, `qty`, `dt`, `cat`, `ref`, `usd`) and optionally applies Zod-validated LLM suggestions. `createLiteOntologyEngine(store)` filters all concepts, join paths, metrics, and actions by caller `allowedSpaceIds` and `nebula_context_grants`, enforces the `draft -> validated -> certified` metric conflict lifecycle (`ambiguous_metric` → `InterruptCard`), and serves `POST /api/v3/spaces/:spaceId/semantic/check-answerable` (`compactSubgraphPrompt <= 800` chars).
+- **Enterprise OSI Portability**: `exportPortableOntologyYaml` / `importPortableOntologyYaml` (`osi.space-mango/v1`) power `POST /api/v3/semantic/import-osi` (gated to `enterprise` tenants and caller-accessible Spaces) for lossless import from Paid Enterprise `NVIDIA/auto-ontology` pipelines.
 
-Build the spec and ontology packages before running the real-document integration check: `./node_modules/.bin/tsc -p packages/space-spec/tsconfig.json && ./node_modules/.bin/tsc -p packages/lite-ontology/tsconfig.json && node --test tests/v53-lite-ontology.test.js`.
+Build the spec and ontology packages before running the ontology checks: `./node_modules/.bin/tsc -p packages/space-spec/tsconfig.json && ./node_modules/.bin/tsc -p packages/lite-ontology/tsconfig.json && node --test tests/v53-lite-ontology.test.js`.

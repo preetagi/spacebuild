@@ -1,26 +1,27 @@
-import {
-  addDoc,
-  arrayUnion,
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  type Timestamp,
-  type Unsubscribe,
-} from "firebase/firestore"
-import {
-  firebaseAuth,
-  firestoreDb,
-  handleFirestoreError,
-  OperationType,
-} from "@/lib/firebase"
+import type { Timestamp, Unsubscribe } from "firebase/firestore"
+
+type RealtimeFirebaseRuntime = {
+  firestore: typeof import("firebase/firestore")
+  firebase: typeof import("@/lib/firebase")
+}
+
+let realtimeFirebaseRuntimePromise: Promise<RealtimeFirebaseRuntime> | null = null
+
+/** Lazily loads Firestore and Firebase client modules only when realtime starts. */
+function loadRealtimeFirebaseRuntime(): Promise<RealtimeFirebaseRuntime> {
+  if (!realtimeFirebaseRuntimePromise) {
+    realtimeFirebaseRuntimePromise = Promise.all([
+      import("firebase/firestore"),
+      import("@/lib/firebase"),
+    ])
+      .then(([firestore, firebase]) => ({ firestore, firebase }))
+      .catch((err) => {
+        realtimeFirebaseRuntimePromise = null
+        throw err
+      })
+  }
+  return realtimeFirebaseRuntimePromise
+}
 
 export type PresenceMember = {
   userId: string
@@ -66,7 +67,15 @@ function sanitizeViewMap(input?: Record<string, string>): Record<string, string>
   return out
 }
 
-async function ensureRoomMembership(spaceId: string, uid: string): Promise<boolean> {
+async function ensureRoomMembership(
+  spaceId: string,
+  uid: string,
+  runtime: RealtimeFirebaseRuntime,
+): Promise<boolean> {
+  const {
+    firestore: { arrayUnion, doc, getDoc, serverTimestamp, setDoc, updateDoc },
+    firebase: { firestoreDb, handleFirestoreError, OperationType },
+  } = runtime
   const roomPath = `spaceRooms/${spaceId}`
   const roomRef = doc(firestoreDb, "spaceRooms", spaceId)
 
@@ -118,14 +127,35 @@ export async function subscribeToSpaceChannel(
     unsubscribe: () => {},
   }
 
+  if (!spaceId || !SAFE_ID_RE.test(spaceId)) {
+    return noop
+  }
+
+  const runtime = await loadRealtimeFirebaseRuntime()
+  const {
+    firestore: {
+      addDoc,
+      collection,
+      deleteDoc,
+      doc,
+      limit,
+      onSnapshot,
+      orderBy,
+      query,
+      serverTimestamp,
+      setDoc,
+    },
+    firebase: { firebaseAuth, firestoreDb, handleFirestoreError, OperationType },
+  } = runtime
+
   const currentUser = firebaseAuth.currentUser
-  if (!currentUser || !spaceId || !SAFE_ID_RE.test(spaceId)) {
+  if (!currentUser) {
     return noop
   }
 
   const uid = currentUser.uid
   const canWrite = currentUser.emailVerified
-  const joined = await ensureRoomMembership(spaceId, uid)
+  const joined = await ensureRoomMembership(spaceId, uid, runtime)
   if (!joined) {
     return noop
   }

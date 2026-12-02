@@ -1,10 +1,10 @@
-import { lazy, Suspense, useState } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 import { ArrowLeft, ChevronDown, Minus, Plus, X } from "lucide-react"
-import {
-  migrateLegacyOpenUiView,
-  type CardAccess as CardAccessLevel,
-  type SpaceCardDefinition as CardSpec,
-  type SpaceDocumentV3,
+import type {
+  CardAccess as CardAccessLevel,
+  SpaceBlock,
+  SpaceCardDefinition as CardSpec,
+  SpaceDocumentV3,
 } from "@space-mango/spec"
 import {
   BlockRenderer,
@@ -124,6 +124,33 @@ export function CardShell({
   const isDetailView = activeView?.kind === "detail"
   const hasInlineReactionBar = Boolean(activeView?.blocks?.some((b) => b.type === "reaction-bar"))
   const [collapsed, setCollapsed] = useState(false)
+  const needsLegacyOpenUiMigration = Boolean(
+    activeView &&
+      (!Array.isArray(activeView.blocks) || activeView.blocks.length === 0) &&
+      String(activeView.openui || "").trim(),
+  )
+  const [migratedLegacyView, setMigratedLegacyView] = useState<{
+    key: string
+    blocks: SpaceBlock[]
+  } | null>(null)
+  const legacyMigrationKey = activeView
+    ? `${card.id}:${activeView.id}:${activeView.openui || ""}`
+    : ""
+
+  useEffect(() => {
+    if (!needsLegacyOpenUiMigration || !activeView) return
+    let cancelled = false
+    void import("@space-mango/spec").then(({ migrateLegacyOpenUiView }) => {
+      if (cancelled) return
+      setMigratedLegacyView({
+        key: legacyMigrationKey,
+        blocks: migrateLegacyOpenUiView(activeView, activeDocument),
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [needsLegacyOpenUiMigration, activeView, activeDocument, legacyMigrationKey])
 
   const cardIconSrc = resolveAppIconSrc(card.icon, spaceDetail.space.icon)
 
@@ -297,7 +324,12 @@ export function CardShell({
           />
         ) : activeView ? (
           (() => {
-            const resolvedBlocks = migrateLegacyOpenUiView(activeView, activeDocument)
+            const resolvedBlocks =
+              Array.isArray(activeView.blocks) && activeView.blocks.length > 0
+                ? activeView.blocks
+                : needsLegacyOpenUiMigration && migratedLegacyView?.key === legacyMigrationKey
+                  ? migratedLegacyView.blocks
+                  : []
             return resolvedBlocks.length > 0 ? (
               resolvedBlocks.map((block) => (
                 <BlockRenderer

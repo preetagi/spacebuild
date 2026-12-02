@@ -16,6 +16,18 @@
 - Document behavior limitations and test coverage honestly. A passing unit test must not be described as cross-browser or production verification.
 - If adding a dependency, build command, browser setup, or environment requirement, document how users install and run it.
 
+## Joint Multi-Agent & Codex CLI Work Harness Strategy
+
+All multi-engine engineering, review, and QA workflows follow this routing, isolation, and failover contract (`codex-cli 0.170.0` + Antigravity):
+
+- **Principal Architect & Orchestrator (`Antigravity Carbon`):** Owns system architecture, Locked ADRs, isolated `/tmp/sm-worktrees/*` worktree orchestration, pre-merge code quality & boundary checks, and final release sign-off.
+- **Tier-1 Routine Ops, CI/CD & Mechanical Docs (`Codex -m gpt-6-luna` via `npm run codex:dispatch`):** Bounded Dockerfiles, GitHub Actions YAML, shell/CLI wrappers, and structured documentation updates. Do **not** assign multi-module TypeScript or schema architecture to `gpt-6-luna` due to code-golfing and spec-shape assumptions.
+- **Tier-2 Core Engineering, Compilers, Auto-Ontology & Scale (`Codex -m gpt-6-sol` / `gpt-6.2-sol` or `gpt-6.1-terra`):** Multi-file TypeScript packages, database adapters, scalability hotfixes, and Auto-Ontology / Petri Net runtime integrations.
+- **Tier-3 Escalation & Adversarial Pre-Release Audit (`Codex -m gpt-6-astra` / `gpt-6.2-astra` via `npm run codex:review`):** Reserved for gnarly distributed race conditions and read-only pre-release architecture/security audits.
+- **Bidirectional Quota Failover (`Codex CLI` <-> `Antigravity Neon / flash`):** When either provider hits a temporary usage window (`429 RESOURCE_EXHAUSTED` or ChatGPT usage window), seamlessly dispatch or resume the isolated `/tmp/sm-worktrees/<ticket>` worktree on the sibling engine (`Antigravity Neon` <-> `Codex gpt-6-sol`) with zero lost work.
+- **Live Browser & Visual QA (`Antigravity Neon / flash`):** Playwright E2E + mandatory `read_file` pixel verification (`1440x900`, `/app` Desk, Chat, Pop-out, and `/s/:token` share routes).
+- **High-Volume `$0` Dev Data & Eval Fuzzing (`OpenRouter Free` — e.g. `baidu/ernie-5.5-flash-preview:free` / `nvidia/nemotron-3.5-super-vl:free`):** Used strictly for in-app dev `seedRecords` hydration, single-shot Q&A, and synthetic eval prompt generation validated by Zod — **never** used inside code-editing harnesses (`opencode`, etc.) to modify repository source code.
+
 ## Mandatory Agentic Build, Architect Review & Live QA Gate (Zero-Bypass)
 
 No agentic build wave, feature branch, or production release may be pushed or declared complete until ALL 5 gates pass in order:

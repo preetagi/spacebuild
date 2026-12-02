@@ -314,3 +314,27 @@
 | Owner Desk — Live Formulas, 1-Tap Presets, Action Buttons, Monthly Chart & Kanban (`v52-actionable-blocks-desk.png`) | Incognito Public `/s/:token` Preview — Populated App & `Make it yours` (`v52-public-share-preview.png`) |
 |---|---|
 | ![v5.2 Actionable Blocks Desk](docs/assets/qa/v52-actionable-blocks-desk.png) | ![v5.2 Public Share Preview](docs/assets/qa/v52-public-share-preview.png) |
+
+---
+
+## Entry #12 — Space Mango `v5.3.0` Git Production CI/CD, `100k` Scalability, Joint Codex Harness & Zero-Touch Auto-Ontology Verification (2026-12-03)
+
+- **Scope (`OPS-01`–`OPS-02`, `SC-01`–`SC-02`, `ONT-01`–`ONT-03` + Initial Bundle Budget Fix):**
+  1. **Automated Git-to-Cloud-Run Production CI/CD (`OPS-01` & `OPS-02` via `Codex gpt-6-luna`):** Fixed multi-workspace `Dockerfile` (`packages/`), added `cloudrun-worker.yaml` (`space-mango-worker`) + upgraded `cloudrun-service.yaml` (`2Gi`, `concurrency: 200`, `maxScale: 50`), shipped `scripts/migrate-production.mjs` (`pg_advisory_lock(84729104)` + SHA-256 `public.schema_migrations` checksums), `scripts/setup-gcp-wif.sh`, `.github/workflows/deploy-production.yml` (WIF keyless auth, Cloud SQL Auth Proxy migrations, canary `--no-traffic` `/api/health` probe + automatic rollback), and `scripts/codex-dispatch.mjs` / `scripts/codex-review.mjs`.
+  2. **`100` → `100,000+` Concurrent User Scalability Hardening (`SC-01` & `SC-02` via `Codex gpt-6-sol`):** Eliminated `6× getSpaceDetail()` SSE amplification via 1-row ACL SQL + generation-fenced LRU `aclCache` + per-batch stream auth, added SSE `res.write()` `'drain'` backpressure, unified singleton Cloud SQL pool + standalone `createCloudSqlDedicatedClient` `LISTEN` connection, wired 1-RPC `consume_rate_limit_token` and cross-instance `setTurnCancelFlag`, enabled `Cache-Control: public, max-age=31536000, immutable` on hashed `/assets/*`, removed `O(N²)` full-table scans on normal `createRecord`/`updateRecord` writes + added keyset pagination, added 7-day `pruneOldSpaceEvents` batch retention in `worker.js`, and added the sharded `EventFanoutProvider` seam.
+  3. **Universal Zero-Touch Auto-Ontology (`@space-mango/lite-ontology`, `ONT-01` & `ONT-02` via `Codex gpt-6-sol`):** Built `165`-line `engine.ts` (`<= 200` LOC budget), `profiler.ts`, `contracts.ts`, `202612030001_v53_lite_ontology.sql` (`ontology_links`, `ontology_actions`, `schema_migrations`, `asset_catalog` certification/profile columns), and `auto-ontology.js` — zero-touch background profiling on Space builds, record mutations, and connector syncs; Jaccard value-overlap cross-Space join induction across differently named columns (`inferred_value_join`); cryptic column abbreviation + optional Nemotron/LLM semantic drafter; `draft -> validated -> certified` metric conflict lifecycle; `checkAnswerable(question)` anti-hallucination gate + `<= 800`-char subgraphs; and lossless OSI YAML/JSON import (`POST /api/v3/semantic/import-osi`).
+  4. **Initial Desk JS Bundle Budget Optimization & Joint Harness Strategy (`ONT-03`):** Added `@space-mango/spec/formula` subpath export and lazy-split Firebase Auth/Firestore + legacy OpenUI imports, cutting initial Desk JS by **`-212.55 KB` gzip** (`367.90 KB` → **`155.35 KB <= 220.00 KB` budget**); persisted the verified **Joint Multi-Agent & Codex CLI Work Harness Strategy** in `AGENTS.md`.
+- **Automated Verification (`Gate 2`):**
+  - `npm test`: **103 / 103 PASS** (`0` failures).
+  - `v5.1` + `v5.2` + `v5.3` Suites (`petri-kernel`, `fast-builder`, `connectors-and-remix`, `scale-hotfixes`, `scale-100k`, `lite-ontology`, `ontology-e2e`, `migrate-production`, `codex-harness`): **46 / 46 PASS** (`0` failures).
+  - `node scripts/run-evals.js --mode=offline`: **97 / 97 PASS** (`routing_acc: 1.0`, `spurious_builds: 0`, `jargon_hits: 0`).
+  - `node scripts/check-bundle-budget.js`: **PASS (`155.35 KB <= 220.00 KB` gzip, `70.6%` of budget)**.
+- **Live HTTP Auto-Ontology & Playwright Chromium Visual QA (`Gate 3`, `1440×900`, `http://127.0.0.1:3088`):**
+  - Created `Client Directory` (`primary_email`) and `Studio Retainer Hub` (`contact_addr` + `retainer_usd`) with zero manual ontology config; `POST /api/v3/spaces/spc_15e35db1149c/semantic/check-answerable` returned `200 OK` (`verdict: "answerable"`, `inferred_value_join` `confidence: 0.81`).
+  - Verified `GET /assets/SpaceDesk-BEUTkp6q.js` returned `Cache-Control: public, max-age=31536000, immutable`.
+  - Verified `/app?space=spc_15e35db1149c` rendered cleanly (`$26,500` monthly retainers, bar chart, accounts table) with **`0` console errors, `0` `pageerror`s, `0` HTTP `>= 400` responses, and `0` banned internal jargon (`0` occurrences of `"Ontology"` in UI)**.
+
+#### Visual Screenshot Evidence (`docs/assets/qa/`)
+| `v5.3.0` Lazy-Split Desk (`155.35 KB` gzip) + Zero-Touch Auto-Ontology (`v53-auto-ontology-desk.png`) |
+|---|
+| ![v5.3 Auto-Ontology Desk](docs/assets/qa/v53-auto-ontology-desk.png) |

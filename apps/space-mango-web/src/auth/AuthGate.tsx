@@ -7,22 +7,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react"
-import {
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut as firebaseSignOut,
-  updatePassword,
-  type User,
-} from "firebase/auth"
-import {
-  firebaseAuth,
-  googleAuthProvider,
-  testFirestoreConnection,
-} from "@/lib/firebase"
+import type { User } from "firebase/auth"
 import { changeAccountScope, setAuthClient } from "./client"
 import { Button } from "@/components/ui/button"
 import App from "@/App"
@@ -39,6 +24,29 @@ type Config = {
 }
 
 type Mode = "signin" | "signup" | "forgot" | "reset"
+
+type FirebaseAuthRuntime = {
+  authModule: typeof import("firebase/auth")
+  firebaseModule: typeof import("@/lib/firebase")
+}
+
+let firebaseAuthRuntimePromise: Promise<FirebaseAuthRuntime> | null = null
+
+/** Lazily loads Firebase Auth and client singletons only when provider === "firebase". */
+function loadFirebaseAuthRuntime(): Promise<FirebaseAuthRuntime> {
+  if (!firebaseAuthRuntimePromise) {
+    firebaseAuthRuntimePromise = Promise.all([
+      import("firebase/auth"),
+      import("@/lib/firebase"),
+    ])
+      .then(([authModule, firebaseModule]) => ({ authModule, firebaseModule }))
+      .catch((err) => {
+        firebaseAuthRuntimePromise = null
+        throw err
+      })
+  }
+  return firebaseAuthRuntimePromise
+}
 
 class WorkspaceErrorBoundary extends Component<
   { children: ReactNode },
@@ -219,6 +227,12 @@ export function AuthGate() {
           return
         }
 
+        const {
+          authModule: { onAuthStateChanged },
+          firebaseModule: { firebaseAuth, testFirestoreConnection },
+        } = await loadFirebaseAuthRuntime()
+        if (disposed) return
+
         setAuthClient(firebaseAuth)
         void testFirestoreConnection()
 
@@ -244,7 +258,10 @@ export function AuthGate() {
 
     const expired = () => {
       setError("Your sign-in expired. Please sign in again.")
-      void firebaseSignOut(firebaseAuth)
+      void loadFirebaseAuthRuntime().then(
+        ({ authModule: { signOut: firebaseSignOut }, firebaseModule: { firebaseAuth } }) =>
+          firebaseSignOut(firebaseAuth),
+      )
     }
     window.addEventListener("workspace-auth-expired", expired)
 
@@ -259,6 +276,10 @@ export function AuthGate() {
 
   async function signOut() {
     try {
+      const {
+        authModule: { signOut: firebaseSignOut },
+        firebaseModule: { firebaseAuth },
+      } = await loadFirebaseAuthRuntime()
       await firebaseSignOut(firebaseAuth)
       clearAppLink()
       changeAccountScope()
@@ -281,6 +302,10 @@ export function AuthGate() {
     setError("")
     setNotice("")
     try {
+      const {
+        authModule: { signInWithPopup },
+        firebaseModule: { firebaseAuth, googleAuthProvider },
+      } = await loadFirebaseAuthRuntime()
       await signInWithPopup(firebaseAuth, googleAuthProvider)
     } catch (failure) {
       setError(formatFirebaseAuthError(failure))
@@ -299,6 +324,16 @@ export function AuthGate() {
     setError("")
     setNotice("")
     try {
+      const {
+        authModule: {
+          createUserWithEmailAndPassword,
+          sendEmailVerification,
+          sendPasswordResetEmail,
+          signInWithEmailAndPassword,
+          updatePassword,
+        },
+        firebaseModule: { firebaseAuth },
+      } = await loadFirebaseAuthRuntime()
       if (mode === "forgot") {
         await sendPasswordResetEmail(firebaseAuth, email)
         setNotice(
