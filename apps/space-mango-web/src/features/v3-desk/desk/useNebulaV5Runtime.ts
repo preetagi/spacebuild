@@ -40,6 +40,7 @@ function makeClientRequestKey(): string {
 
 export type UseNebulaV5RuntimeParams = {
   enabled: boolean
+  pollingEnabled?: boolean
   actorId?: string
   spaceDetail: SpaceDetailResponse | null
   reqOpts: (signal?: AbortSignal) => RequestOptions
@@ -52,6 +53,7 @@ export type NebulaV5Runtime = ReturnType<typeof useNebulaV5Runtime>
 
 export function useNebulaV5Runtime({
   enabled,
+  pollingEnabled = true,
   actorId,
   spaceDetail,
   reqOpts,
@@ -75,6 +77,7 @@ export function useNebulaV5Runtime({
 
   const latestSeqRef = useRef<number>(0)
   const pollTimerRef = useRef<number | null>(null)
+  const pollingEnabledRef = useRef<boolean>(pollingEnabled)
 
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current !== null) {
@@ -82,6 +85,13 @@ export function useNebulaV5Runtime({
       pollTimerRef.current = null
     }
   }, [])
+
+  useEffect(() => {
+    pollingEnabledRef.current = pollingEnabled
+    if (!pollingEnabled) {
+      stopPolling()
+    }
+  }, [pollingEnabled, stopPolling])
 
   const persistActiveReqId = useCallback((id: string | null) => {
     try {
@@ -105,6 +115,7 @@ export function useNebulaV5Runtime({
   const pollRequestUntilDone = useCallback(
     async (requestId: string) => {
       stopPolling()
+      if (!pollingEnabledRef.current) return
       try {
         const snap = await getNebulaRequestSnapshot(requestId, latestSeqRef.current, reqOpts())
         setActiveRequest(snap.request)
@@ -135,6 +146,7 @@ export function useNebulaV5Runtime({
           return
         }
 
+        if (!pollingEnabledRef.current) return
         pollTimerRef.current = window.setTimeout(() => {
           void pollRequestUntilDone(requestId)
         }, 900)
@@ -187,7 +199,7 @@ export function useNebulaV5Runtime({
     } catch {
       storedId = null
     }
-    if (storedId) {
+    if (storedId && pollingEnabled) {
       latestSeqRef.current = 0
       pollTimerRef.current = window.setTimeout(() => {
         if (!cancelled) void pollRequestUntilDone(storedId)
@@ -197,7 +209,7 @@ export function useNebulaV5Runtime({
       cancelled = true
       stopPolling()
     }
-  }, [actorId, enabled, pollRequestUntilDone, reqOpts, stopPolling])
+  }, [actorId, enabled, pollingEnabled, pollRequestUntilDone, reqOpts, stopPolling])
 
   const submitPrompt = useCallback(
     async (
@@ -234,9 +246,11 @@ export function useNebulaV5Runtime({
 
         if (!TERMINAL_STATES.has(res.request.status) && res.request.status !== "awaiting_confirmation") {
           persistActiveReqId(res.request.id)
-          pollTimerRef.current = window.setTimeout(() => {
-            void pollRequestUntilDone(res.request.id)
-          }, 700)
+          if (pollingEnabledRef.current) {
+            pollTimerRef.current = window.setTimeout(() => {
+              void pollRequestUntilDone(res.request.id)
+            }, 700)
+          }
         } else {
           persistActiveReqId(null)
           if (res.request.status === "completed") {

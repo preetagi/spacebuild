@@ -28,6 +28,7 @@ import { useNebulaV5Runtime } from "./desk/useNebulaV5Runtime"
 import { useRecordActions } from "./desk/useRecordActions"
 import { useShareActions } from "./desk/useShareActions"
 import { useSpaceActions } from "./desk/useSpaceActions"
+import { useSpaceEventStream } from "./useSpaceEventStream"
 import "./v3-desk.css"
 
 const LazyCommandPalette = lazy(() =>
@@ -170,6 +171,43 @@ export function SpaceDesk({
     broadcastRef.current = broadcastDataChange
   }, [broadcastDataChange])
 
+  const streamSpaceId = !shareToken ? (spaceDetail?.space.id || activeSpaceId || null) : null
+  const sseStream = useSpaceEventStream({
+    spaceId: streamSpaceId,
+    enabled: Boolean(streamSpaceId),
+    actorId,
+    onSnapshot: () => {
+      // Initial workspace hydration is handled by useDeskEffects; snapshot establishes lastSeq.
+    },
+    onDelta: (frame) => {
+      const payload = (frame.data.payloadJson as Record<string, unknown> | undefined) ?? frame.data
+      if (frame.event === "UPGRADE_REQUIRED") {
+        const message =
+          typeof payload.message === "string" && payload.message
+            ? payload.message
+            : "Upgrade your workspace plan to use this feature."
+        setField("bannerNotice", message)
+        return
+      }
+      if (
+        frame.event === "STATE_DELTA" ||
+        frame.event === "INTERRUPT" ||
+        frame.event === "PERMISSION_UPDATED"
+      ) {
+        if (streamSpaceId) {
+          void spaceActions.loadWorkspace(streamSpaceId)
+        }
+      }
+    },
+    onAccessRevoked: (payload) => {
+      const message =
+        typeof payload.message === "string" && payload.message
+          ? payload.message
+          : "Your access to this Space has changed."
+      setField("bannerError", message)
+    },
+  })
+
   const chatRuntime = useChatRuntime({
     showNebula,
     actorId,
@@ -195,6 +233,7 @@ export function SpaceDesk({
 
   const nebulaV5 = useNebulaV5Runtime({
     enabled: showNebula && !shareToken,
+    pollingEnabled: !sseStream.connected,
     actorId,
     spaceDetail,
     reqOpts,
@@ -215,6 +254,7 @@ export function SpaceDesk({
   )
 
   const { handleJobsDispatched } = useJobPolling({
+    enabled: !sseStream.connected && !shareToken,
     shareToken,
     activeSpaceId,
     reqOpts,
