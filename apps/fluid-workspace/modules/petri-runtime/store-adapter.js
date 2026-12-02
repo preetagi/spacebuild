@@ -837,6 +837,26 @@ export function createPetriStoreAdapter({ pool = null, onLocalNotify = null } = 
     return res.rows.map(mapEventRow);
   }
 
+  async function getLatestEventSeq(spaceId) {
+    if (!usePg) {
+      let maxSeq = 0;
+      for (const e of mem.events) {
+        if (e.spaceId === spaceId && e.eventSeq > maxSeq) {
+          maxSeq = e.eventSeq;
+        }
+      }
+      return maxSeq;
+    }
+
+    const res = await pool.query(
+      `SELECT COALESCE(MAX(event_seq), 0)::bigint AS latest_seq
+       FROM public.space_event_log
+       WHERE space_id = $1`,
+      [spaceId]
+    );
+    return Number(res.rows[0]?.latest_seq ?? 0);
+  }
+
   async function recordUsageMetrics(input) {
     if (!usePg) {
       mem.usageLedger.push({
@@ -1319,6 +1339,7 @@ export function createPetriStoreAdapter({ pool = null, onLocalNotify = null } = 
     mutateBlockCas,
     appendSpaceEvent,
     listSpaceEventsAfter,
+    getLatestEventSeq,
     recordUsageMetrics,
     createConfirmation,
     consumeConfirmation,
