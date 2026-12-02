@@ -1,47 +1,165 @@
-import type { LiteOntologyStore, OntologyConcept, OntologyJoinPath, OntologyMetric, OntologyAction, AnswerabilityResult } from './contracts.js';
+import type {
+  AnswerabilityResult, LiteOntologyStore, OntologyConcept,
+  OntologyJoinPath, OntologyMetric,
+} from './contracts.js';
 
 const rank = { draft: 0, validated: 1, certified: 2 } as const;
-const aliases: Record<string, string[]> = { client: ['customer', 'account'], customer: ['client', 'account'], spend: ['expense', 'cost'], expense: ['spend', 'cost'], revenue: ['sales', 'income'], sales: ['revenue', 'income'], cost: ['expense', 'spend'] };
-const words = (s: string) => s.toLowerCase().match(/[a-z0-9]+/g) ?? [];
-const norm = (s: string) => words(s).join(' ');
+const aliases: Record<string, string[]> = {
+  client: ['customer', 'account'], customer: ['client', 'account'],
+  meal: ['food', 'grocery'], food: ['meal', 'grocery'], grocery: ['food', 'meal'],
+  expense: ['spend', 'cost', 'budget'], spend: ['expense', 'cost'],
+  cost: ['expense', 'spend'], budget: ['expense', 'cost'],
+  revenue: ['sales', 'income'], sales: ['revenue', 'income'],
+};
+
+function stem(word: string): string {
+  if (word.endsWith('ies')) return `${word.slice(0, -3)}y`;
+  if (word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
+  return word;
+}
+
+function words(text: string): string[] {
+  return (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).map(stem);
+}
+
+function expanded(text: string): Set<string> {
+  return new Set(words(text).flatMap(word => [word, ...(aliases[word] ?? [])]));
+}
+
+function matches(label: string, query: Set<string>): boolean {
+  return [...expanded(label)].some(word => word.length > 2 && query.has(word));
+}
+
+function sameName(left: string, right: string): boolean {
+  return words(left).join(' ') === words(right).join(' ');
+}
+
+function quantitativeQuestion(question: string): boolean {
+  return /how much|total|average|sum|cost|price|budget|revenue|spend|expense|sales|income|count|amount/i
+    .test(question);
+}
 
 export function createLiteOntologyEngine(store: LiteOntologyStore) {
   async function graph(tenantId: string, allowed: Set<string>) {
-    const g = await store.getTenantGraph(tenantId);
-    const concepts = g.concepts.filter(c => c.bindings.some(b => allowed.has(b.spaceId)));
-    const ids = new Set(concepts.map(c => c.conceptId));
-    return { concepts, metrics: g.metrics.filter(m => allowed.has(m.spaceId)), joinPaths: g.joinPaths.filter(j => allowed.has(j.fromSpaceId) && allowed.has(j.toSpaceId) && ids.has(j.fromConceptId) && ids.has(j.toConceptId)), actions: g.actions.filter(a => allowed.has(a.spaceId)) };
+    const tenant = await store.getTenantGraph(tenantId);
+    const concepts = tenant.concepts
+      .filter(concept => concept.tenantId === tenantId && concept.bindings.some(binding => allowed.has(binding.spaceId)))
+      .map(concept => ({
+        ...concept,
+        bindings: concept.bindings.filter(binding => allowed.has(binding.spaceId)),
+      }));
+    const ids = new Set(concepts.map(concept => concept.conceptId));
+    return {
+      concepts,
+      metrics: tenant.metrics.filter(metric => metric.tenantId === tenantId && allowed.has(metric.spaceId)),
+      actions: tenant.actions.filter(action => action.tenantId === tenantId && allowed.has(action.spaceId)),
+      joinPaths: tenant.joinPaths.filter(path =>
+        path.tenantId === tenantId && allowed.has(path.fromSpaceId) && allowed.has(path.toSpaceId) &&
+        ids.has(path.fromConceptId) && ids.has(path.toConceptId)),
+    };
   }
-  async function resolveConcepts(queryTerms: string[], allowedSpaceIds: Set<string>, tenantId = '') {
-    const g = await graph(tenantId, allowedSpaceIds), q = queryTerms.flatMap(t => [norm(t), ...(aliases[norm(t)] ?? [])]);
-    return g.concepts.filter(c => [c.canonicalName, ...c.synonyms].some(n => q.some(t => norm(n) === t || norm(n).split(' ').some(w => t === w))));
+
+  async function resolveConcepts(
+    queryTerms: string[], allowedSpaceIds: Set<string>, tenantId = '',
+  ): Promise<OntologyConcept[]> {
+    const visible = await graph(tenantId, allowedSpaceIds);
+    const query = new Set(queryTerms.flatMap(term => [...expanded(term)]));
+    return visible.concepts.filter(concept =>
+      [concept.canonicalName, ...concept.synonyms].some(label => matches(label, query)));
   }
-  async function findJoinPaths(conceptIds: string[], allowedSpaceIds: Set<string>, maxHops = 2, tenantId = '') {
-    const g = await graph(tenantId, allowedSpaceIds), starts = new Set(conceptIds), found = new Map<string, OntologyJoinPath>();
+
+  async function findJoinPaths(
+    conceptIds: string[], allowedSpaceIds: Set<string>, maxHops = 2, tenantId = '',
+  ): Promise<OntologyJoinPath[]> {
+    const visible = await graph(tenantId, allowedSpaceIds);
+    const found = new Map<string, OntologyJoinPath>();
     let frontier = new Set(conceptIds);
+    const ordered = [...visible.joinPaths].sort((a, b) =>
+      rank[b.status] - rank[a.status] || a.linkId.localeCompare(b.linkId));
+
     for (let depth = 0; depth < Math.min(2, maxHops); depth++) {
       const next = new Set<string>();
-      for (const edge of g.joinPaths.filter(e => frontier.has(e.fromConceptId) || frontier.has(e.toConceptId)).sort((a,b) => rank[b.status]-rank[a.status] || a.linkId.localeCompare(b.linkId))) {
-        found.set(edge.linkId, edge); const other = frontier.has(edge.fromConceptId) ? edge.toConceptId : edge.fromConceptId;
-        if (!starts.has(other)) next.add(other);
+      for (const edge of ordered) {
+        const from = frontier.has(edge.fromConceptId);
+        const to = frontier.has(edge.toConceptId);
+        if (!from && !to) continue;
+        found.set(edge.linkId, edge);
+        next.add(from ? edge.toConceptId : edge.fromConceptId);
       }
       frontier = next;
     }
     return [...found.values()];
   }
-  async function certifyMetricChoice(tenantId: string, competingGroupKey: string, chosenMetricId: string) { await store.certifyMetric(tenantId, competingGroupKey, chosenMetricId); }
-  async function checkAnswerable(input: { question: string; tenantId: string; allowedSpaceIds: Set<string>; requiredMetricTerms?: string[]; requiredConceptTerms?: string[] }): Promise<AnswerabilityResult> {
-    const g = await graph(input.tenantId, input.allowedSpaceIds), tokens = words(input.question), terms = [...(input.requiredConceptTerms ?? []), ...tokens];
-    const concepts = g.concepts.filter(c => [c.canonicalName, ...c.synonyms].some(n => { const nwords = words(n); return nwords.some(w => terms.includes(w) || terms.some(t => aliases[t]?.includes(w))); }));
-    const metricTerms = [...(input.requiredMetricTerms ?? []), ...tokens];
-    const metrics = g.metrics.filter(m => metricTerms.some(t => norm(m.canonicalName).includes(norm(t)) || norm(m.competingGroupKey).includes(norm(t))));
-    for (const key of new Set(metrics.map(m => m.competingGroupKey))) { const candidates = metrics.filter(m => m.competingGroupKey === key); if (new Set(candidates.map(m => m.definitionHash)).size > 1 && !candidates.some(m => m.status === 'certified')) return { verdict: 'ambiguous_metric', competingGroupKey: key, candidates, userPrompt: `Which ${candidates[0].canonicalName} definition should I use?` }; }
-    const quantitative = /how much|total|average|sum|cost|price|budget|revenue|spend|expense|sales|income|count|amount/i.test(input.question);
-    if ((!concepts.length && !metrics.length) || (quantitative && concepts.length > 0 && !metrics.length)) return { verdict: 'missing_data', matchedConcepts: concepts, missingTerms: quantitative && concepts.length ? ['a matching measure'] : tokens.filter(t => t.length > 3), suggestion: 'Add a matching measure or connect the relevant records, then try again.' };
-    const paths = await findJoinPaths(concepts.map(c => c.conceptId), input.allowedSpaceIds, 2, input.tenantId);
-    const compact = `Concepts: ${concepts.map(c=>c.canonicalName).join(', ')}. Measures: ${metrics.map(m=>`${m.canonicalName}=${m.formula}`).join('; ')}. Links: ${paths.map(p=>p.relationName).join(', ')}.`.slice(0, 800);
-    return { verdict: 'answerable', matchedConcepts: concepts, joinPaths: paths, metrics, compactSubgraphPrompt: compact };
+
+  async function certifyMetricChoice(
+    tenantId: string, competingGroupKey: string, chosenMetricId: string,
+  ): Promise<void> {
+    await store.certifyMetric(tenantId, competingGroupKey, chosenMetricId);
   }
-  async function resolveObjectAction(tenantId: string, conceptName: string, verb: string, allowedSpaceIds: Set<string>) { const g = await graph(tenantId, allowedSpaceIds); return g.actions.find(a => norm(a.targetConceptName) === norm(conceptName) && norm(a.actionKey).includes(norm(verb))) ?? null; }
+
+  async function checkAnswerable(input: {
+    question: string;
+    tenantId: string;
+    allowedSpaceIds: Set<string>;
+    requiredMetricTerms?: string[];
+    requiredConceptTerms?: string[];
+  }): Promise<AnswerabilityResult> {
+    const visible = await graph(input.tenantId, input.allowedSpaceIds);
+    const conceptQuery = new Set(
+      [input.question, ...(input.requiredConceptTerms ?? [])].flatMap(term => [...expanded(term)]),
+    );
+    const metricQuery = new Set(
+      [input.question, ...(input.requiredMetricTerms ?? [])].flatMap(term => [...expanded(term)]),
+    );
+    const concepts = visible.concepts.filter(concept =>
+      [concept.canonicalName, ...concept.synonyms].some(label => matches(label, conceptQuery)));
+    const matchedMetrics = visible.metrics.filter(metric =>
+      matches(metric.canonicalName, metricQuery) ||
+      matches(metric.competingGroupKey, metricQuery) ||
+      (quantitativeQuestion(input.question) && matches(metric.entityId, metricQuery)));
+
+    for (const key of new Set(matchedMetrics.map(metric => metric.competingGroupKey))) {
+      const candidates = matchedMetrics.filter(metric => metric.competingGroupKey === key);
+      const distinct = new Set(candidates.map(metric => metric.definitionHash));
+      if (distinct.size > 1 && !candidates.some(metric => metric.status === 'certified')) {
+        return {
+          verdict: 'ambiguous_metric', competingGroupKey: key, candidates,
+          userPrompt: `Which ${candidates[0].canonicalName} definition should I use?`,
+        };
+      }
+    }
+
+    const quantitative = quantitativeQuestion(input.question);
+    if ((!concepts.length && !matchedMetrics.length) || (quantitative && !matchedMetrics.length)) {
+      return {
+        verdict: 'missing_data', matchedConcepts: concepts,
+        missingTerms: quantitative ? ['a matching measure'] : words(input.question).filter(word => word.length > 3),
+        suggestion: 'Add a matching measure or connect the relevant records, then try again.',
+      };
+    }
+
+    const metrics: OntologyMetric[] = matchedMetrics.filter(metric => {
+      const group = matchedMetrics.filter(candidate => candidate.competingGroupKey === metric.competingGroupKey);
+      return !group.some(candidate => candidate.status === 'certified') || metric.status === 'certified';
+    });
+    const joinPaths = await findJoinPaths(
+      concepts.map(concept => concept.conceptId), input.allowedSpaceIds, 2, input.tenantId,
+    );
+    const compactSubgraphPrompt = [
+      `Concepts: ${concepts.map(concept => concept.canonicalName).join(', ')}`,
+      `Measures: ${metrics.map(metric => `${metric.canonicalName}=${metric.formula}`).join('; ')}`,
+      `Links: ${joinPaths.map(path => path.relationName).join(', ')}`,
+    ].join('. ').slice(0, 800);
+    return { verdict: 'answerable', matchedConcepts: concepts, joinPaths, metrics, compactSubgraphPrompt };
+  }
+
+  async function resolveObjectAction(
+    tenantId: string, conceptName: string, verb: string, allowedSpaceIds: Set<string>,
+  ) {
+    const visible = await graph(tenantId, allowedSpaceIds);
+    return visible.actions.find(action =>
+      sameName(action.targetConceptName, conceptName) && matches(action.actionKey, expanded(verb))) ?? null;
+  }
+
   return { resolveConcepts, findJoinPaths, certifyMetricChoice, checkAnswerable, resolveObjectAction };
 }

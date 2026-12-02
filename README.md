@@ -858,3 +858,11 @@ The workspace includes a twenty-task contract benchmark and a browser acceptance
 
 
 The resource-backed personal assistant APIs and Today/Weekly Review implementation are documented in [the operating guide](docs/architecture/RESOURCE_IMPLEMENTATION.md); the old `/assistant` screen redirects to the current React workspace. The service uses PostgreSQL resources, declarative applet contracts, explicit import and shared collection grants. See [acceptance and remaining scope](docs/strategy/RESOURCE_ACCEPTANCE.md) for measured evidence and enterprise/provider limits.
+
+### Lite ontology package (ONT-01)
+
+`@space-mango/lite-ontology` profiles `SpaceDocumentV3` entity, field, query, and action maps with `ingestSpaceProfile({ tenantId, spaceId, document, recordsByEntity }, store)`. Records may be flat objects or `{ id, values }` envelopes. The package creates entity and field concepts, column profiles, query and formula metrics, explicit relation links, and candidate cross-Space links from matching field names. IDs are deterministic for the same tenant, Space, and definition. A store is required to discover links to previously ingested Spaces.
+
+`createLiteOntologyEngine(store)` filters concepts, links, metrics, and actions by `allowedSpaceIds` on every read. Competing measure definitions require a certified choice before answering. `exportPortableOntologyYaml(graph)` emits OSI YAML; `importPortableOntologyYaml(text, tenantId)` accepts that emitted YAML or JSON, validates each item with Zod, and assigns the requested tenant. The YAML parser accepts the package's emitted subset, not arbitrary YAML syntax. Name-based cross-Space links are candidates and need confirmation before use for consequential decisions.
+
+Build the spec and ontology packages before running the real-document integration check: `./node_modules/.bin/tsc -p packages/space-spec/tsconfig.json && ./node_modules/.bin/tsc -p packages/lite-ontology/tsconfig.json && node --test tests/v53-lite-ontology.test.js`.
