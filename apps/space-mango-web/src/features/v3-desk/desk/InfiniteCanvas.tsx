@@ -16,8 +16,8 @@ export type InfiniteCanvasProps = {
 }
 
 const DEFAULT_CARD_WIDTH = 520
-const CARD_GAP_X = 560
-const CARD_GAP_Y = 460
+const CARD_GAP_X = 580
+const CARD_GAP_Y = 680
 
 function loadStoredPositions(spaceId: string): Record<string, CardPosition> {
   if (typeof window === "undefined") return {}

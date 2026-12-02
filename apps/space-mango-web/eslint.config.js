@@ -28,7 +28,6 @@ export default defineConfig([
     ignores: [
       'src/features/v3-desk/SpaceDesk.tsx',
       'src/features/v3-desk/BlockRenderer.tsx',
-      'src/features/task-workspace/TaskWorkspace.tsx',
       'src/features/v3-desk/RowDetailDrawer.tsx',
     ],
     rules: {

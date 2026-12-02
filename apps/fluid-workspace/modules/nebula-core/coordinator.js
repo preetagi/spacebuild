@@ -143,13 +143,14 @@ export function classifyUserIntent({ promptText, spaceId = null, existingSpaces 
     /\b(make (?:this|the|my)?\s*(?:app|space|workspace|cards?|it)\s+(?:better|richer|smarter|more useful|nicer|cleaner)|improve (?:this|the|my)?\s*(?:app|space|workspace|cards?|it)|enhance (?:this|the|my)?\s*(?:app|space|workspace|it)|upgrade (?:this|the|my)?\s*(?:app|space|workspace|it)|redesign (?:this|the|my)?\s*(?:app|space|workspace|it)|polish (?:this|the|my)?\s*(?:app|space|workspace)|expand (?:this|the|my)?\s*(?:app|space|workspace)|add (?:more|better|new) (?:cards?|views?|charts?|sections?|features?))\b/.test(
       lower,
     );
-  if (
-    spaceId &&
-    (isSpaceImprovementRequest ||
-      /\b(add (?:a )?(?:new )?(column|field|view|chart|card|tab|section|timer|map|calendar|gantt|kanban|board|gallery|timeline|checklist)|upgrade (this |my )?(space|app)|change (its |the )?structure|rename (this )?(space|app))\b/.test(
-        lower,
-      ))
-  ) {
+  const isStructuralAddition =
+    /\badd\s+(?:a\s+|an\s+|the\s+)?(?:new\s+)?(?:[a-z0-9_-]+\s+){0,4}(?:column|field|view|chart|card|tab|section|timer|map|calendar|gantt|kanban|board|gallery|timeline|checklist|tracker|form|table|playbook|dashboard|widget)\b/.test(
+      lower,
+    ) ||
+    /\b(upgrade (?:this |my )?(?:space|app)|change (?:its |the )?structure|rename (?:this )?(?:space|app))\b/.test(
+      lower,
+    );
+  if (spaceId && (isSpaceImprovementRequest || isStructuralAddition)) {
     return {
       intent: 'edit',
       subAction: 'upgrade_space_structure',

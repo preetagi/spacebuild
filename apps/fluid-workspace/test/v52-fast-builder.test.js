@@ -662,3 +662,60 @@ test('FB-02 Bonus: widget-synthesizer uses Gemini-primary failover (zero hardcod
   assert.equal(geminiCalled, true, 'synthesizeCustomWidget must call Gemini when Gemini is primary');
   assert.ok(widget.html.includes('window.__spaceMango.ready'));
 });
+
+test('v5.3.1 Regression: "Add a budget tracker card" routes to structural edit, not add_record', async () => {
+  const { classifyUserIntent } = await import('../modules/nebula-core/coordinator.js');
+  const spaces = [{ spaceId: 'spc_kyoto', name: 'Weekend trip to Kyoto' }];
+
+  const structural = classifyUserIntent({
+    promptText: 'Add a budget tracker card',
+    spaceId: 'spc_kyoto',
+    existingSpaces: spaces,
+  });
+  assert.equal(structural.intent, 'edit');
+  assert.equal(structural.subAction, 'upgrade_space_structure');
+
+  const recordAdd = classifyUserIntent({
+    promptText: 'Add milk to groceries',
+    spaceId: 'spc_kyoto',
+    existingSpaces: spaces,
+  });
+  assert.equal(recordAdd.intent, 'operate');
+  assert.equal(recordAdd.subAction, 'add_record');
+});
+
+test('v5.3.1 Regression: normalizeSynthesizedDocument eliminates field_1 headers and repetitive starter rows', () => {
+  const doc = normalizeSynthesizedDocument({
+    format: 'space-mango-document',
+    version: '4.0',
+    name: 'Weekend trip to Kyoto',
+    entities: {
+      ent_places: {
+        slug: 'places',
+        label: 'Places to Visit',
+        fields: [
+          { label: 'Place Name', type: 'string', required: true },
+          { id: 'field_2', type: 'string' },
+          { label: 'District', type: 'string' },
+          { label: 'Estimated Cost', type: 'currency' },
+        ],
+      },
+    },
+    cards: [{ id: 'crd_places', title: 'Places to Visit', views: [] }],
+  });
+
+  const fields = doc.entities.ent_places.fields;
+  const labels = Object.values(fields).map((f) => f.label);
+  assert.ok(labels.every((l) => !/^field_\d+$/i.test(l)), `Found raw field_N label: ${JSON.stringify(labels)}`);
+  assert.ok(labels.includes('Place Name'), `Expected Place Name label, got ${JSON.stringify(labels)}`);
+  assert.ok(labels.includes('District'), `Expected District label, got ${JSON.stringify(labels)}`);
+
+  const seedRows = doc.seedRecords?.ent_places || [];
+  assert.ok(seedRows.length >= 2, 'Expected starter seed rows');
+  const firstRowStrings = Object.values(seedRows[0]).filter((v) => typeof v === 'string');
+  assert.equal(
+    new Set(firstRowStrings).size,
+    firstRowStrings.length,
+    `Starter row must not repeat identical text across columns: ${JSON.stringify(seedRows[0])}`,
+  );
+});

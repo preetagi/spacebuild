@@ -338,3 +338,21 @@
 | `v5.3.0` Lazy-Split Desk (`155.35 KB` gzip) + Zero-Touch Auto-Ontology (`v53-auto-ontology-desk.png`) |
 |---|
 | ![v5.3 Auto-Ontology Desk](docs/assets/qa/v53-auto-ontology-desk.png) |
+
+---
+
+## Entry #13 — `v5.3.1` Legacy V2 UI Removal + 5 Live Desk & Fallback-Builder Fixes (`2026-12-03`)
+
+- **Scope:** Removed legacy V2 frontend (`apps/space-mango-web/src/features/task-workspace/`, `?v2=1` routing in `App.tsx`, legacy V2 tests) and fixed 5 live UI/builder bugs identified during local Chromium inspection (`InfiniteCanvas.tsx`, `v3-desk.css`, `LivingDocCard.tsx`, `coordinator.js`, `builder.js`).
+- **Automated Verification:**
+  - `npm run build` (`build:core` + `tsc -b && vite build`): **PASS** (`0` errors, `3,371` modules).
+  - `node scripts/check-bundle-budget.js`: **PASS** — **`153.09 KB <= 220.00 KB` gzip** (`69.6%` of budget; `0 KB` legacy `TaskWorkspace`/`AppGallery`, `recharts`, `tiptap`, `tanstack` in initial Desk JS).
+  - `npm test`: **103/103 PASS**.
+  - `node --test apps/fluid-workspace/test/v52-fast-builder.test.js apps/fluid-workspace/test/nebula-assistant-t1-t22.test.js apps/fluid-workspace/test/v53-scale-ontology.test.js`: **15/15 PASS** (including 2 new `v5.3.1` regression tests for `"Add a budget tracker card"` structural intent routing and zero `field_1` / non-repetitive starter rows).
+  - `node scripts/run-evals.js --mode=offline`: **97/97 PASS** (`routing_acc: 1`, `jargon_hits: 0`).
+- **Live Local Browser QA (`http://127.0.0.1:3000/app`, `1440×900` Headless Chromium):**
+  - `?v2=1` renders modern SpaceDesk (`hasLegacyV2: 0`).
+  - `0` console errors, `0` failed HTTP requests, `0` banned internal jargon, `0` `field_1` headers, `0` raw `**bold**` asterisks, `0` card overlaps, `0` HUD/Nebula bar overlaps, single-line table toolbar (`Search`, `Standard`, `List`, `Scan`, `CSV`).
+  - Visual screenshot verified via `read_file`:
+
+![v5.3.1 Clean Desk QA](docs/assets/qa/v531_clean_desk_qa.png)

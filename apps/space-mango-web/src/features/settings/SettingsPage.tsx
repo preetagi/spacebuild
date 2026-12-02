@@ -5,7 +5,7 @@ import {
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { hostRequest, HostApiError } from "@/features/task-workspace/api"
+import { hostRequest, HostApiError } from "@/auth/client"
 import "./settings.css"
 
 type Page = "general" | "connectors" | "privacy"

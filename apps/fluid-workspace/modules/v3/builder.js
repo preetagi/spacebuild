@@ -336,42 +336,80 @@ function enrichEntityWorkspace({ eid, cardTitle, ent, queries, attachedDocId = n
 function buildStarterRowsForEntity(eid, ent) {
   const fields = Object.entries(ent?.fields || {});
   if (!fields.length) return [];
-  const samples = ['Priority Item', 'Scheduled Step', 'Completed Milestone'];
+  const entityLabel = String(ent?.label || ent?.slug || 'Item')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b(items?|entries|records|list|tracker)\b/gi, '')
+    .trim();
+  const baseName = entityLabel ? entityLabel.slice(0, 24) : 'Item';
+  const primarySamples = [`${baseName} #1`, `${baseName} #2`, `${baseName} #3`];
   const now = new Date();
-  const today = now.toISOString().slice(0, 10);
   const nowDt = now.toISOString();
-  return samples.map((label, idx) => {
+  const dateForIdx = (idx) => {
+    const d = new Date(now.getTime() + idx * 86400_000);
+    return d.toISOString().slice(0, 10);
+  };
+  let textColCount = 0;
+  return primarySamples.map((primaryLabel, idx) => {
     const row = {};
+    let seenPrimaryString = false;
     for (const [fid, f] of fields) {
+      const keyHint = `${f.slug || ''} ${f.label || ''}`.toLowerCase();
       if (Array.isArray(f.options) && f.options.length > 0) {
         row[fid] = f.options[idx % f.options.length];
       } else if (f.type === 'currency') {
-        row[fid] = (idx + 1) * 150;
+        row[fid] = [120, 240, 85][idx % 3];
       } else if (f.type === 'rating') {
         const maxR = Number.isFinite(f.maxRating) && f.maxRating > 0 ? f.maxRating : 5;
         row[fid] = Math.min(maxR, 3 + (idx % 3));
       } else if (f.type === 'progress') {
-        row[fid] = Math.min(100, (idx + 1) * 30);
+        row[fid] = [30, 65, 100][idx % 3];
       } else if (f.type === 'number') {
-        row[fid] = (idx + 1) * 250;
+        row[fid] = [2, 4, 1][idx % 3];
       } else if (f.type === 'date') {
-        row[fid] = today;
+        row[fid] = dateForIdx(idx);
       } else if (f.type === 'datetime') {
         row[fid] = nowDt;
       } else if (f.type === 'boolean') {
         row[fid] = idx === 2;
       } else if (f.type === 'tags') {
-        row[fid] = idx === 0 ? ['Priority'] : idx === 1 ? ['Scheduled'] : ['Done'];
+        row[fid] = idx === 0 ? ['Must-do'] : idx === 1 ? ['Planned'] : ['Confirmed'];
       } else if (f.type === 'email') {
-        row[fid] = 'team@example.com';
+        row[fid] = ['alex@example.com', 'sam@example.com', 'jordan@example.com'][idx % 3];
       } else if (f.type === 'url') {
         row[fid] = 'https://example.com';
       } else if (f.type === 'image') {
         continue;
-      } else if (f.type === 'textarea' || /note|comment|detail/i.test(f.slug || f.label || '')) {
-        row[fid] = idx === 0 ? 'Edit or click status badge to update' : 'Starter example entry';
+      } else if (f.type === 'textarea' || /note|comment|detail|summary|desc/i.test(keyHint)) {
+        row[fid] = [
+          'Click any cell to customize or add details',
+          'Update status or dates as plans evolve',
+          'Confirmed and ready to go',
+        ][idx % 3];
+      } else if (!seenPrimaryString && (f.required || /title|name|item|place|task|meal|expense|activity|stop/i.test(keyHint))) {
+        seenPrimaryString = true;
+        row[fid] = primaryLabel;
+      } else if (/day|week|phase|stage/i.test(keyHint)) {
+        row[fid] = `Day ${idx + 1}`;
+      } else if (/date|due|when/i.test(keyHint)) {
+        row[fid] = dateForIdx(idx);
+      } else if (/amount|cost|price|budget|fee|total/i.test(keyHint)) {
+        row[fid] = ['$120', '$240', '$85'][idx % 3];
+      } else if (/time|slot|hour|schedule/i.test(keyHint)) {
+        row[fid] = ['09:30 AM', '01:30 PM', '06:30 PM'][idx % 3];
+      } else if (/area|district|neighborhood|location|city|address|venue|place/i.test(keyHint)) {
+        row[fid] = ['Central', 'Historic Quarter', 'Riverside'][idx % 3];
+      } else if (/owner|assignee|person|contact|who|member|guest/i.test(keyHint)) {
+        row[fid] = ['Alex', 'Sam', 'Jordan'][idx % 3];
+      } else if (/category|type|group|kind|section/i.test(keyHint)) {
+        row[fid] = ['Highlight', 'Essential', 'Optional'][idx % 3];
+      } else if (/priority|level|tier/i.test(keyHint)) {
+        row[fid] = ['High', 'Medium', 'Low'][idx % 3];
+      } else if (!seenPrimaryString) {
+        seenPrimaryString = true;
+        row[fid] = primaryLabel;
       } else {
-        row[fid] = `${label} (${idx + 1})`;
+        textColCount += 1;
+        row[fid] = ['Core', 'Scheduled', 'Confirmed'][(idx + textColCount) % 3];
       }
     }
     return row;
@@ -732,12 +770,35 @@ function normalizeFieldType(rawType) {
   return 'string';
 }
 
-function normalizeFieldDefinition(rawField, slug) {
+const SEMANTIC_FALLBACK_SLUGS = ['title', 'category', 'status', 'target_date', 'amount', 'notes'];
+
+function humanizeFieldLabel(slug, idx = 0) {
+  const clean = String(slug || '').replace(/^fld_/, '').trim();
+  if (!clean || /^field_\d+$/i.test(clean)) {
+    const fallbackSlug = SEMANTIC_FALLBACK_SLUGS[idx] || `detail_${idx + 1}`;
+    return fallbackSlug
+      .split('_')
+      .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
+      .join(' ');
+  }
+  return clean
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function normalizeFieldDefinition(rawField, slug, idx = 0) {
   const type = normalizeFieldType(rawField.type);
+  const rawLabel = String(rawField.label || rawField.name || '').trim();
+  const label =
+    rawLabel && !/^field_\d+$/i.test(rawLabel)
+      ? rawLabel
+      : humanizeFieldLabel(slug, idx);
   const def = {
     slug,
     type,
-    label: String(rawField.label || rawField.name || slug).trim() || slug,
+    label,
   };
   if (rawField.required) def.required = true;
   if (Array.isArray(rawField.options) && rawField.options.length > 0) {
@@ -773,18 +834,38 @@ function normalizeFieldDefinition(rawField, slug) {
 function normalizeFieldsMap(rawFields) {
   const out = {};
   if (Array.isArray(rawFields)) {
-    rawFields.forEach((f, idx) => {
+    rawFields.forEach((rawItem, idx) => {
+      const f = typeof rawItem === 'string' ? { label: rawItem, type: 'string' } : rawItem;
       if (!f || typeof f !== 'object') return;
-      const slug = String(f.slug || f.name || f.id || `field_${idx + 1}`).toLowerCase().replace(/[^a-z0-9_]+/g, '_');
-      const fid = f.id && String(f.id).startsWith('fld_') ? String(f.id) : `fld_${slug}`;
-      out[fid] = normalizeFieldDefinition(f, slug);
+      const rawKey = f.slug || f.name || f.label || (f.id ? String(f.id).replace(/^fld_/, '') : '');
+      let slug = String(rawKey || SEMANTIC_FALLBACK_SLUGS[idx] || `detail_${idx + 1}`)
+        .toLowerCase()
+        .replace(/[^a-z0-9_]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+      if (!slug || /^field_\d+$/.test(slug)) {
+        slug = SEMANTIC_FALLBACK_SLUGS[idx] || `detail_${idx + 1}`;
+      }
+      const fid =
+        f.id && String(f.id).startsWith('fld_') && !/^fld_field_\d+$/.test(String(f.id))
+          ? String(f.id)
+          : `fld_${slug}`;
+      out[fid] = normalizeFieldDefinition(f, slug, idx);
     });
   } else if (rawFields && typeof rawFields === 'object') {
+    let idx = 0;
     for (const [k, v] of Object.entries(rawFields)) {
       if (!v || typeof v !== 'object') continue;
-      const slug = String(v.slug || v.name || k.replace(/^fld_/, '')).toLowerCase().replace(/[^a-z0-9_]+/g, '_');
-      const fid = k.startsWith('fld_') ? k : `fld_${slug}`;
-      out[fid] = normalizeFieldDefinition(v, slug);
+      const rawKey = v.slug || v.name || v.label || k.replace(/^fld_/, '');
+      let slug = String(rawKey || SEMANTIC_FALLBACK_SLUGS[idx] || `detail_${idx + 1}`)
+        .toLowerCase()
+        .replace(/[^a-z0-9_]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+      if (!slug || /^field_\d+$/.test(slug)) {
+        slug = SEMANTIC_FALLBACK_SLUGS[idx] || `detail_${idx + 1}`;
+      }
+      const fid = k.startsWith('fld_') && !/^fld_field_\d+$/.test(k) ? k : `fld_${slug}`;
+      out[fid] = normalizeFieldDefinition(v, slug, idx);
+      idx += 1;
     }
   }
   if (Object.keys(out).length === 0) {

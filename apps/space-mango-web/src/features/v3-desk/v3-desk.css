@@ -975,16 +975,21 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .v3-table-controls {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   min-width: 0;
   max-width: 100%;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+
+.v3-table-controls > button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .v3-search-box {
@@ -1008,7 +1013,7 @@
 }
 
 .v3-table-controls .v3-search-box {
-  flex: 1 1 10rem;
+  flex: 1 1 7.5rem;
   min-width: 0;
 }
 
@@ -1474,6 +1479,14 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  transition: left 220ms var(--v3-ease), width 220ms var(--v3-ease);
+}
+
+@media (min-width: 901px) {
+  .v3-desk--chat-open .v3-nebula-dock {
+    left: calc((100vw - min(40vw, 480px)) / 2);
+    width: min(560px, calc(100vw - min(40vw, 480px) - 36px));
+  }
 }
 
 .v3-nebula-status-row {
@@ -4579,8 +4592,8 @@ button.v3-status-pill:hover {
 .v3-infinite-canvas {
   position: relative;
   width: 100%;
-  height: calc(100vh - 140px);
-  min-height: 540px;
+  height: calc(100vh - 220px);
+  min-height: 460px;
   overflow: hidden;
   border-radius: 18px;
   border: 1px solid var(--sm-border, #e5dfd5);

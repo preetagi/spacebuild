@@ -159,6 +159,32 @@ const SpaceEmbedNode = Node.create({
   },
 })
 
+function parseInlineMarkdownToProseMirror(text: string): Array<Record<string, unknown>> {
+  const input = String(text || "")
+  if (!input) return []
+  const nodes: Array<Record<string, unknown>> = []
+  const tokenRe = /(\*\*([^*\n]+)\*\*|__([^_\n]+)__|`([^`\n]+)`|\*([^*\n]+)\*)/g
+  let lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = tokenRe.exec(input)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push({ type: "text", text: input.slice(lastIndex, match.index) })
+    }
+    if (match[2] || match[3]) {
+      nodes.push({ type: "text", text: match[2] || match[3], marks: [{ type: "bold" }] })
+    } else if (match[4]) {
+      nodes.push({ type: "text", text: match[4], marks: [{ type: "code" }] })
+    } else if (match[5]) {
+      nodes.push({ type: "text", text: match[5], marks: [{ type: "italic" }] })
+    }
+    lastIndex = tokenRe.lastIndex
+  }
+  if (lastIndex < input.length) {
+    nodes.push({ type: "text", text: input.slice(lastIndex) })
+  }
+  return nodes.length > 0 ? nodes : [{ type: "text", text: input }]
+}
+
 function markdownToProseMirrorDoc(markdown: string, fallbackTitle: string): Record<string, unknown> {
   const lines = String(markdown || "").split(/\r?\n/)
   const content: Array<Record<string, unknown>> = []
@@ -183,7 +209,7 @@ function markdownToProseMirrorDoc(markdown: string, fallbackTitle: string): Reco
       content.push({
         type: "heading",
         attrs: { level: Math.min(3, hMatch[1].length) },
-        content: [{ type: "text", text: hMatch[2].trim() }],
+        content: parseInlineMarkdownToProseMirror(hMatch[2].trim()),
       })
       continue
     }
@@ -192,7 +218,7 @@ function markdownToProseMirrorDoc(markdown: string, fallbackTitle: string): Reco
       taskItems.push({
         type: "taskItem",
         attrs: { checked: tMatch[1].toLowerCase() === "x" },
-        content: [{ type: "paragraph", content: [{ type: "text", text: tMatch[2].trim() }] }],
+        content: [{ type: "paragraph", content: parseInlineMarkdownToProseMirror(tMatch[2].trim()) }],
       })
       continue
     }
@@ -200,7 +226,7 @@ function markdownToProseMirrorDoc(markdown: string, fallbackTitle: string): Reco
     const cleanText = line.replace(/^[-*]\s+/, "")
     content.push({
       type: "paragraph",
-      content: [{ type: "text", text: cleanText }],
+      content: parseInlineMarkdownToProseMirror(cleanText),
     })
   }
   flushTasks()
@@ -236,7 +262,7 @@ function normalizeDocJsonForTiptap(
         }
         return ""
       })
-      if (extractedLines.some((ln) => /^(#{1,3}\s+|[-*]\s+\[[ xX]\]\s+)/.test(ln.trim()))) {
+      if (extractedLines.some((ln) => /^(#{1,3}\s+|[-*]\s+\[[ xX]\]\s+)|\*\*[^*\n]+\*\*/.test(ln.trim()))) {
         return markdownToProseMirrorDoc(
           markdownCache || extractedLines.join("\n"),
           fallbackTitle,
@@ -248,7 +274,19 @@ function normalizeDocJsonForTiptap(
         return { type: "spaceEmbed", attrs: { restricted: true, reason: node.reason || "Restricted element" } }
       }
       if (typeof node.text === "string" && !node.content && node.type === "paragraph") {
-        return { type: "paragraph", content: node.text ? [{ type: "text", text: node.text }] : [] }
+        return { type: "paragraph", content: node.text ? parseInlineMarkdownToProseMirror(node.text) : [] }
+      }
+      if (
+        (node.type === "paragraph" || node.type === "heading") &&
+        Array.isArray(node.content) &&
+        (node.content as Array<Record<string, unknown>>).every(
+          (c) => c.type === "text" && typeof c.text === "string" && !Array.isArray(c.marks),
+        )
+      ) {
+        const joined = (node.content as Array<Record<string, unknown>>).map((c) => String(c.text || "")).join("")
+        if (/\*\*[^*\n]+\*\*|`[^`\n]+`/.test(joined)) {
+          return { ...node, content: parseInlineMarkdownToProseMirror(joined) }
+        }
       }
       return node
     })
@@ -259,17 +297,17 @@ function normalizeDocJsonForTiptap(
     const out: Array<Record<string, unknown>> = []
     for (const b of legacy) {
       if (b.type === "heading") {
-        out.push({ type: "heading", attrs: { level: Number(b.level) || 2 }, content: [{ type: "text", text: String(b.text || "") }] })
+        out.push({ type: "heading", attrs: { level: Number(b.level) || 2 }, content: parseInlineMarkdownToProseMirror(String(b.text || "")) })
       } else if (b.type === "todo") {
         out.push({
           type: "taskList",
-          content: [{ type: "taskItem", attrs: { checked: Boolean(b.checked) }, content: [{ type: "paragraph", content: [{ type: "text", text: String(b.text || "") }] }] }],
+          content: [{ type: "taskItem", attrs: { checked: Boolean(b.checked) }, content: [{ type: "paragraph", content: parseInlineMarkdownToProseMirror(String(b.text || "")) }] }],
         })
       } else if (b.type === "embed" && b.embedSpec && typeof b.embedSpec === "object") {
         const spec = b.embedSpec as SpaceEmbedBlockSpec
         out.push({ type: "spaceEmbed", attrs: spec.props })
       } else if (typeof b.text === "string") {
-        out.push({ type: "paragraph", content: b.text ? [{ type: "text", text: b.text }] : [] })
+        out.push({ type: "paragraph", content: b.text ? parseInlineMarkdownToProseMirror(b.text) : [] })
       }
     }
     if (out.length > 0) return { type: "doc", content: out }

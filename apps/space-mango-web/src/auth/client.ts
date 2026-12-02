@@ -65,3 +65,37 @@ export async function authenticatedFetch(
   }
   return response
 }
+
+export class HostApiError extends Error {
+  status: number
+  payload: Record<string, unknown>
+
+  constructor(message: string, status: number, payload: Record<string, unknown>) {
+    super(message)
+    this.name = "HostApiError"
+    this.status = status
+    this.payload = payload
+  }
+}
+
+export async function hostRequest<T>(path: string, options: {
+  method?: "GET" | "POST" | "PUT" | "DELETE"
+  body?: unknown
+  signal?: AbortSignal
+} = {}): Promise<T> {
+  const response = await authenticatedFetch(`/api${path}`, {
+    method: options.method || "GET",
+    headers: options.body === undefined ? undefined : { "content-type": "application/json" },
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: options.signal,
+    credentials: "same-origin",
+  })
+  const payload = await response.json().catch(() => ({})) as Record<string, unknown>
+  if (!response.ok) {
+    const detail = [payload.error, ...(Array.isArray(payload.issues) ? payload.issues : [])]
+      .filter((value): value is string => typeof value === "string")
+      .join(" ")
+    throw new HostApiError(detail || "The workspace could not complete that request.", response.status, payload)
+  }
+  return payload as T
+}
