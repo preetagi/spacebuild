@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { createCloudSqlDedicatedClient, isCloudSqlConfigured } from '../../../../dist/db/index.js';
 import {
   CatalogOntologyProvider,
   DefaultEntitlementGate,
@@ -69,43 +70,98 @@ function isSpaceForbiddenError(err) {
  * Bridges `apps/fluid-workspace` Space membership and Card permissions (`spaceStore`)
  * into `PetriStoreAdapter` so `PostgresRebacAuthzProvider` reflects live Space ACLs.
  */
-function createBridgedPetriStore({ baseStore, spaceStore }) {
+function createBridgedPetriStore({ baseStore, spaceStore, pool = null }) {
   if (!spaceStore || typeof spaceStore.getSpace !== 'function') {
     return baseStore;
   }
 
   const lastActorBySpaceRole = new Map();
+  const aclCache = new Map();
+  const aclGenerations = new Map();
+  const ACL_TTL_MS = 2000;
+  function cacheGet(key) {
+    const hit = aclCache.get(key);
+    if (!hit) return undefined;
+    if (hit.expiresAt <= Date.now()) {
+      aclCache.delete(key);
+      return undefined;
+    }
+    aclCache.delete(key);
+    aclCache.set(key, hit);
+    return hit.value;
+  }
+
+  function cacheSet(key, value) {
+    aclCache.delete(key);
+    aclCache.set(key, { value, expiresAt: Date.now() + ACL_TTL_MS });
+    while (aclCache.size > 2000) aclCache.delete(aclCache.keys().next().value);
+    return value;
+  }
+
+  async function cacheLoad(key, loader) {
+    const cached = cacheGet(key);
+    if (cached !== undefined) return cached;
+    const spaceId = key.split('::', 1)[0];
+    const generation = aclGenerations.get(spaceId) || 0;
+    const pending = Promise.resolve().then(loader);
+    cacheSet(key, pending);
+    try {
+      const value = await pending;
+      if ((aclGenerations.get(spaceId) || 0) === generation) cacheSet(key, value);
+      return value;
+    } catch (err) {
+      aclCache.delete(key);
+      throw err;
+    }
+  }
+
+  function invalidateAcl(spaceId) {
+    aclGenerations.delete(spaceId);
+    aclGenerations.set(spaceId, (aclGenerations.get(spaceId) || 0) + 1);
+    while (aclGenerations.size > 2000) aclGenerations.delete(aclGenerations.keys().next().value);
+    for (const key of aclCache.keys()) {
+      if (key.startsWith(`${spaceId}::`)) aclCache.delete(key);
+    }
+  }
   const lastOwnerBySpace = new Map();
   const unsyncedCardPerms = new Map();
 
   async function getSpaceMembership({ spaceId, userId }) {
-    try {
-      const space = await spaceStore.getSpace({ id: userId }, spaceId);
-      if (space && space.role) {
-        lastActorBySpaceRole.set(`${spaceId}::${space.role}`, userId);
-        if (space.role === 'owner') {
-          lastOwnerBySpace.set(spaceId, userId);
+    const key = `${spaceId}::member::${userId}`;
+    return cacheLoad(key, async () => {
+      if (pool?.query) {
+        const { rows } = await pool.query(`SELECT COALESCE(m.role, CASE WHEN s.owner_user_id = $2 THEN 'owner' END) AS role FROM public.spaces s LEFT JOIN public.space_members m ON m.space_id = s.id AND m.user_id = $2 WHERE s.id = $1 LIMIT 1`, [spaceId, userId]);
+        const role = rows[0]?.role;
+        return role ? { role } : null;
+      }
+      try {
+        if (typeof spaceStore.getLightweightSpaceAcl === 'function') {
+          const acl = await spaceStore.getLightweightSpaceAcl({ spaceId, userId });
+          return acl?.role ? { role: acl.role } : null;
         }
-        return { role: space.role };
+        const space = await spaceStore.getSpace({ id: userId }, spaceId);
+        if (space?.role) {
+          lastActorBySpaceRole.set(`${spaceId}::${space.role}`, userId);
+          if (space.role === 'owner') lastOwnerBySpace.set(spaceId, userId);
+          return { role: space.role };
+        }
+      } catch (err) {
+        if (isSpaceForbiddenError(err)) return null;
+        if (!isSpaceNotFoundError(err)) throw err;
       }
-    } catch (err) {
-      if (isSpaceForbiddenError(err)) {
-        return null;
-      }
-      if (!isSpaceNotFoundError(err)) {
-        throw err;
-      }
-    }
-    return baseStore.getSpaceMembership({ spaceId, userId });
+      return baseStore.getSpaceMembership({ spaceId, userId });
+    });
   }
 
   async function setSpaceMember({ spaceId, userId, role, invitedBy = null }) {
+    invalidateAcl(spaceId);
     await baseStore.setSpaceMember({ spaceId, userId, role, invitedBy });
     const ownerId = invitedBy || lastOwnerBySpace.get(spaceId);
     if (!ownerId) return;
     try {
       if (role === 'none' || role === null) {
         await spaceStore.removeMember?.({ id: ownerId }, spaceId, userId);
+        invalidateAcl(spaceId);
       } else {
         try {
           await spaceStore.updateMemberRole?.({ id: ownerId }, spaceId, userId, { role });
@@ -113,60 +169,53 @@ function createBridgedPetriStore({ baseStore, spaceStore }) {
           await spaceStore.addMember?.({ id: ownerId }, spaceId, { userId, role });
         }
       }
+      invalidateAcl(spaceId);
     } catch {
       // spaceStore may not manage synthetic test spaces or actor may not be owner
     }
   }
 
   async function listCardPermissions({ spaceId, role }) {
-    const ownerId = lastOwnerBySpace.get(spaceId);
-    const roleActorId = lastActorBySpaceRole.get(`${spaceId}::${role}`) ?? ownerId;
-
-    if (roleActorId) {
-      try {
-        const space = await spaceStore.getSpace({ id: roleActorId }, spaceId);
-        const cards = Array.isArray(space?.cards) ? space.cards : [];
-        const byCard = new Map();
-
-        if (space?.role === 'owner' && role !== 'owner') {
+    const key = `${spaceId}::perms::${role}`;
+    return cacheLoad(key, async () => {
+      if (pool?.query) {
+        const { rows } = await pool.query(`SELECT card_id AS "cardId", role, access FROM public.card_permissions WHERE space_id = $1 AND role = $2`, [spaceId, role]);
+        return rows;
+      }
+      const ownerId = lastOwnerBySpace.get(spaceId);
+      const roleActorId = lastActorBySpaceRole.get(`${spaceId}::${role}`) ?? ownerId;
+      if (roleActorId) {
+        try {
+          const space = await spaceStore.getSpace({ id: roleActorId }, spaceId);
+          const cards = Array.isArray(space?.cards) ? space.cards : [];
+          const byCard = new Map();
           for (const card of cards) {
-            const access = card?.permissions?.[role] ?? 'none';
+            const access = space?.role === 'owner' && role !== 'owner' ? card?.permissions?.[role] ?? 'none' : card?.access || card?.permissions?.[role] || 'view';
             byCard.set(card.id, access);
           }
-        } else {
-          for (const card of cards) {
-            const access = card?.access || card?.permissions?.[role] || 'view';
-            byCard.set(card.id, access);
+          for (const [permKey, access] of unsyncedCardPerms.entries()) {
+            if (!permKey.startsWith(`${spaceId}::`)) continue;
+            const [, cardId, permRole] = permKey.split('::');
+            if (permRole === role) byCard.set(cardId, access);
           }
-        }
-
-        const prefix = `${spaceId}::`;
-        for (const [key, access] of unsyncedCardPerms.entries()) {
-          if (!key.startsWith(prefix)) continue;
-          const [, cardId, permRole] = key.split('::');
-          if (permRole === role) {
-            byCard.set(cardId, access);
-          }
-        }
-
-        return Array.from(byCard.entries()).map(([cardId, access]) => ({ cardId, access }));
-      } catch (err) {
-        if (!isSpaceNotFoundError(err) && !isSpaceForbiddenError(err)) {
-          throw err;
+          return Array.from(byCard.entries()).map(([cardId, access]) => ({ cardId, access }));
+        } catch (err) {
+          if (!isSpaceNotFoundError(err) && !isSpaceForbiddenError(err)) throw err;
         }
       }
-    }
-
-    return baseStore.listCardPermissions({ spaceId, role });
+      return baseStore.listCardPermissions({ spaceId, role });
+    });
   }
 
   async function setCardPermission({ spaceId, cardId, role, access }) {
+    invalidateAcl(spaceId);
     await baseStore.setCardPermission({ spaceId, cardId, role, access });
     let synced = false;
     const ownerId = lastOwnerBySpace.get(spaceId);
     if (ownerId && typeof spaceStore.updateCardPermissions === 'function') {
       try {
         await spaceStore.updateCardPermissions({ id: ownerId }, spaceId, cardId, { [role]: access });
+        invalidateAcl(spaceId);
         synced = true;
       } catch {
         synced = false;
@@ -178,6 +227,7 @@ function createBridgedPetriStore({ baseStore, spaceStore }) {
     } else {
       unsyncedCardPerms.set(key, access);
     }
+    invalidateAcl(spaceId);
   }
 
   return {
@@ -186,6 +236,8 @@ function createBridgedPetriStore({ baseStore, spaceStore }) {
     setSpaceMember,
     listCardPermissions,
     setCardPermission,
+    invalidateAcl,
+    getAclVersion: (spaceId) => aclGenerations.get(spaceId) || 0,
   };
 }
 
@@ -206,6 +258,7 @@ function createConnectorPoolComputeRunner(connectorRef, slaMs = 3000) {
             }
             const actorId = input?.envelope?.actorId || '';
             const storedPrincipal = actorId ? connectorRef.principalsByActorId.get(actorId) : null;
+            if (storedPrincipal) { connectorRef.principalsByActorId.delete(actorId); connectorRef.principalsByActorId.set(actorId, storedPrincipal); }
             const resolvedPrincipal =
               storedPrincipal ||
               (typeof connectorRef.resolvePrincipal === 'function'
@@ -289,12 +342,16 @@ export function getOrCreatePetriContext({
   }
 
   const effectivePool = pool ?? store?.pool ?? cached?.pool ?? null;
+  const listenPool = isCloudSqlConfigured(env)
+    ? { async connect() { const client = createCloudSqlDedicatedClient(env); await client.connect(); client.release = () => { void client.end().catch(() => {}); }; return client; } }
+    : effectivePool;
   const fanout =
     overrides.fanout ??
     cached?.fanout ??
     createPgNotifyFanout({
-      pool: effectivePool,
+      pool: listenPool,
       channel: env.PETRI_NOTIFY_CHANNEL || 'space_events',
+      env,
     });
 
   const basePetriStore =
@@ -302,12 +359,13 @@ export function getOrCreatePetriContext({
     cached?.basePetriStore ??
     createPetriStoreAdapter({
       pool: effectivePool,
-      onLocalNotify: (ev) => fanout.publishLocal(ev),
+      onLocalNotify: (ev) => { if (!effectivePool) fanout.publishLocal(ev); },
     });
 
   const petriStore = createBridgedPetriStore({
     baseStore: basePetriStore,
     spaceStore: store,
+    pool: effectivePool,
   });
 
   const connectorRef = {
@@ -435,13 +493,22 @@ export async function drainPetriTransitions(ctx) {
   return total;
 }
 
-function sendSseFrame(res, { event, id, data }) {
-  if (res.writableEnded) return;
+export async function writeSseFrame(res, { event, id, data }, { timeoutMs = 10_000 } = {}) {
+  if (res.writableEnded || res.destroyed) return false;
   let frame = '';
   if (event) frame += `event: ${event}\n`;
   if (id !== undefined && id !== null) frame += `id: ${id}\n`;
   frame += `data: ${JSON.stringify(data)}\n\n`;
-  res.write(frame);
+  if (res.write(frame)) return true;
+  await new Promise((resolve, reject) => {
+    const cleanup = () => { clearTimeout(timer); res.off('drain', onDrain); res.off('close', onClose); };
+    const onDrain = () => { cleanup(); resolve(); };
+    const onClose = () => { cleanup(); reject(new Error('SSE socket closed')); };
+    const timer = setTimeout(() => { cleanup(); reject(new Error('SSE slow consumer timeout')); }, timeoutMs);
+    res.once('drain', onDrain);
+    res.once('close', onClose);
+  });
+  return true;
 }
 
 function formatErrorJson(res, sendJson, status, code, message, extra = {}) {
@@ -517,9 +584,9 @@ async function handleStreamRoute({ req, res, url, spaceId, actorId, tenantId, ct
     unsubscribe();
   }
 
-  function revokeAndClose() {
+  async function revokeAndClose() {
     if (!res.writableEnded) {
-      sendSseFrame(res, {
+      await writeSseFrame(res, {
         event: 'ACCESS_REVOKED',
         data: { spaceId, message: 'Your access to this Space has changed.' },
       });
@@ -535,7 +602,7 @@ async function handleStreamRoute({ req, res, url, spaceId, actorId, tenantId, ct
     const latestSeq = await getLatestEventSeqSafe(petriStore, spaceId);
     const rawBlocks = await petriStore.listBlocks(spaceId, false);
     const blocks = await authzProvider.filterBlocksForRecipient(actorId, tenantId, spaceId, rawBlocks);
-    sendSseFrame(res, {
+    await writeSseFrame(res, {
       event: 'STATE_SNAPSHOT',
       id: latestSeq,
       data: { spaceId, latestSeq, blocks },
@@ -550,13 +617,13 @@ async function handleStreamRoute({ req, res, url, spaceId, actorId, tenantId, ct
         if (closed || res.writableEnded) break;
         const auth = await authzProvider.authorizeSpaceRead(actorId, tenantId, spaceId);
         if (!auth.allowed) {
-          revokeAndClose();
+          await revokeAndClose();
           return true;
         }
         cursorSeq = Math.max(cursorSeq, ev.eventSeq);
         const filteredEv = await authzProvider.filterEventForRecipient(actorId, tenantId, ev);
         if (filteredEv && !res.writableEnded) {
-          sendSseFrame(res, {
+          await writeSseFrame(res, {
             event: filteredEv.eventType,
             id: filteredEv.eventSeq,
             data: filteredEv,
@@ -584,26 +651,27 @@ async function handleStreamRoute({ req, res, url, spaceId, actorId, tenantId, ct
         pendingDrain = false;
         if (closed || res.writableEnded) break;
 
-        const auth = await authzProvider.authorizeSpaceRead(actorId, tenantId, spaceId);
-        if (!auth.allowed) {
-          revokeAndClose();
-          break;
-        }
-
         while (!closed && !res.writableEnded) {
           const events = await petriStore.listSpaceEventsAfter(spaceId, cursorSeq, 200);
           if (!events || events.length === 0) break;
-          for (const ev of events) {
+          let authScope = await authzProvider.authorizeSpaceRead(actorId, tenantId, spaceId);
+          let authVersion = petriStore.getAclVersion?.(spaceId) ?? 0;
+          if (!authScope.allowed) {
+            await revokeAndClose();
+            return;
+          }
+          for (const ev of events.slice(0, 256)) {
             if (closed || res.writableEnded) break;
-            const reAuth = await authzProvider.authorizeSpaceRead(actorId, tenantId, spaceId);
-            if (!reAuth.allowed) {
-              revokeAndClose();
-              return;
+            const currentAuthVersion = petriStore.getAclVersion?.(spaceId) ?? authVersion;
+            if (currentAuthVersion !== authVersion) {
+              authScope = await authzProvider.authorizeSpaceRead(actorId, tenantId, spaceId);
+              authVersion = currentAuthVersion;
+              if (!authScope.allowed) { await revokeAndClose(); return; }
             }
             cursorSeq = Math.max(cursorSeq, ev.eventSeq);
-            const filteredEv = await authzProvider.filterEventForRecipient(actorId, tenantId, ev);
+            const filteredEv = await authzProvider.filterEventForRecipient(actorId, tenantId, ev, authScope);
             if (filteredEv && !res.writableEnded) {
-              sendSseFrame(res, {
+              await writeSseFrame(res, {
                 event: filteredEv.eventType,
                 id: filteredEv.eventSeq,
                 data: filteredEv,
@@ -615,6 +683,8 @@ async function handleStreamRoute({ req, res, url, spaceId, actorId, tenantId, ct
       } while (pendingDrain && !closed && !res.writableEnded);
     } catch (err) {
       if (!closed) {
+        res.destroy?.();
+        cleanup();
         console.error(`[SpaceStream] Drain error for ${spaceId}:`, err?.message || String(err));
       }
     } finally {
@@ -728,7 +798,7 @@ async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, r
         operation: cmd.operation,
       },
     });
-    fanout.publishLocal({ spaceId, eventSeq: ev.eventSeq });
+    if (!ctx.pool) fanout.publishLocal({ spaceId, eventSeq: ev.eventSeq });
     sendJson(res, 200, { ok: true, block: cas.block, eventSeq: ev.eventSeq });
     return true;
   }
@@ -739,6 +809,7 @@ async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, r
       return true;
     }
 
+    petriStore.invalidateAcl?.(spaceId);
     const maybeRun = await petriStore.getRun?.(cmd.operationId);
     if (maybeRun && maybeRun.status === 'awaiting_confirmation' && maybeRun.resultJson?.pendingBuild) {
       const pendingPaidFeature = maybeRun.resultJson?.pendingBuild?.requestedPaidFeature;
@@ -755,6 +826,7 @@ async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, r
         computeRunner,
         autoExecute: false,
       });
+      petriStore.invalidateAcl?.(spaceId);
       if (resumed.applied && pendingPaidFeature === 'nvidia_auto_ontology') {
         const latencyMs = Math.max(1, Date.now() - resumeStartMs);
         await petriStore.recordUsageMetrics?.({
@@ -777,15 +849,16 @@ async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, r
           void drainPetriTransitions(ctx)
             .then(async () => {
               const latestSeq = await getLatestEventSeqSafe(petriStore, spaceId);
-              fanout.publishLocal({ spaceId, eventSeq: latestSeq });
+              if (!ctx.pool) fanout.publishLocal({ spaceId, eventSeq: latestSeq });
             })
             .catch((err) => {
               console.error('[SpaceCommand] Async resume drain failed:', err?.message || String(err));
             });
         });
       }
+      petriStore.invalidateAcl?.(spaceId);
       const latestSeq = await getLatestEventSeqSafe(petriStore, spaceId);
-      fanout.publishLocal({ spaceId, eventSeq: latestSeq });
+      if (!ctx.pool) fanout.publishLocal({ spaceId, eventSeq: latestSeq });
       sendJson(res, 200, { ok: true, ...resumed });
       return true;
     }
@@ -802,8 +875,9 @@ async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, r
         ontologyProvider,
         computeRunner,
       });
+      petriStore.invalidateAcl?.(spaceId);
       const latestSeq = await getLatestEventSeqSafe(petriStore, spaceId);
-      fanout.publishLocal({ spaceId, eventSeq: latestSeq });
+      if (!ctx.pool) fanout.publishLocal({ spaceId, eventSeq: latestSeq });
       sendJson(res, 200, { ok: true, ...confirmed });
       return true;
     } catch (err) {
@@ -879,8 +953,9 @@ async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, r
     }
 
     if (dispatched.blockedByEntitlement || dispatched.interrupted) {
+      petriStore.invalidateAcl?.(spaceId);
       const latestSeq = await getLatestEventSeqSafe(petriStore, spaceId);
-      fanout.publishLocal({ spaceId, eventSeq: latestSeq });
+      if (!ctx.pool) fanout.publishLocal({ spaceId, eventSeq: latestSeq });
     }
 
     if (drainMode === 'manual') {
@@ -890,8 +965,9 @@ async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, r
 
     if (drainMode === 'sync') {
       await drainPetriTransitions(ctx);
+      petriStore.invalidateAcl?.(spaceId);
       const latestSeq = await getLatestEventSeqSafe(petriStore, spaceId);
-      fanout.publishLocal({ spaceId, eventSeq: latestSeq });
+      if (!ctx.pool) fanout.publishLocal({ spaceId, eventSeq: latestSeq });
       sendJson(res, 200, { ok: true, runId: dispatched.runId, dispatched });
       return true;
     }
@@ -900,7 +976,7 @@ async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, r
       void drainPetriTransitions(ctx)
         .then(async () => {
           const latestSeq = await getLatestEventSeqSafe(petriStore, spaceId);
-          fanout.publishLocal({ spaceId, eventSeq: latestSeq });
+          if (!ctx.pool) fanout.publishLocal({ spaceId, eventSeq: latestSeq });
         })
         .catch((err) => {
           console.error('[SpaceCommand] Background transition drain failed:', err?.message || String(err));
@@ -959,7 +1035,9 @@ export async function handlePetriRoutes({
     (typeof resolvePrincipal === 'function' ? resolvePrincipal(req, actor) : null) ||
     (actor && typeof actor === 'object' && actor.issuer && actor.subject ? actor : null);
   if (actorId && effectivePrincipal && ctx.principalsByActorId) {
+    ctx.principalsByActorId.delete(actorId);
     ctx.principalsByActorId.set(actorId, effectivePrincipal);
+    while (ctx.principalsByActorId.size > 2048) ctx.principalsByActorId.delete(ctx.principalsByActorId.keys().next().value);
   }
   const tenantId = await resolveTenantId({
     actorTenantId,

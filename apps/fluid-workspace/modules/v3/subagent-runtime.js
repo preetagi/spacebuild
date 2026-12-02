@@ -1,14 +1,9 @@
 import crypto from 'node:crypto';
-import pg from 'pg';
 import { synthesizeSpaceDocument, synthesizeAppSpecDiff } from './builder.js';
 import { runCodeModeReport } from './codemode.js';
 import { synthesizeCustomWidget, validateCustomWidgetHtml } from './widget-synthesizer.js';
-import { normalizeUserUuid } from './ephemeral-store.js';
-import { postgresConnectionConfig } from '../../resources/postgres.js';
+import { normalizeUserUuid, resolveSharedPool } from './ephemeral-store.js';
 import { applyAppSpecDiff } from '../../../../dist/v3/index.js';
-import { getCloudSqlPool } from '../../../../dist/db/index.js';
-
-const telemetryPools = new Map();
 
 export function resolveTelemetryPool({ store = null, telemetryPool = null, env = process.env } = {}) {
   if (telemetryPool && typeof telemetryPool.query === 'function') {
@@ -17,24 +12,8 @@ export function resolveTelemetryPool({ store = null, telemetryPool = null, env =
   if (store?.pool && typeof store.pool.query === 'function') {
     return store.pool;
   }
-  const cloudSqlPool = getCloudSqlPool(env);
-  if (cloudSqlPool) return cloudSqlPool;
-
   const dbUrl = env?.FLUID_WORKSPACE_DATABASE_URL || env?.FLUID_RESOURCE_DATABASE_URL;
-  if (!dbUrl || !pg?.Pool) return null;
-  if (telemetryPools.has(dbUrl)) return telemetryPools.get(dbUrl);
-  try {
-    const pool = new pg.Pool({
-      ...postgresConnectionConfig(dbUrl, env),
-      max: 5,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 8000,
-    });
-    telemetryPools.set(dbUrl, pool);
-    return pool;
-  } catch {
-    return null;
-  }
+  return resolveSharedPool(env, dbUrl);
 }
 
 export function resolveTelemetryTenantAndUser(actor) {

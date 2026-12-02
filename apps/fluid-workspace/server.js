@@ -88,6 +88,18 @@ const MUTATING_OPERATIONS = new Set(['create', 'update', 'archive', ...GOOGLE_WR
 const MEMORY_KINDS = new Set(['goal', 'preference', 'context']);
 const MEMORY_ID = /^mem_[a-zA-Z0-9]{8,32}$/;
 const TASK_ID = /^task_[a-zA-Z0-9]{8,32}$/;
+export function isImmutableViteAsset(pathname) {
+  const assetPath = String(pathname || '');
+  return assetPath.startsWith('/assets/') &&
+    /-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?|webp|png|svg)$/i.test(assetPath);
+}
+
+function boundedMapSet(map, key, value, max = 2048) {
+  map.delete(key);
+  map.set(key, value);
+  while (map.size > max) map.delete(map.keys().next().value);
+}
+
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -320,6 +332,9 @@ export async function sqliteWrite(sql, dbPath = currentDatabasePath()) {
 
 export async function initializeDatabase(dbPath = activeDatabasePath) {
   const pool = workspaceDatabasePool();
+  if (process.env.NODE_ENV === 'production' && !process.env.FLUID_RESOURCE_DATABASE_URL && !pool) {
+    throw new Error('Production database initialization requires FLUID_RESOURCE_DATABASE_URL or an initialized PostgreSQL pool.');
+  }
   if (pool) {
     const userFile = String(dbPath).match(/\.users[/\\]([a-f0-9]{64})\.sqlite$/);
     const ownerId = userFile?.[1] || workspaceOwnerId(null);
@@ -3008,9 +3023,10 @@ async function serveFile(request, response, url, extraConnectOrigins = '') {
       );
     }
     const firebaseConnect = 'https://*.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://apis.google.com';
+    const hashedAsset = isImmutableViteAsset(url.pathname);
     const headers = {
       'Content-Type': MIME[extname(file)] || 'application/octet-stream',
-      'Cache-Control': 'no-store',
+      'Cache-Control': hashedAsset ? 'public, max-age=31536000, immutable' : 'no-store',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
       'Content-Security-Policy': `default-src 'self'; script-src 'self' 'nonce-${nonce}' https://apis.google.com https://*.firebaseapp.com; worker-src 'self'; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ${firebaseConnect}${extraConnectOrigins ? ` ${extraConnectOrigins}` : ''}; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'`,
@@ -3218,7 +3234,7 @@ export async function createWorkspaceServer(options = {}) {
   const connectorPool = createActorScopedConnectorPool({ adapterIds: Object.keys(connectorFactory), adapterFactory: (connectorId, actorKey) => {
     if (actorKey === localConnectorActorKey && connectorId === 'google') return localGoogleConnector;
     const connector = persistableConnector(connectorFactory[connectorId](), actorKey, connectorId);
-    googleConnectors.set(`${actorKey}:${connectorId}`, connector);
+    boundedMapSet(googleConnectors, `${actorKey}:${connectorId}`, connector);
     return connector;
   } });
   const hydrateActorConnector = async (principal, connectorId) => {
@@ -3259,16 +3275,16 @@ export async function createWorkspaceServer(options = {}) {
         await workspaceContext.run(context, () => initializeDatabase(path));
         if (!workspacePool && legacySqliteEnabled) await chmod(path, 0o600).catch(() => {});
         await workspaceContext.run(context, async () => runWorkspaceMaintenance({ compactHistory: true, retentionDays: graphHistoryRetentionDays }));
-        userMaintenanceAt.set(path, Date.now() + 30_000);
+        boundedMapSet(userMaintenanceAt, path, Date.now() + 30_000);
       })();
-      userDatabaseInitializations.set(path, pending);
+      boundedMapSet(userDatabaseInitializations, path, pending);
       pending.catch(() => userDatabaseInitializations.delete(path));
     }
     await pending;
     const due = Date.now() >= (userMaintenanceAt.get(path) || 0);
     if (due) {
       await workspaceContext.run(context, async () => runWorkspaceMaintenance());
-      userMaintenanceAt.set(path, Date.now() + 30_000);
+      boundedMapSet(userMaintenanceAt, path, Date.now() + 30_000);
     }
   };
   const v3Store = createV3PostgresStore({

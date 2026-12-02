@@ -2,7 +2,7 @@ import pg from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import * as schema from "./schema.js";
 
-const { Pool } = pg;
+const { Pool, Client } = pg;
 
 export type CloudSqlDb = NodePgDatabase<typeof schema>;
 
@@ -17,6 +17,11 @@ export function isCloudSqlConfigured(env: NodeJS.ProcessEnv = process.env): bool
   );
 }
 
+export function createCloudSqlDedicatedClient(env: NodeJS.ProcessEnv = process.env): pg.Client | null {
+  if (!isCloudSqlConfigured(env)) return null;
+  return new Client({ host: env.SQL_HOST, user: env.SQL_USER, password: env.SQL_PASSWORD, database: env.SQL_DB_NAME });
+}
+
 export function getCloudSqlPool(env: NodeJS.ProcessEnv = process.env): pg.Pool | null {
   if (!isCloudSqlConfigured(env)) {
     return null;
@@ -27,7 +32,7 @@ export function getCloudSqlPool(env: NodeJS.ProcessEnv = process.env): pg.Pool |
       user: env.SQL_USER,
       password: env.SQL_PASSWORD,
       database: env.SQL_DB_NAME,
-      max: 10,
+      max: Number(env.SQL_POOL_MAX) || 20,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 15000,
     });
