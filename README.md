@@ -44,6 +44,7 @@ For current live-generation limitations and next steps, see the [31 October diag
 - [Install and run](#install-and-run)
 - [Fluid workspace proof app](#fluid-workspace-proof-app)
 - [Unified Petri Kernel and Cloud Run SSE](#unified-petri-kernel-and-cloud-run-sse)
+- [Fast Core App Builder, Actionable Blocks, Formulas & Live Connectors (v5.2.0)](#fast-core-app-builder-actionable-blocks-formulas--live-connectors-v520)
 - [Quick start](#quick-start)
 - [Intent grammar](#intent-grammar)
 - [Data bindings and inputs](#data-bindings-and-inputs)
@@ -231,6 +232,21 @@ Space Mango V5.1 introduces **`@space-mango/petri-kernel`** ([`packages/petri-ke
 - **Feature Flags & Runtime Guards**:
   - `PETRI_KERNEL_V1_ENABLED`: enabled by default; set to `'0'` to disable Petri runtime routes and worker polling.
   - `ALLOW_LOCAL_PYTHON_SANDBOX`: unset/`'0'` in production; [`runtime-sandbox.js`](apps/fluid-workspace/modules/v3/runtime-sandbox.js) fails closed with `503 SANDBOX_ISOLATION_REQUIRED` in production unless an isolated `ComputeRunner` or explicit opt-in is configured.
+
+## Fast Core App Builder, Actionable Blocks, Formulas & Live Connectors (v5.2.0)
+
+Space Mango `v5.2.0` upgrades [`@space-mango/spec`](packages/space-spec/), the Core App Builder, actionable Desk blocks, live connector sync, and `v4.0` Remix:
+
+- **3-Zone Intent Gate ([`intent-gate.js`](apps/fluid-workspace/modules/v3/intent-gate.js)) & Two-Stage Low-Token Builder ([`builder.js`](apps/fluid-workspace/modules/v3/builder.js))**:
+  - `classifyChatBuildIntent` applies `<1ms` Zone 0 hard disqualifiers (`non_build` for questions, prose/code artifacts, memory/routine/share commands, and single-row entries), `reuse_existing` & `explicit_evolve` checks, `<1ms` Zone 1 `explicit_build` direct dispatch, and a `<=250ms` `<=150`-token Hydrogen (`ThinkingLevel.LOW`) Zone 2 router emitting a 1-click `"Shape into a Space"` `action_card` for implicit multi-part goals.
+  - `synthesizeSpaceFast` pairs `generatePrunedBlockCatalog` (`<= 2,400` chars, `>70%` catalog reduction), `CompactBlueprint` tuple expansion ([`compact-blueprint.ts`](packages/space-spec/src/compact-blueprint.ts)), `recallUnifiedContext` (`<= 800`-char bi-temporal + dual-grant memory injection), 1-shot targeted Zod repair, `summarizeSpaceOutline` (`<= 1,200` chars = `-80%` edit tokens), recursive `children[]` container normalization, and Petri `layout_init` → `block_patch` SSE streaming (`emitPetriLayoutInit`, `emitPetriStageBPatch`).
+- **Safe Formulas & `$0`-Token Deterministic Actions**:
+  - [`formula.ts`](packages/space-spec/src/formula.ts) evaluates `SpaceFieldDefinition.formula` expressions via a zero-eval recursive-descent AST (`validateFormulaSyntax`, `evaluateFormula`, `round`/`min`/`max`/`abs`/`coalesce`/`if`/`days_until`).
+  - [`actionRunner.ts`](apps/space-mango-web/src/features/v3-desk/desk/actionRunner.ts) executes 5-kind `SpaceActionStep` pipelines (`set_fields`, `increment_field`, `create_record`, `navigate_card`, `sync_connector`) deterministically at `$0` LLM cost.
+  - Actionable blocks: DB-persistent [`ChecklistBlock`](apps/space-mango-web/src/features/v3-desk/blocks/checklist/index.tsx), 1-tap [`QuickLogBlock`](apps/space-mango-web/src/features/v3-desk/blocks/quick-log/index.tsx) presets, [`ChartBlock`](apps/space-mango-web/src/features/v3-desk/blocks/chart/index.tsx) `aggregate` (`sum`/`count`/`avg`/`min`/`max`) + `dateBucket` (`none`/`day`/`week`/`month`), and [`KanbanBoardBlock`](apps/space-mango-web/src/features/v3-desk/blocks/kanban/index.tsx) HTML5 drag-and-drop + inline `+ Add`.
+- **Unified 13 OAuth Connector Sync & Full `v4.0` Remix**:
+  - `SpaceQueryDefinition.connectorSource` and [`query-connector.js`](apps/fluid-workspace/modules/v3/tools/query-connector.js) unify dispatch across all 13 OAuth catalog adapters (`applyFieldMap`, `normalizeConnectorItems`, `capOutputTo4KiB`), powering `$0`-LLM `POST /api/v3/spaces/:spaceId/queries/:queryId/sync` (3s SLA + `STATE_DELTA`) and `ReadOnlyConnectorRunner` Petri hydration (`router-petri.js`).
+  - [`space-sharing.js`](apps/fluid-workspace/modules/v3/store/space-sharing.js) & [`ShareSheet.tsx`](apps/space-mango-web/src/features/v3-desk/desk/ShareSheet.tsx) deliver full `v4.0` `remixFromShareToken` (preserving `docs`/`actions`/`aiTasks`/`version: '4.0'` + optional `includeStarterRecords`), populated `/s/:token` previews (`resolveShareToken`), non-revoking share links (`revokeExisting = false` default), and `editor`/`member`/`viewer` card ACLs.
 
 ## Quick start
 
@@ -728,7 +744,7 @@ Use `FlowRuntime.importLegacyIntent(intent, flowId?)` to validate a supported le
 
 | Package | Location | Purpose |
 | --- | --- | --- |
-| `@space-mango/spec` | [`packages/space-spec/`](packages/space-spec/) | Canonical `SpaceDocument` / `AppSpec` Zod schemas, `defineBlock` discriminated registry, `AppSpecDiff`, and remix sanitizer. |
+| `@space-mango/spec` | [`packages/space-spec/`](packages/space-spec/) | Canonical `SpaceDocument` / `AppSpec` Zod schemas, `defineBlock` discriminated registry (`generatePrunedBlockCatalog`), `CompactBlueprint` + `summarizeSpaceOutline`, zero-eval `formula.ts` engine, `SpaceActionStep`, `SpaceQueryConnectorSource`, `AppSpecDiff`, and `sanitizeDocumentForRemix`. |
 | `@space-mango/petri-kernel` | [`packages/petri-kernel/`](packages/petri-kernel/) | Lite Petri Net scheduler (`scheduler.ts`), 5 Agentic Lanes (`lanes.ts`), `<= 16 KiB` token contracts (`contracts.ts`), and 4 Future-Tier Seam interfaces + Stage 1 defaults (`interfaces.ts`, `providers-default.ts`). |
 
 The package build removes `dist/` before compilation, omits source maps, and excludes stale Yoga output. The package smoke also bundles public core and kit imports with esbuild, includes external runtime dependencies, minifies browser ESM, and reports gzip/Brotli sizes for matching main-thread and Worker entries. It checks that unused kits are tree-shaken and that each Worker imports the same kit set as its host entry. A separate source-closure report remains available for tracking module distribution.
