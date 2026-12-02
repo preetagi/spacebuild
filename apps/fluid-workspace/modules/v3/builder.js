@@ -1675,7 +1675,7 @@ function hydrateSeedRecordsDeterministic(entities, { prompt = '', memoryFacts = 
   return result;
 }
 
-function buildFastStageASystemPrompt({ prompt, routingHint, memoryFacts = [] }) {
+function buildFastStageASystemPrompt({ prompt, routingHint, memoryFacts = [], canonicalBuilderHint = '' }) {
   const catalog = generatePrunedBlockCatalog(prompt);
   const memoryBlock = formatMemoryContextBlock(memoryFacts);
   const parts = [
@@ -1691,6 +1691,7 @@ function buildFastStageASystemPrompt({ prompt, routingHint, memoryFacts = [] }) 
     '- queries: { "qry_<slug>": { entityId, aggregate: "count"|"sum"|"avg"|"min"|"max", fieldId?, filter? } }',
     '- cards: [ { id: "crd_<slug>", title, icon?, blocks?: [ [blockType, props, children?], ... ], views?: [ { id, label, kind?, entityId?, docId?, blocks } ] } ]',
     catalog,
+    ...(canonicalBuilderHint ? [`Reuse these established field names where relevant: ${String(canonicalBuilderHint).slice(0, 600)}`] : []),
   ];
   if (memoryBlock) {
     parts.push(memoryBlock);
@@ -1839,6 +1840,7 @@ export async function synthesizeSpaceFast({
   icon = null,
   theme = null,
   memoryFacts = [],
+  canonicalBuilderHint = '',
   env = process.env,
   fetchImpl = globalThis.fetch,
   geminiClientImpl = null,
@@ -1852,6 +1854,7 @@ export async function synthesizeSpaceFast({
     prompt: prompt || title,
     routingHint,
     memoryFacts,
+    canonicalBuilderHint,
   });
 
   if (!config.configured && !geminiClientImpl) {
@@ -2060,6 +2063,7 @@ export async function synthesizeSpaceDocument({
   icon = null,
   theme = null,
   memoryFacts = [],
+  canonicalBuilderHint = '',
   env = process.env,
   fetchImpl = globalThis.fetch,
   geminiClientImpl = null,
@@ -2071,6 +2075,7 @@ export async function synthesizeSpaceDocument({
     icon,
     theme,
     memoryFacts,
+    canonicalBuilderHint,
     env,
     fetchImpl,
     geminiClientImpl,
@@ -2193,6 +2198,7 @@ export async function synthesizeAppSpecDiff({
   docV1,
   prompt,
   memoryFacts = [],
+  canonicalBuilderHint = '',
   env = process.env,
   fetchImpl = globalThis.fetch,
 }) {
@@ -2225,6 +2231,7 @@ export async function synthesizeAppSpecDiff({
     'Supported 15 field types: "string", "textarea", "number", "currency", "rating", "progress", "boolean", "date", "datetime", "email", "url", "tags", "image", "relation", "attachments".',
     prunedCatalog,
     ...(memoryBlock ? [memoryBlock] : []),
+    ...(canonicalBuilderHint ? [`Reuse these established field names where relevant: ${String(canonicalBuilderHint).slice(0, 600)}`] : []),
   ].join('\n');
 
   const diffTimeoutMs = Math.min(

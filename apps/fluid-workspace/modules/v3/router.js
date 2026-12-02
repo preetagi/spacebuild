@@ -29,6 +29,7 @@ import { handleNebulaV5Routes } from '../nebula-core/router-nebula-v5.js';
 import { getOrCreatePetriContext, handlePetriRoutes } from '../petri-runtime/router-petri.js';
 import { execQueryConnector } from './tools/query-connector.js';
 import { collectCardEntityIds, collectCardQueryIds, getActorQueryAccess } from './store/shared.js';
+import { getOrCreateAutoOntology } from '../ontology-runtime/auto-ontology.js';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_TELEMETRY_BATCH = 50;
@@ -372,6 +373,8 @@ export function createV3Router({
 
   const activeEphemeralStore = ephemeralStore || createEphemeralStore({ pool: store.pool || null, env });
   const activeTelemetryPool = resolveTelemetryPool({ store, telemetryPool, env });
+  const autoOntology = getOrCreateAutoOntology({ store, pool: store.pool || null, env });
+  const identity = (actor) => ({ tenantId: actor.tenantId || 'default', actorId: actor.id });
   const dispatchJobWithTelemetry = (storeArg, actorArg, jobOpts = {}) =>
     dispatchSubAgentJob(storeArg, actorArg, {
       ...jobOpts,
@@ -476,6 +479,30 @@ export function createV3Router({
 
       const actor = await getActor(req, parsedUrl);
 
+      params = matchPath(pathname, '/api/v3/spaces/:spaceId/semantic/check-answerable');
+      if (params && method === 'POST') {
+        const body = await readJsonBody(req);
+        await store.getSpace(actor, params.spaceId);
+        const context = await autoOntology.discoverTurnContext({ ...identity(actor), question: String(body.question || '') });
+        sendJson(res, 200, context);
+        return true;
+      }
+
+      if (pathname === '/api/v3/semantic/import-osi' && method === 'POST') {
+        const body = await readJsonBody(req);
+        let imported;
+        try {
+          imported = await autoOntology.importNvidiaAutoOntologyBatch({
+            ...identity(actor), entitlement: actor.entitlement, text: String(body.text || ''),
+          });
+        } catch (error) {
+          throw new V3StoreError(error?.status === 403 ? 403 : 400,
+            error?.status === 403 ? 'FORBIDDEN' : 'INVALID_ONTOLOGY_BATCH', error.message);
+        }
+        sendJson(res, 200, imported);
+        return true;
+      }
+
       // Spaces collection
       if (pathname === '/api/v3/config' && method === 'GET') {
         const cfg = resolveV3LlmConfig();
@@ -531,6 +558,7 @@ export function createV3Router({
                     name: body.name || null,
                     icon: body.icon || null,
                     theme: body.theme || null,
+                    canonicalBuilderHint: (await autoOntology.discoverTurnContext({ ...identity(actor), question: body.prompt || body.name })).canonicalBuilderHint,
                     env,
                   })
                 : body;
@@ -538,6 +566,8 @@ export function createV3Router({
             await recordBuildSpend(actor, 25);
           }
           const space = await store.createSpace(actor, spaceDoc);
+          autoOntology.onSpaceCreatedOrUpdated({ ...identity(actor), spaceId: space.spaceId, document: spaceDoc,
+            recordsByEntity: spaceDoc.seedRecords });
           const detail = store.getSpaceDetail ? await store.getSpaceDetail(actor, space.spaceId) : {};
           sendJson(res, 201, { ...detail, space: detail.space || space });
           return true;
@@ -640,6 +670,7 @@ export function createV3Router({
       if (params && method === 'POST') {
         await readJsonBody(req);
         const space = await store.publishDraft(actor, params.spaceId);
+        autoOntology.onSpaceCreatedOrUpdated({ ...identity(actor), spaceId: params.spaceId });
         const detail = store.getSpaceDetail ? await store.getSpaceDetail(actor, space.spaceId) : {};
         sendJson(res, 200, { ...detail, space: detail.space || space });
         return true;
@@ -695,6 +726,7 @@ export function createV3Router({
           const result = await store.createRecord(actor, params.spaceId, params.entityId, values, {
             idempotencyKey: typeof idempotencyKey === 'string' ? idempotencyKey : null,
           });
+          autoOntology.onRecordsMutated({ ...identity(actor), spaceId: params.spaceId, entityId: params.entityId });
           const detail = store.getSpaceDetail ? await store.getSpaceDetail(actor, params.spaceId) : null;
           const record = result.record
             ? {
@@ -728,6 +760,7 @@ export function createV3Router({
             values,
             { expectedVersion }
           );
+          autoOntology.onRecordsMutated({ ...identity(actor), spaceId: params.spaceId, entityId: params.entityId });
           const detail = store.getSpaceDetail ? await store.getSpaceDetail(actor, params.spaceId) : null;
           const record = result.record
             ? {
@@ -747,6 +780,7 @@ export function createV3Router({
         }
         if (method === 'DELETE') {
           const result = await store.deleteRecord(actor, params.spaceId, params.entityId, params.recordId);
+          autoOntology.onRecordsMutated({ ...identity(actor), spaceId: params.spaceId, entityId: params.entityId });
           const detail = store.getSpaceDetail ? await store.getSpaceDetail(actor, params.spaceId) : null;
           sendJson(res, 200, { ...result, deletedId: params.recordId, queries: detail?.queries || {} });
           return true;
@@ -885,6 +919,7 @@ export function createV3Router({
               upsertedRecords.push(saved.record);
             }
           }
+          autoOntology.onRecordsMutated({ ...identity(actor), spaceId: params.spaceId, entityId: targetEntityId });
         }
 
         const syncedAt = new Date().toISOString();

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { synthesizeSpaceDocument, synthesizeAppSpecDiff } from './builder.js';
+import { getOrCreateAutoOntology } from '../ontology-runtime/auto-ontology.js';
 import { runCodeModeReport } from './codemode.js';
 import { synthesizeCustomWidget, validateCustomWidgetHtml } from './widget-synthesizer.js';
 import { normalizeUserUuid, resolveSharedPool } from './ephemeral-store.js';
@@ -321,6 +322,11 @@ export async function dispatchSubAgentJob(
   } = {}
 ) {
   const pgPool = resolveTelemetryPool({ store, telemetryPool, env });
+  const autoOntology = getOrCreateAutoOntology({ store, pool: store.pool || null, env });
+  const ontologyIdentity = { tenantId: actor.tenantId || 'default', actorId: actor.id };
+  const hintFor = async (question) => (await autoOntology.discoverTurnContext({
+    ...ontologyIdentity, question: String(question || ''),
+  }).catch(() => ({ canonicalBuilderHint: '' }))).canonicalBuilderHint;
   const resolvedThreadId = threadId || contextSnapshot?.threadId || payload?.threadId || null;
   const resolvedMessageId = messageId || contextSnapshot?.messageId || payload?.messageId || null;
 
@@ -424,6 +430,7 @@ export async function dispatchSubAgentJob(
           // AppSpecDiff evolution
           const spaceDetail = await store.getSpaceDetail(actor, spaceId);
           const diffOps = await synthesizeAppSpecDiff({
+            canonicalBuilderHint: await hintFor(payload.prompt),
             docV1: spaceDetail.document,
             prompt: payload.prompt,
             memoryFacts,
@@ -488,6 +495,7 @@ export async function dispatchSubAgentJob(
           let stageAPetriSpaceId = spaceId || null;
 
           const doc = await synthesizeSpaceDocument({
+            canonicalBuilderHint: await hintFor(payload.prompt),
             prompt: payload.prompt,
             name: payload.name,
             icon: payload.icon,
@@ -534,6 +542,8 @@ export async function dispatchSubAgentJob(
           }
 
           const resolvedSpaceId = createdSpace?.spaceId || createdSpace?.id || spaceId;
+          autoOntology.onSpaceCreatedOrUpdated({ ...ontologyIdentity, spaceId: resolvedSpaceId,
+            document: doc, recordsByEntity: doc.seedRecords });
           if (petriStore && resolvedSpaceId) {
             if (compiledPetriBlocks.length === 0 || stageAPetriSpaceId !== resolvedSpaceId) {
               compiledPetriBlocks = await emitPetriLayoutInit({
@@ -595,6 +605,7 @@ export async function dispatchSubAgentJob(
 
         if (!targetSpaceId) {
           const seedDoc = await synthesizeSpaceDocument({
+            canonicalBuilderHint: await hintFor(payload.widgetPrompt || payload.prompt),
             prompt: payload.widgetPrompt || payload.prompt || payload.title || 'Interactive Tool',
             name: payload.spaceName || payload.title || undefined,
             icon: payload.icon,
@@ -617,6 +628,8 @@ export async function dispatchSubAgentJob(
           }
           const created = await store.createSpace(actor, seedDoc);
           targetSpaceId = created?.spaceId || created?.id;
+          autoOntology.onSpaceCreatedOrUpdated({ ...ontologyIdentity, spaceId: targetSpaceId,
+            document: seedDoc, recordsByEntity: seedDoc.seedRecords });
         }
 
         spaceDetail = await store.getSpaceDetail(actor, targetSpaceId, { includeDraft: true });

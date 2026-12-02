@@ -12,6 +12,7 @@ import {
   resolveTelemetryPool,
   recordAiUsageToPostgres,
 } from './subagent-runtime.js';
+import { getOrCreateAutoOntology } from '../ontology-runtime/auto-ontology.js';
 import { createNebulaToolset, runOfflineMultiTurnFallback } from './nebula-tools.js';
 import { V3StoreError } from './store.js';
 import { classifyChatBuildIntent } from './intent-gate.js';
@@ -640,19 +641,24 @@ export async function runNebulaTurn({
       ? existingSpaces.map((s) => s?.id || s?.spaceId).filter(Boolean)
       : null;
 
-    const recalledUnified = await recallUnifiedContext({
+    const [recalledUnified, semanticContext] = await Promise.all([recallUnifiedContext({
       spaceStore: store,
       nebulaStore: nebulaStore || store?._nebulaStore || null,
       actor,
       query: userText,
       accessibleSpaceIds,
       limit: 5,
-    }).catch(() => []);
+    }).catch(() => []), getOrCreateAutoOntology({ store, pool: store.pool || null, env })
+      .discoverTurnContext({ tenantId: actor.tenantId || 'default', actorId: actor.id, question: userText })
+      .catch(() => null)]);
 
     memoryFacts = (Array.isArray(recalledUnified) ? recalledUnified : [])
       .map((item) => String(item?.summaryText || item?.content || '').trim())
       .filter(Boolean)
       .slice(0, 5);
+    if (semanticContext?.compactSubgraphPrompt) memoryFacts.push(semanticContext.compactSubgraphPrompt.slice(0, 800));
+    if (semanticContext?.answerability?.verdict === 'missing_data')
+      memoryFacts.push('The requested measure or records are unavailable. Say what is missing; do not invent a value.');
 
     const existingPrinciples = Array.isArray(memoryPrinciples?.principles) ? memoryPrinciples.principles : [];
     const seenFactSet = new Set(existingPrinciples.map((p) => String(p?.content || '').trim().toLowerCase()));
