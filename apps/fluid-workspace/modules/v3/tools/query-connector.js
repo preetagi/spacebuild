@@ -5,6 +5,127 @@ const MAX_OUTPUT_BYTES = 4096; // Hard <= 4 KiB cap
 
 const WRITE_INTENT_PATTERN = /\b(create|update|delete|remove|insert|upsert|patch|post|put|send|write|modify|archive)\b/i;
 
+const GENERIC_READ_OPERATIONS = new Set(['', 'read', 'list', 'search']);
+
+const DEFAULT_CONNECTOR_OPERATIONS = Object.freeze({
+  google: 'google_calendar.list',
+  slack: 'slack.conversations.list',
+  notion: 'notion.search',
+  linear: 'linear.issues.list',
+  github: 'github.repositories.list',
+  dropbox: 'dropbox.files.list',
+  trello: 'trello.boards.list',
+  'google-drive': 'google_drive.files.list',
+  'microsoft-365': 'microsoft365.calendar.list',
+  airtable: 'airtable.bases.list',
+  hubspot: 'hubspot.contacts.list',
+  zoom: 'zoom.meetings.list',
+  jira: 'jira.issues.search',
+});
+
+const ITEM_COLLECTION_KEYS = Object.freeze([
+  'items',
+  'repositories',
+  'entries',
+  'boards',
+  'files',
+  'events',
+  'bases',
+  'contacts',
+  'meetings',
+  'issues',
+  'channels',
+  'results',
+  'rows',
+  'records',
+  'tasks',
+  'data',
+]);
+
+function getNestedValue(obj, path) {
+  if (!obj || typeof obj !== 'object') return undefined;
+  if (Object.prototype.hasOwnProperty.call(obj, path)) return obj[path];
+  if (!path.includes('.')) return undefined;
+  let cur = obj;
+  for (const part of path.split('.')) {
+    if (cur == null || typeof cur !== 'object') return undefined;
+    cur = cur[part];
+  }
+  return cur;
+}
+
+/** Applies an optional `SpaceQueryConnectorSource.fieldMap` (`sourceKey -> targetFieldId`). */
+export function applyFieldMap(items, fieldMap) {
+  if (!Array.isArray(items)) return [];
+  if (!fieldMap || typeof fieldMap !== 'object' || Object.keys(fieldMap).length === 0) {
+    return items;
+  }
+  return items.map((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+    const mapped = {};
+    for (const [sourceKey, targetFieldId] of Object.entries(fieldMap)) {
+      if (typeof targetFieldId !== 'string' || !targetFieldId) continue;
+      const val = getNestedValue(item, sourceKey);
+      if (val !== undefined) {
+        mapped[targetFieldId] = val;
+      }
+    }
+    return mapped;
+  });
+}
+
+/** Normalizes heterogeneous adapter responses into `{ items, data }`. */
+export function normalizeConnectorItems(raw) {
+  if (Array.isArray(raw)) {
+    return { items: raw, data: null };
+  }
+  if (raw && typeof raw === 'object') {
+    for (const key of ITEM_COLLECTION_KEYS) {
+      if (Array.isArray(raw[key])) {
+        return { items: raw[key], data: null };
+      }
+    }
+    return { items: [], data: raw };
+  }
+  return { items: [], data: raw ?? null };
+}
+
+async function runWithSignal(fn, signal) {
+  if (!signal) return fn();
+  if (signal.aborted) {
+    throw (
+      signal.reason ??
+      Object.assign(new Error('Connector timed out.'), {
+        name: 'TimeoutError',
+        status: 504,
+        code: 'TRANSITION_TIMEOUT',
+      })
+    );
+  }
+  let onAbort;
+  try {
+    return await Promise.race([
+      fn(),
+      new Promise((_, reject) => {
+        onAbort = () =>
+          reject(
+            signal.reason ??
+              Object.assign(new Error('Connector timed out.'), {
+                name: 'TimeoutError',
+                status: 504,
+                code: 'TRANSITION_TIMEOUT',
+              })
+          );
+        signal.addEventListener('abort', onAbort, { once: true });
+      }),
+    ]);
+  } finally {
+    if (onAbort) {
+      signal.removeEventListener('abort', onAbort);
+    }
+  }
+}
+
 export function capOutputTo4KiB(payload) {
   const clone = structuredClone(payload);
   const measure = (obj) => Buffer.byteLength(JSON.stringify(obj), 'utf8');
@@ -48,11 +169,16 @@ export async function execQueryConnector({
   collector,
   args,
   toolUseId = 'tu_connector',
+  capOutput = true,
+  throwOnError = false,
+  signal = null,
 }) {
   const connectorId = String(args?.connectorId || '').trim().toLowerCase();
-  const operation = String(args?.operation || 'read').trim().toLowerCase();
+  const rawOperation = String(args?.operation || 'read').trim();
+  const operation = rawOperation.toLowerCase();
   const query = String(args?.query || '').trim();
   const callerPrincipal = principal || actor;
+  const maybeCap = (payload) => (capOutput ? capOutputTo4KiB(payload) : payload);
 
   // Enforce read-only boundary: refuse direct writes without propose_action confirmation
   if (
@@ -89,9 +215,11 @@ export async function execQueryConnector({
         adapter = connectorPool.adapter(callerPrincipal, connectorId);
       }
     } catch (err) {
-      return capOutputTo4KiB({
+      if (throwOnError) throw err;
+      return maybeCap({
         ok: false,
         connectorId,
+        status: err?.status || err?.statusCode || 503,
         error: err?.code || 'CONNECTOR_UNAVAILABLE',
         message: err?.message || `Could not access ${connectorId} for your account.`,
       });
@@ -101,9 +229,16 @@ export async function execQueryConnector({
   }
 
   if (!statusInfo) {
-    return capOutputTo4KiB({
+    if (throwOnError) {
+      throw Object.assign(new Error(`The "${connectorId}" connector is not available.`), {
+        status: 404,
+        code: 'CONNECTOR_NOT_FOUND',
+      });
+    }
+    return maybeCap({
       ok: false,
       connectorId,
+      status: 404,
       error: 'CONNECTOR_NOT_FOUND',
       message: `The "${connectorId}" connector is not available.`,
     });
@@ -111,7 +246,7 @@ export async function execQueryConnector({
 
   if (!statusInfo.connected) {
     const msg = `${statusInfo.name || connectorId} is not connected for your account yet. Connect it in Space → Connected Tools.`;
-    return capOutputTo4KiB({
+    return maybeCap({
       ok: true,
       connectorId,
       connected: false,
@@ -124,21 +259,78 @@ export async function execQueryConnector({
   let data = null;
   let items = [];
   if (adapter && operation !== 'status') {
-    const readMethod = ['read', 'search', 'list', 'listEvents', 'listFiles', 'listMessages', 'query']
-      .find((m) => typeof adapter[m] === 'function');
-    if (readMethod) {
-      const raw = await adapter[readMethod]({ query, operation, limit: 20 });
-      if (Array.isArray(raw)) {
-        items = raw;
-      } else if (raw && Array.isArray(raw.items)) {
-        items = raw.items;
+    const inputParams = {
+      ...(args?.params && typeof args.params === 'object' && !Array.isArray(args.params) ? args.params : {}),
+      ...(query ? { query } : {}),
+      operation: rawOperation || 'read',
+      limit: Number.isFinite(Number(args?.limit)) && Number(args.limit) > 0 ? Number(args.limit) : 20,
+    };
+
+    try {
+      let raw;
+      let invoked = false;
+
+      if (typeof adapter.execute === 'function') {
+        const capabilities = Array.isArray(statusInfo.capabilities) ? statusInfo.capabilities : [];
+        const defaultOp =
+          DEFAULT_CONNECTOR_OPERATIONS[connectorId] ||
+          capabilities.find((cap) => !WRITE_INTENT_PATTERN.test(cap)) ||
+          rawOperation;
+        const targetOp = GENERIC_READ_OPERATIONS.has(operation)
+          ? (capabilities.includes(defaultOp)
+              ? defaultOp
+              : capabilities.find((cap) => !WRITE_INTENT_PATTERN.test(cap)) || defaultOp)
+          : rawOperation;
+        raw = await runWithSignal(() => adapter.execute(targetOp, inputParams), signal);
+        invoked = true;
+      } else if (
+        typeof adapter.listCalendarEvents === 'function' ||
+        typeof adapter.listTasks === 'function'
+      ) {
+        if (
+          (operation === 'google_tasks.list' || /\btask/i.test(operation)) &&
+          typeof adapter.listTasks === 'function'
+        ) {
+          raw = await runWithSignal(() => adapter.listTasks(inputParams), signal);
+          invoked = true;
+        } else if (typeof adapter.listCalendarEvents === 'function') {
+          raw = await runWithSignal(() => adapter.listCalendarEvents(inputParams), signal);
+          invoked = true;
+        } else if (typeof adapter.listTasks === 'function') {
+          raw = await runWithSignal(() => adapter.listTasks(inputParams), signal);
+          invoked = true;
+        }
       } else {
-        data = raw;
+        const readMethod = ['read', 'search', 'list', 'listEvents', 'listFiles', 'listMessages', 'query'].find(
+          (m) => typeof adapter[m] === 'function'
+        );
+        if (readMethod) {
+          raw = await runWithSignal(() => adapter[readMethod](inputParams), signal);
+          invoked = true;
+        }
       }
+
+      if (invoked) {
+        const normalized = normalizeConnectorItems(raw);
+        items = applyFieldMap(normalized.items, args?.fieldMap);
+        data = normalized.data;
+      }
+    } catch (err) {
+      if (throwOnError) throw err;
+      const errStatus = err?.status || err?.statusCode || 502;
+      return maybeCap({
+        ok: false,
+        connectorId,
+        status: errStatus,
+        error:
+          err?.code ||
+          (errStatus === 403 ? 'CONNECTOR_FORBIDDEN' : err?.name === 'TimeoutError' ? 'TRANSITION_TIMEOUT' : 'CONNECTOR_FAILED'),
+        message: err?.message || `Could not read from ${statusInfo.name || connectorId}.`,
+      });
     }
   }
 
-  const out = capOutputTo4KiB({
+  const out = maybeCap({
     ok: true,
     connectorId,
     connected: true,
