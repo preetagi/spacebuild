@@ -79,7 +79,7 @@ export function createPostgresSpacesCore(ctx) {
        FROM public.spaces s
        JOIN public.space_members m ON m.space_id = s.id AND m.user_id = $1::uuid
        LEFT JOIN public.space_revisions r ON r.id = s.published_revision_id
-       WHERE s.archived_at IS NULL ORDER BY s.updated_at DESC`,
+       WHERE s.archived_at IS NULL ORDER BY s.updated_at DESC LIMIT 200`,
       [actor.uuid]
     );
     return rows.map((row) => {
@@ -139,7 +139,9 @@ export function createPostgresSpacesCore(ctx) {
     return (await getSpaceDetail(rawActor, spaceId, options)).space;
   }
 
-  async function getSpaceDetail(rawActor, spaceId, { includeDraft = false } = {}) {
+  async function getSpaceDetail(rawActor, spaceId, { includeDraft = false, maxRecords = 1000 } = {}) {
+    const requestedMax = Number(maxRecords);
+    const recordLimit = Math.min(Number.isFinite(requestedMax) && requestedMax > 0 ? Math.floor(requestedMax) : 1000, 5000);
     const actor = normalizeActor(rawActor);
     const spaceRow = await loadSpaceWithRole(actor, spaceId);
     const role = spaceRow.member_role;
@@ -151,7 +153,7 @@ export function createPostgresSpacesCore(ctx) {
     const activeDoc = filterDocumentForRole(activeRev?.document_json || {}, role);
     const desk = await getOrCreateDesk(actor, spaceId, activeDoc.cards);
 
-    const { rows: recRows } = await pool.query(`SELECT * FROM public.space_records WHERE space_id = $1 AND archived = false ORDER BY updated_at DESC`, [spaceId]);
+    const { rows: recRows } = await pool.query(`SELECT * FROM public.space_records WHERE space_id = $1 AND archived = false ORDER BY updated_at DESC LIMIT $2`, [spaceId, recordLimit]);
     const recordsByEntity = {};
     for (const entId of Object.keys(activeDoc.entities || {})) recordsByEntity[entId] = [];
     for (const r of recRows) if (recordsByEntity[r.entity_id]) recordsByEntity[r.entity_id].push(formatRecordRow(r, actor.name));
@@ -163,7 +165,7 @@ export function createPostgresSpacesCore(ctx) {
 
     const exposedEntities = new Set(Object.keys(activeDoc.entities || {}));
     const exposedQueries = new Set(Object.keys(activeDoc.queries || {}));
-    const { rows: docRows } = await pool.query(`SELECT * FROM public.space_docs WHERE space_id = $1`, [spaceId]);
+    const { rows: docRows } = await pool.query(`SELECT * FROM public.space_docs WHERE space_id = $1 LIMIT $2`, [spaceId, recordLimit]);
     const docsById = {};
     for (const d of docRows) docsById[d.id] = formatDocRow(d, exposedEntities, exposedQueries);
     for (const [dId, dDef] of Object.entries(activeDoc.docs || {})) {
@@ -177,7 +179,7 @@ export function createPostgresSpacesCore(ctx) {
       }
     }
 
-    const { rows: rxnRows } = await pool.query(`SELECT card_id, record_id, user_id, emoji, created_at FROM public.card_reactions WHERE space_id = $1 ORDER BY created_at ASC`, [spaceId]);
+    const { rows: rxnRows } = await pool.query(`SELECT card_id, record_id, user_id, emoji, created_at FROM public.card_reactions WHERE space_id = $1 ORDER BY created_at ASC LIMIT $2`, [spaceId, recordLimit]);
     const reactionsByCard = {};
     for (const card of activeDoc.cards || []) {
       const cardRxns = rxnRows.filter((r) => r.card_id === card.id);

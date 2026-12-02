@@ -21,12 +21,12 @@ import {
   executeTransition,
   sweepExpiredTransitions,
 } from '@space-mango/petri-kernel';
-import { getCloudSqlPool as getPool, isCloudSqlConfigured } from '../../dist/db/index.js';
+import { createCloudSqlDedicatedClient, getCloudSqlPool as getPool, isCloudSqlConfigured } from '../../dist/db/index.js';
 import { createV3PostgresStore } from './modules/v3/postgres-store.js';
 import { createNebulaCoreStore } from './modules/nebula-core/store.js';
 import { startNebulaWorkerLoop } from './modules/nebula-core/worker-loop.js';
 import { createPetriStoreAdapter } from './modules/petri-runtime/store-adapter.js';
-import { createPgNotifyFanout } from './modules/petri-runtime/pg-fanout.js';
+import { createEventFanout } from './modules/petri-runtime/pg-fanout.js';
 
 export const PETRI_WORKER_LANES = ['interactive', 'build', 'compute_paid', 'ontology_paid'];
 
@@ -46,8 +46,10 @@ export function startPetriWorkerLoop({
   const ownsFanout = !fanout;
   const activeFanout =
     fanout ||
-    createPgNotifyFanout({
+    createEventFanout({
+      mode: env.PETRI_FANOUT_PROVIDER || 'pg_notify',
       pool,
+      dedicatedClientFactory: pool && isCloudSqlConfigured(env) ? () => createCloudSqlDedicatedClient(env) : null,
       channel: env.PETRI_NOTIFY_CHANNEL || 'space_events',
     });
 
@@ -126,11 +128,25 @@ export function startPetriWorkerLoop({
   }, Math.max(50, Number(sweepIntervalMs) || 1000));
   if (typeof sweepTimer.unref === 'function') sweepTimer.unref();
 
+  let pruning = false;
+  const retentionMs = Number(env.PETRI_EVENT_RETENTION_MS);
+  const pruneTimer = setInterval(() => {
+    if (stopped || pruning) return;
+    pruning = true;
+    void Promise.resolve(store.pruneOldSpaceEvents?.({
+      maxAgeMs: Number.isFinite(retentionMs) && retentionMs >= 0 ? retentionMs : 7 * 24 * 3600 * 1000,
+    })).catch((err) => {
+      if (!stopped) console.error('[PetriWorker] Event prune error:', err?.message || String(err));
+    }).finally(() => { pruning = false; });
+  }, 60_000);
+  if (typeof pruneTimer.unref === 'function') pruneTimer.unref();
+
   async function stop() {
     if (stopped) return;
     stopped = true;
     clearInterval(pollTimer);
     clearInterval(sweepTimer);
+    clearInterval(pruneTimer);
     unsubscribe();
     if (ownsFanout) {
       await activeFanout.close();

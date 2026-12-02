@@ -159,6 +159,7 @@ export function createPetriStoreAdapter({ pool = null, onLocalNotify = null } = 
     entitlements: new Map(),
     usageLedger: [],
   };
+  const minRetainedSeqBySpace = new Map();
 
   async function createRun(input) {
     const runId = input.runId ?? genId('nreq');
@@ -821,10 +822,12 @@ export function createPetriStoreAdapter({ pool = null, onLocalNotify = null } = 
   async function listSpaceEventsAfter(spaceId, afterEventSeq, limit = 100) {
     const cap = Math.max(1, Math.min(1000, Number(limit) || 100));
     if (!usePg) {
-      return mem.events
+      const events = mem.events
         .filter((e) => e.spaceId === spaceId && e.eventSeq > afterEventSeq)
         .slice(0, cap)
         .map(clone);
+      events.compacted = Number(afterEventSeq) > 0 && Number(afterEventSeq) <= (minRetainedSeqBySpace.get(spaceId) ?? 0);
+      return events;
     }
 
     const res = await pool.query(
@@ -834,7 +837,48 @@ export function createPetriStoreAdapter({ pool = null, onLocalNotify = null } = 
        LIMIT $3`,
       [spaceId, afterEventSeq, cap]
     );
-    return res.rows.map(mapEventRow);
+    const events = res.rows.map(mapEventRow);
+    events.compacted = Number(afterEventSeq) > 0 && Number(afterEventSeq) <= (await getCompactedHorizonSeq(spaceId));
+    return events;
+  }
+
+  async function getCompactedHorizonSeq(spaceId) {
+    if (!usePg) return minRetainedSeqBySpace.get(spaceId) ?? 0;
+    const res = await pool.query(
+      `SELECT MIN(event_seq)::bigint AS first_seq FROM public.space_event_log WHERE space_id = $1`,
+      [spaceId]
+    );
+    const firstSeq = Number(res.rows[0]?.first_seq ?? 0);
+    return Math.max(minRetainedSeqBySpace.get(spaceId) ?? 0, firstSeq > 0 ? firstSeq - 1 : 0);
+  }
+
+  async function pruneOldSpaceEvents({ maxAgeMs = 7 * 24 * 3600 * 1000, batchLimit = 5000 } = {}) {
+    const age = Number(maxAgeMs);
+    const cap = Math.max(1, Math.min(5000, Math.floor(Number(batchLimit) || 5000)));
+    const cutoff = new Date(Date.now() - (Number.isFinite(age) && age >= 0 ? age : 7 * 24 * 3600 * 1000));
+    if (!usePg) {
+      const latestBySpace = new Map();
+      for (const event of mem.events) latestBySpace.set(event.spaceId, event.eventSeq);
+      let pruneCount = 0;
+      mem.events = mem.events.filter((event) => {
+        if (pruneCount >= cap || event.createdAt >= cutoff || event.eventSeq === latestBySpace.get(event.spaceId)) return true;
+        pruneCount += 1;
+        minRetainedSeqBySpace.set(event.spaceId, Math.max(minRetainedSeqBySpace.get(event.spaceId) ?? 0, event.eventSeq));
+        return false;
+      });
+      return { pruneCount };
+    }
+    const res = await pool.query(
+      `DELETE FROM public.space_event_log WHERE event_seq IN (
+         SELECT event_seq FROM public.space_event_log WHERE created_at < $1
+         ORDER BY event_seq ASC LIMIT $2
+       ) RETURNING space_id, event_seq`,
+      [cutoff, cap]
+    );
+    for (const row of res.rows || []) {
+      minRetainedSeqBySpace.set(row.space_id, Math.max(minRetainedSeqBySpace.get(row.space_id) ?? 0, Number(row.event_seq)));
+    }
+    return { pruneCount: res.rowCount ?? res.rows?.length ?? 0 };
   }
 
   async function getLatestEventSeq(spaceId) {
@@ -1339,6 +1383,8 @@ export function createPetriStoreAdapter({ pool = null, onLocalNotify = null } = 
     mutateBlockCas,
     appendSpaceEvent,
     listSpaceEventsAfter,
+    getCompactedHorizonSeq,
+    pruneOldSpaceEvents,
     getLatestEventSeq,
     recordUsageMetrics,
     createConfirmation,
