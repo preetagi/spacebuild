@@ -43,6 +43,7 @@ For current live-generation limitations and next steps, see the [31 October diag
 - [How it works](#how-it-works)
 - [Install and run](#install-and-run)
 - [Fluid workspace proof app](#fluid-workspace-proof-app)
+- [Unified Petri Kernel and Cloud Run SSE](#unified-petri-kernel-and-cloud-run-sse)
 - [Quick start](#quick-start)
 - [Intent grammar](#intent-grammar)
 - [Data bindings and inputs](#data-bindings-and-inputs)
@@ -147,9 +148,9 @@ Workspace **Settings** includes General, Connectors, and Privacy & Security. The
 
 ### Deploy Space Mango
 
-The repository is configured for a Vercel static React build plus a Node function, with Supabase Auth and Postgres as the hosted identity and persistence services. Set the Vercel project root to this repository, add the server-only Postgres/Auth/OpenRouter environment variables described in the [workspace deployment guide](apps/fluid-workspace/README.md#vercel-deployment), and run `npx vercel`. A Render Blueprint remains available at [`render.yaml`](render.yaml) for a long-lived Node host. These files prepare deployment; they do not prove hosted behavior or a live deployment.
+The repository supports both **Google Cloud Run + Cloud SQL PostgreSQL** (`cloudrun-service.yaml`, Drizzle ORM `src/db/schema.ts`) and Vercel + Supabase Postgres (`supabase/migrations/`), keeping DDL parity across both environments. On Cloud Run, `cloudrun-service.yaml` configures `containerConcurrency: 500`, `timeoutSeconds: 3600` (60-minute SSE stream lifetime), `cpu: "2"`, `memory: 1Gi`, Cloud SQL Unix socket binding (`SQL_HOST`), and Secret Manager credentials; a standalone worker runs via `npm run worker` (`apps/fluid-workspace/worker.js`). A Vercel static React build + Node function adapter and a Render Blueprint ([`render.yaml`](render.yaml)) remain configured as well.
 
-Postgres app-build checkpoints use an expiring, owner-checked lease so Vercel instances cannot resume and overwrite the same build concurrently. Apply [`202611150001_build_run_leases.sql`](supabase/migrations/202611150001_build_run_leases.sql) before deploying the lease-aware host. Temporary sessions remain process-local; saved React apps, conversations, collaboration, build checkpoints, and hosted Google OAuth state/tokens use Postgres.
+Postgres app-build checkpoints use an expiring, owner-checked lease so instances cannot resume and overwrite the same build concurrently. Apply the ordered migrations in [`supabase/migrations/`](supabase/migrations/) (through `202612020000_v50_reconcile_drift_and_drop_dead_tables.sql` and `202612020001_v51_petri_kernel.sql`, totaling 51 reconciled `public` tables in [`src/db/schema.ts`](src/db/schema.ts)) before deploying. Temporary sessions remain process-local; saved React apps, conversations, collaboration, Petri transitions, Space blocks/events, and hosted OAuth state/tokens use PostgreSQL.
 
 ### Supabase accounts and local development
 
@@ -213,6 +214,23 @@ The package smoke check remains useful for verifying SDK public exports:
 ```sh
 npm run smoke:package
 ```
+
+## Unified Petri Kernel and Cloud Run SSE
+
+Space Mango V5.1 introduces **`@space-mango/petri-kernel`** ([`packages/petri-kernel/`](packages/petri-kernel/)) and **`apps/fluid-workspace/modules/petri-runtime/`** to execute interactive agentic lanes, parallel Space builds, and resumable AG-UI SSE streams over PostgreSQL:
+
+- **Kernel Scheduler & Token Rules (`packages/petri-kernel/src/`)**:
+  - `scheduler.ts` (`193` lines): atomic `claimTransition` (`FOR UPDATE SKIP LOCKED`), lease-generation fenced `commitToken`, `executeTransition` with `AbortController` timeouts and upfront paid-lane entitlement checks, `checkJoin` for idempotent `join_commit`, and `sweepExpiredTransitions`.
+  - `contracts.ts`: enforces the `<= 16 KiB` (`MAX_TOKEN_BYTES = 16_384`) pointer-only token rule (`assertTokenByteLimit`) paired with Postgres `CHECK` constraints; large outputs remain out-of-band behind `ArtifactPointer` `dataRef`.
+  - `lanes.ts`: deterministic `<1ms` `L0_Dispatch` (`classifyUtterance` / `dispatchUtterance`), `ContextDiscovery` gate (`OntologyProvider.resolveContext` detecting competing definitions via `InterruptCard`), and 5 Agentic Lanes (`DIRECT_QA`, `SPACE_QUERY`, `PERMISSION_ADMIN`, `MEMORY_RETRIEVE`, `SPACE_BUILD`). `SPACE_BUILD` fans out Branch A (`ui_compile` → `LayoutInit`) in parallel with Branch B (`data_hydrate` per block, **3s connector SLA**) before converging at `join_commit`.
+  - **4 Future-Tier Seams (`interfaces.ts` & `providers-default.ts`)**: `OntologyProvider` (`CatalogOntologyProvider` → Stage 3 Paid **NVIDIA Auto Ontology**), `ComputeRunner` (`ReadOnlyConnectorRunner` → Stage 2 Paid **Serverless Agent Notebooks** via gVisor + DuckDB/Polars), `AuthzProvider` (`PostgresRebacAuthzProvider` → **OpenFGA**), and `EntitlementGate` (`DefaultEntitlementGate` backed by `tenant_entitlements`).
+- **Cloud Run AG-UI SSE & Command Transport (`apps/fluid-workspace/modules/petri-runtime/`)**:
+  - `GET /api/v3/spaces/:spaceId/stream`: authorizes reads via `AuthzProvider`, emits `STATE_SNAPSHOT` on initial connect or replays `space_event_log` via `?after_seq=<n>` / `Last-Event-ID`, sends 20s `: heartbeat` frames (`X-Accel-Buffering: no`), and immediately emits `ACCESS_REVOKED` and closes the stream if access is revoked mid-stream.
+  - `POST /api/v3/spaces/:spaceId/command`: handles `ui_mutation` (optimistic CAS on `space_blocks` → `409 VERSION_CONFLICT` or `STATE_DELTA`), `confirm_operation` (bound permission approvals or interrupted build resume), and `dispatch_utterance`.
+  - `pg-fanout.js` (`createPgNotifyFanout`): holds at most **1 dedicated `LISTEN space_events` PostgreSQL connection** per Cloud Run instance across up to `500` concurrent SSE subscribers (`cloudrun-service.yaml`), backing both `router-petri.js` and `apps/fluid-workspace/worker.js` (`startPetriWorkerLoop`).
+- **Feature Flags & Runtime Guards**:
+  - `PETRI_KERNEL_V1_ENABLED`: enabled by default; set to `'0'` to disable Petri runtime routes and worker polling.
+  - `ALLOW_LOCAL_PYTHON_SANDBOX`: unset/`'0'` in production; [`runtime-sandbox.js`](apps/fluid-workspace/modules/v3/runtime-sandbox.js) fails closed with `503 SANDBOX_ISOLATION_REQUIRED` in production unless an isolated `ComputeRunner` or explicit opt-in is configured.
 
 ## Quick start
 
@@ -705,6 +723,13 @@ Use `FlowRuntime.importLegacyIntent(intent, flowId?)` to validate a supported le
 | `zero-dom-virtual-layout/extensions` | Component extension registry. |
 | `zero-dom-virtual-layout/kits/general` | General kit registration with measurement, Canvas, DOM, and accessibility code. |
 | `zero-dom-virtual-layout/kits/business` | Business kit registration with measurement, Canvas, DOM, and accessibility code. |
+
+### Internal workspace packages
+
+| Package | Location | Purpose |
+| --- | --- | --- |
+| `@space-mango/spec` | [`packages/space-spec/`](packages/space-spec/) | Canonical `SpaceDocument` / `AppSpec` Zod schemas, `defineBlock` discriminated registry, `AppSpecDiff`, and remix sanitizer. |
+| `@space-mango/petri-kernel` | [`packages/petri-kernel/`](packages/petri-kernel/) | Lite Petri Net scheduler (`scheduler.ts`), 5 Agentic Lanes (`lanes.ts`), `<= 16 KiB` token contracts (`contracts.ts`), and 4 Future-Tier Seam interfaces + Stage 1 defaults (`interfaces.ts`, `providers-default.ts`). |
 
 The package build removes `dist/` before compilation, omits source maps, and excludes stale Yoga output. The package smoke also bundles public core and kit imports with esbuild, includes external runtime dependencies, minifies browser ESM, and reports gzip/Brotli sizes for matching main-thread and Worker entries. It checks that unused kits are tree-shaken and that each Worker imports the same kit set as its host entry. A separate source-closure report remains available for tracking module distribution.
 
