@@ -15,6 +15,7 @@ import {
 import { createPetriStoreAdapter } from './store-adapter.js';
 import { createPgNotifyFanout } from './pg-fanout.js';
 import { execQueryConnector } from '../v3/tools/query-connector.js';
+import { getOrCreateAutoOntology } from '../ontology-runtime/auto-ontology.js';
 
 const contextByStore = new WeakMap();
 let fallbackContext = null;
@@ -379,7 +380,9 @@ export function getOrCreatePetriContext({
   const entitlementGate =
     overrides.entitlementGate ?? new DefaultEntitlementGate({ store: petriStore });
   const ontologyProvider =
-    overrides.ontologyProvider ?? new CatalogOntologyProvider({ store: petriStore });
+    overrides.ontologyProvider ?? (typeof store?.listSpaces === 'function'
+      ? getOrCreateAutoOntology({ store, pool: effectivePool, env }).provider
+      : new CatalogOntologyProvider({ store: petriStore }));
   const computeRunner =
     overrides.computeRunner ?? cached?.computeRunner ?? createConnectorPoolComputeRunner(connectorRef);
 

@@ -60,6 +60,79 @@ function related(left: string, right: string): boolean {
   return [...a].some(term => term.length > 2 && b.has(term));
 }
 
+function usefulValues(profile?: ColumnProfile): Set<string> {
+  return new Set((profile?.sampleValues ?? []).flatMap(value => {
+    const normalized = value.trim().toLowerCase();
+    if (!normalized || normalized.length < 3 || /^(true|false|null|undefined|yes|no|0|1)$/.test(normalized)) return [];
+    return [normalized];
+  }));
+}
+
+function overlap(left?: ColumnProfile, right?: ColumnProfile): { count: number; jaccard: number } {
+  const a = usefulValues(left);
+  const b = usefulValues(right);
+  if (a.size < 2 || b.size < 2) return { count: 0, jaccard: 0 };
+  const count = [...a].filter(value => b.has(value)).length;
+  return { count, jaccard: count / (a.size + b.size - count) };
+}
+
+const expansions: Record<string, string[]> = {
+  cust: ['customer'], amt: ['amount', 'spend'], mrr: ['monthly recurring revenue'],
+  arr: ['annual recurring revenue'], qty: ['quantity'], dt: ['date'], cat: ['category'],
+  ref: ['reference'], usd: ['US dollars'],
+};
+
+function expandedFieldName(field: string): { human: string; words: string[] } {
+  const parts = field.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const words = parts.flatMap(part => expansions[part] ?? [part]);
+  return { human: words.join(' ').replace(/\b\w/g, char => char.toUpperCase()), words };
+}
+
+export async function autoDraftSemanticEnrichment(input: {
+  concepts: OntologyConcept[];
+  sampleRows?: Record<string, Entry[]>;
+  llmDraftFn?: ((input: { concepts: OntologyConcept[]; sampleRows?: Record<string, Entry[]> }) => Promise<unknown>) | null;
+}): Promise<OntologyConcept[]> {
+  const deterministic = input.concepts.map(concept => {
+    const field = concept.bindings[0]?.fieldId;
+    if (!field) return concept;
+    const { human, words: expanded } = expandedFieldName(field);
+    return OntologyConceptSchema.parse({
+      ...concept, canonicalName: concept.canonicalName === field ? human : concept.canonicalName,
+      synonyms: [...new Set([...concept.synonyms, human, ...expanded])],
+    });
+  });
+  if (!input.llmDraftFn) return deterministic;
+  const draft = await input.llmDraftFn({ concepts: deterministic, sampleRows: input.sampleRows });
+  const suggestions = Array.isArray(draft) ? draft : (draft && typeof draft === 'object' ? (draft as Entry).concepts : []);
+  if (!Array.isArray(suggestions)) return deterministic;
+  const byId = new Map(suggestions.filter(item => item && typeof item === 'object')
+    .map(item => [String(item.conceptId), item as Entry]));
+  return deterministic.map(concept => {
+    const suggestion = byId.get(concept.conceptId);
+    if (!suggestion) return concept;
+    const parsed = OntologyConceptSchema.safeParse({
+      ...concept,
+      canonicalName: suggestion.canonicalName ?? concept.canonicalName,
+      synonyms: [...new Set([...concept.synonyms, ...(Array.isArray(suggestion.synonyms) ? suggestion.synonyms : [])])],
+      competingGroupKey: suggestion.competingGroupKey ?? concept.competingGroupKey,
+      status: 'draft',
+    });
+    return parsed.success ? parsed.data : concept;
+  });
+}
+
+export async function recordBehavioralJoinUsage(
+  store: LiteOntologyStore, tenantId: string, linkIds: string[], boost = 0.1,
+): Promise<void> {
+  const graph = await store.getTenantGraph(tenantId);
+  const used = new Set(linkIds);
+  await store.upsertJoinPaths(graph.joinPaths.filter(path => used.has(path.linkId)).map(path => ({
+    ...path, confidence: Math.min(1, path.confidence + Math.max(0, boost)),
+    status: path.status === 'draft' ? 'validated' as const : path.status,
+  })));
+}
+
 function profile(values: unknown[]): ColumnProfile {
   const present = values.filter(value => value !== null && value !== undefined);
   const numeric = present.filter(value => typeof value === 'number' && Number.isFinite(value)) as number[];
@@ -127,12 +200,15 @@ export async function ingestSpaceProfile(input: {
       };
       graph.concepts.push(concept);
       fieldConcepts.set(`${entityId}:${fieldId}`, concept);
-      if (typeof field.formula === 'string') {
+      const formula = typeof field.formula === 'string' ? field.formula
+        : ['number', 'currency', 'rating', 'progress'].includes(name(field.type)) ? fieldId : null;
+      if (formula) {
         graph.metrics.push({
-          metricId: hash(`${input.tenantId}:${input.spaceId}:${entityId}:${fieldId}:${field.formula}`),
-          tenantId: input.tenantId, spaceId: input.spaceId, canonicalName: fieldName,
+          metricId: hash(`${input.tenantId}:${input.spaceId}:${entityId}:${fieldId}:${formula}`),
+          tenantId: input.tenantId, spaceId: input.spaceId,
+          canonicalName: fieldName === fieldId ? expandedFieldName(fieldId).human : fieldName,
           competingGroupKey: name(field.competingGroupKey ?? fieldName).toLowerCase(),
-          formula: field.formula, entityId, definitionHash: hash(field.formula), status,
+          formula, entityId, definitionHash: hash(formula), status,
         });
       }
     }
@@ -157,7 +233,7 @@ export async function ingestSpaceProfile(input: {
     const formula = name(query.formula ?? query.sql ??
       `${name(query.aggregate ?? query.kind ?? 'list')}(${name(query.fieldId ?? '*')})`);
     const queryName = name(query.name ?? query.label ?? queryId);
-    graph.metrics.push({
+    graph.metrics.unshift({
       metricId: hash(`${input.tenantId}:${input.spaceId}:${queryId}:${formula}`),
       tenantId: input.tenantId, spaceId: input.spaceId, canonicalName: queryName,
       competingGroupKey: name(query.competingGroupKey ?? queryName).toLowerCase(),
@@ -179,10 +255,17 @@ export async function ingestSpaceProfile(input: {
       const a = from.bindings[0];
       if (!a.fieldId) continue;
       for (const to of prior.concepts) {
+        if (to.tenantId !== input.tenantId || to.conceptId === from.conceptId) continue;
         const b = to.bindings.find(binding => binding.spaceId !== input.spaceId && binding.fieldId);
         if (!b?.fieldId) continue;
         if (related(a.fieldId, b.fieldId) || related(from.canonicalName, to.canonicalName)) {
           graph.joinPaths.push(link(input.tenantId, from, to, a.fieldId, b.fieldId, from.canonicalName, 0.75));
+        } else {
+          const match = overlap(a.profile, b.profile);
+          if (match.count >= 2 && match.jaccard >= 0.4) {
+            graph.joinPaths.push(link(input.tenantId, from, to, a.fieldId, b.fieldId,
+              'inferred_value_join', Math.min(0.98, 0.5 + match.jaccard * 0.4 + match.count * 0.02)));
+          }
         }
       }
     }
