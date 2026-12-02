@@ -12,7 +12,12 @@ import {
   nowIso,
   shortId,
 } from './shared.js';
-import { validateDependencyWrite } from '../gantt-validation.js';
+import { detectDependencyFieldIds, validateDependencyWrite } from '../gantt-validation.js';
+
+function recordPageOptions(options = {}) {
+  const requested = Number(options?.limit);
+  return { limit: Math.min(Number.isFinite(requested) && requested > 0 ? Math.floor(requested) : 500, 5000), cursor: options?.cursor ?? null };
+}
 
 export function createMemoryRecordsDomain(ctx) {
   const {
@@ -26,7 +31,7 @@ export function createMemoryRecordsDomain(ctx) {
     writeAudit,
   } = ctx;
 
-  function listRecords(rawActor, spaceId, entityId) {
+  function listRecords(rawActor, spaceId, entityId, options = {}) {
     const actor = normalizeActor(rawActor);
     const space = requireSpace(spaceId);
     const member = requireMembership(space, actor);
@@ -40,7 +45,11 @@ export function createMemoryRecordsDomain(ctx) {
     }
     const entityMap = recordsBySpace.get(spaceId)?.get(entityId);
     if (!entityMap) return [];
-    return [...entityMap.values()].filter((r) => !r.archived).map(clone);
+    const { limit, cursor } = recordPageOptions(options);
+    return [...entityMap.values()].filter((r) => !r.archived)
+      .sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)) || String(b.id).localeCompare(String(a.id)))
+      .filter((r) => !cursor || String(r.updated_at) < String(cursor.updated_at) || (String(r.updated_at) === String(cursor.updated_at) && String(r.id) < String(cursor.id)))
+      .slice(0, limit).map(clone);
   }
 
   function executeRecordCreate(space, doc, entityId, normalizedValues, requestedByActor, updatedByActor) {
@@ -92,7 +101,8 @@ export function createMemoryRecordsDomain(ctx) {
     }
 
     const normalizedValues = normalizeRecordValues(entity, values, { partial: false });
-    const existingEntityRecs = [...(recordsBySpace.get(spaceId)?.get(entityId)?.values() || [])];
+    const existingEntityRecs = detectDependencyFieldIds({ id: entityId, ...entity }, normalizedValues).length
+      ? [...(recordsBySpace.get(spaceId)?.get(entityId)?.values() || [])] : [];
     validateDependencyWrite({ records: existingEntityRecs, entityDef: { id: entityId, ...entity }, nextValues: normalizedValues });
     const matchingRule = (doc.approvalRules || []).find((rule) => {
       if (rule.entityId !== entityId) return false;
@@ -159,7 +169,8 @@ export function createMemoryRecordsDomain(ctx) {
     }
 
     const mergedValues = normalizeRecordValues(entity, values, { partial: true, existingValues: existing.values });
-    const existingEntityRecs = [...(recordsBySpace.get(spaceId)?.get(entityId)?.values() || [])];
+    const existingEntityRecs = detectDependencyFieldIds({ id: entityId, ...entity }, mergedValues).length
+      ? [...(recordsBySpace.get(spaceId)?.get(entityId)?.values() || [])] : [];
     validateDependencyWrite({ records: existingEntityRecs, entityDef: { id: entityId, ...entity }, recordId, nextValues: mergedValues });
     const matchingRule = (doc.approvalRules || []).find((rule) => {
       if (rule.entityId !== entityId) return false;
@@ -298,7 +309,21 @@ export function createMemoryRecordsDomain(ctx) {
 export function createPostgresRecordsDomain(ctx) {
   const { pool, loadSpaceWithRole, loadRevisionDoc, getSpaceDetail, evaluateApprovalPredicate } = ctx;
 
-  async function listRecords(rawActor, spaceId, entityId) {
+  async function loadDependencyRecords(spaceId, entityId, entity, values) {
+    if (detectDependencyFieldIds({ id: entityId, ...entity }, values).length === 0) return [];
+    const { rows } = await pool.query(
+      `SELECT id, values_json FROM public.space_records
+       WHERE space_id = $1 AND entity_id = $2 AND archived = false
+       ORDER BY id LIMIT 2001`,
+      [spaceId, entityId]
+    );
+    if (rows.length > 2000) {
+      throw new V3StoreError(409, 'DEPENDENCY_GRAPH_TOO_LARGE', 'Dependency graph exceeds the 2000-record validation limit.');
+    }
+    return rows.map((row) => ({ id: row.id, values: row.values_json }));
+  }
+
+  async function listRecords(rawActor, spaceId, entityId, options = {}) {
     const actor = normalizeActor(rawActor);
     const spaceRow = await loadSpaceWithRole(actor, spaceId);
     const pubRev = await loadRevisionDoc(spaceRow.published_revision_id);
@@ -307,9 +332,13 @@ export function createPostgresRecordsDomain(ctx) {
     if (getActorEntityAccess(doc, spaceRow.member_role, entityId) === 'none') {
       throw new V3StoreError(403, 'FORBIDDEN', `You do not have access to "${entityId}".`);
     }
+    const { limit, cursor } = recordPageOptions(options);
+    const hasCursor = cursor && cursor.updated_at && cursor.id;
     const { rows } = await pool.query(
-      `SELECT * FROM public.space_records WHERE space_id = $1 AND entity_id = $2 AND archived = false ORDER BY updated_at DESC`,
-      [spaceId, entityId]
+      `SELECT * FROM public.space_records WHERE space_id = $1 AND entity_id = $2 AND archived = false
+       ${hasCursor ? 'AND (updated_at, id) < ($3::timestamptz, $4)' : ''}
+       ORDER BY updated_at DESC, id DESC LIMIT $${hasCursor ? 5 : 3}`,
+      hasCursor ? [spaceId, entityId, cursor.updated_at, cursor.id, limit] : [spaceId, entityId, limit]
     );
     return rows.map((r) => formatRecordRow(r, actor.name));
   }
@@ -325,7 +354,7 @@ export function createPostgresRecordsDomain(ctx) {
       throw new V3StoreError(403, 'FORBIDDEN', `Write access required for "${entityId}".`);
     }
     const normalized = normalizeRecordValues(entity, values, { partial: false });
-    const existingRecsForGraph = await listRecords(actor, spaceId, entityId);
+    const existingRecsForGraph = await loadDependencyRecords(spaceId, entityId, entity, normalized);
     validateDependencyWrite({ records: existingRecsForGraph, entityDef: { id: entityId, ...entity }, nextValues: normalized });
     const matchingRule = (doc.approvalRules || []).find((rule) => {
       if (rule.entityId !== entityId) return false;
@@ -391,7 +420,7 @@ export function createPostgresRecordsDomain(ctx) {
       throw new V3StoreError(409, 'VERSION_CONFLICT', `Expected version ${expectedVersion}, actual ${existing.record_version}.`);
     }
     const merged = normalizeRecordValues(entity, values, { partial: true, existingValues: existing.values_json || {} });
-    const existingRecsForGraph = await listRecords(actor, spaceId, entityId);
+    const existingRecsForGraph = await loadDependencyRecords(spaceId, entityId, entity, merged);
     validateDependencyWrite({ records: existingRecsForGraph, entityDef: { id: entityId, ...entity }, recordId, nextValues: merged });
     const matchingRule = (doc.approvalRules || []).find((rule) => {
       if (rule.entityId !== entityId) return false;

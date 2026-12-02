@@ -10,6 +10,7 @@ const CHANNEL_IDENT_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
  */
 export function createPgNotifyFanout({
   pool = null,
+  dedicatedClientFactory = null,
   channel = 'space_events',
   reconnectDelayMs = 500,
 } = {}) {
@@ -29,7 +30,7 @@ export function createPgNotifyFanout({
   let isListening = false;
 
   function scheduleReconnect() {
-    if (closed || !pool || reconnectTimer) return;
+    if (closed || (!pool && !dedicatedClientFactory) || reconnectTimer) return;
     const delay = Math.min(30_000, Math.max(25, reconnectDelayMs) * Math.pow(2, reconnectAttempt));
     reconnectAttempt = Math.min(reconnectAttempt + 1, 6);
     reconnectTimer = setTimeout(() => {
@@ -78,14 +79,15 @@ export function createPgNotifyFanout({
   }
 
   async function ensureListening() {
-    if (closed || !pool || typeof pool.connect !== 'function') return null;
+    if (closed || (!dedicatedClientFactory && typeof pool?.connect !== 'function')) return null;
     if (activeClient && isListening) return activeClient;
     if (connectingPromise) return connectingPromise;
 
     connectingPromise = (async () => {
       let client = null;
       try {
-        client = await pool.connect();
+        client = dedicatedClientFactory ? await dedicatedClientFactory() : await pool.connect();
+        if (dedicatedClientFactory && client) await client.connect();
         if (closed) {
           releaseClient(client);
           return null;
@@ -143,7 +145,7 @@ export function createPgNotifyFanout({
     return connectingPromise;
   }
 
-  if (pool && typeof pool.connect === 'function') {
+  if (dedicatedClientFactory || (pool && typeof pool.connect === 'function')) {
     void ensureListening().catch(() => {});
   }
 
@@ -159,7 +161,7 @@ export function createPgNotifyFanout({
     emitter.on(topic, listener);
     subscriberCount += 1;
 
-    if (pool && !closed && !activeClient && !connectingPromise) {
+    if ((dedicatedClientFactory || pool) && !closed && !activeClient && !connectingPromise) {
       void ensureListening().catch(() => {});
     }
 
@@ -225,4 +227,71 @@ export function createPgNotifyFanout({
     getStats,
     close,
   };
+}
+
+/** EventFanoutProvider: subscribe(spaceId, fn), publishLocal(event), getStats(), close(). */
+export function createEventFanout({
+  mode = process.env.PETRI_FANOUT_PROVIDER || 'pg_notify',
+  pool = null,
+  dedicatedClientFactory = null,
+  channel = 'space_events',
+  externalAdapter = null,
+} = {}) {
+  if (mode === 'pg_notify') return createPgNotifyFanout({ pool, dedicatedClientFactory, channel });
+  if (!externalAdapter || typeof externalAdapter.subscribeSpace !== 'function' || typeof externalAdapter.publishSpace !== 'function') {
+    throw new Error(`Fanout provider "${mode}" requires subscribeSpace and publishSpace.`);
+  }
+  const emitter = new EventEmitter();
+  emitter.setMaxListeners(0);
+  const topics = new Map();
+  let subscriberCount = 0;
+  let closed = false;
+
+  function subscribe(spaceId, fn) {
+    if (closed || typeof fn !== 'function') return () => {};
+    const key = String(spaceId || '*');
+    let topic = topics.get(key);
+    if (!topic) {
+      const unsubscribeRemote = externalAdapter.subscribeSpace(key === '*' ? '*' : `space:${key}`, (payload) => {
+        if (!closed && (key === '*' || payload?.spaceId === key)) emitter.emit(key, payload);
+      });
+      topic = { count: 0, unsubscribeRemote };
+      topics.set(key, topic);
+    }
+    topic.count += 1;
+    subscriberCount += 1;
+    emitter.on(key, fn);
+    let active = true;
+    return () => {
+      if (!active) return;
+      active = false;
+      emitter.off(key, fn);
+      subscriberCount -= 1;
+      topic.count -= 1;
+      if (topic.count === 0) {
+        topic.unsubscribeRemote?.();
+        topics.delete(key);
+      }
+    };
+  }
+
+  function publishLocal({ spaceId, eventSeq } = {}) {
+    if (closed || !spaceId) return;
+    const payload = { spaceId, eventSeq };
+    emitter.emit(String(spaceId), payload);
+    emitter.emit('*', payload);
+    void Promise.resolve(externalAdapter.publishSpace(`space:${spaceId}`, payload)).catch(() => {});
+  }
+
+  async function close() {
+    if (closed) return;
+    closed = true;
+    for (const topic of topics.values()) topic.unsubscribeRemote?.();
+    topics.clear();
+    emitter.removeAllListeners();
+    subscriberCount = 0;
+    await externalAdapter.close?.();
+  }
+
+  return { subscribe, publishLocal, getStats: () => ({ activeListenConnections: 0, subscriberCount }), close };
 }
