@@ -26,7 +26,9 @@ import { runAiTask } from '../../resources/ai-task-runtime.js';
 import { handleV3ExtensionRoutes } from './router-extensions.js';
 import { createNebulaCoreStore } from '../nebula-core/store.js';
 import { handleNebulaV5Routes } from '../nebula-core/router-nebula-v5.js';
-import { handlePetriRoutes } from '../petri-runtime/router-petri.js';
+import { getOrCreatePetriContext, handlePetriRoutes } from '../petri-runtime/router-petri.js';
+import { execQueryConnector } from './tools/query-connector.js';
+import { collectCardEntityIds, collectCardQueryIds, getActorQueryAccess } from './store/shared.js';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_TELEMETRY_BATCH = 50;
@@ -420,6 +422,22 @@ export function createV3Router({
     return CONNECTOR_CATALOG.map((entry) => serializeConnectorStatus(entry, null));
   }
 
+  function resolveCallerPrincipal(req, actor) {
+    const resolved = typeof resolvePrincipal === 'function' ? resolvePrincipal(req, actor) : null;
+    if (resolved) return resolved;
+    if (actor && typeof actor === 'object' && actor.issuer && actor.subject) {
+      return actor;
+    }
+    return null;
+  }
+
+  function actorWithPrincipal(actor, principal) {
+    if (principal?.issuer && principal?.subject && actor && typeof actor === 'object' && !actor.issuer) {
+      return { ...actor, issuer: principal.issuer, subject: principal.subject };
+    }
+    return actor;
+  }
+
   async function getActor(req, parsedUrl) {
     if (typeof resolveActor === 'function') {
       const principal = await resolveActor(req, parsedUrl);
@@ -744,6 +762,182 @@ export function createV3Router({
         return true;
       }
 
+      params = matchPath(pathname, '/api/v3/spaces/:spaceId/queries/:queryId/sync');
+      if (params && method === 'POST') {
+        const body = await readJsonBody(req);
+        const detail = store.getSpaceDetail
+          ? await store.getSpaceDetail(actor, params.spaceId)
+          : { space: await store.getSpace(actor, params.spaceId), document: await store.getSpace(actor, params.spaceId) };
+        const spaceRole = detail?.space?.role || 'viewer';
+        if (!['owner', 'editor', 'member'].includes(spaceRole)) {
+          throw new V3StoreError(403, 'FORBIDDEN', 'Viewers cannot sync connector queries.');
+        }
+        const doc = detail?.document || detail?.space;
+        const queryDef = doc?.queries?.[params.queryId];
+        if (!queryDef) {
+          throw new V3StoreError(404, 'QUERY_NOT_FOUND', `Query "${params.queryId}" not found.`);
+        }
+        if (getActorQueryAccess(doc, spaceRole, params.queryId) === 'none') {
+          throw new V3StoreError(403, 'FORBIDDEN', `You do not have access to query "${params.queryId}".`);
+        }
+        const connectorSource = queryDef.connectorSource;
+        if (!connectorSource || typeof connectorSource !== 'object' || !connectorSource.connectorId) {
+          throw new V3StoreError(400, 'NO_CONNECTOR_SOURCE', `Query "${params.queryId}" does not have a connectorSource.`);
+        }
+
+        const principal = resolveCallerPrincipal(req, actor);
+        const slaMs = 3000;
+        const ac = new AbortController();
+        const timer = setTimeout(
+          () =>
+            ac.abort(
+              Object.assign(new Error('Connector sync timed out.'), {
+                name: 'TimeoutError',
+                status: 504,
+                code: 'TRANSITION_TIMEOUT',
+              })
+            ),
+          slaMs
+        );
+
+        let execResult;
+        try {
+          execResult = await execQueryConnector({
+            actor,
+            principal,
+            connectorPool,
+            connectors: listConnectorsForActor(principal),
+            capOutput: false,
+            throwOnError: true,
+            signal: ac.signal,
+            args: {
+              connectorId: connectorSource.connectorId,
+              operation: connectorSource.operation || 'read',
+              query:
+                typeof body?.query === 'string'
+                  ? body.query
+                  : typeof connectorSource.params?.query === 'string'
+                    ? connectorSource.params.query
+                    : '',
+              params: {
+                ...(connectorSource.params && typeof connectorSource.params === 'object' ? connectorSource.params : {}),
+                ...(body?.params && typeof body.params === 'object' ? body.params : {}),
+              },
+              fieldMap: connectorSource.fieldMap,
+              limit: body?.limit ?? connectorSource.params?.limit ?? 50,
+            },
+          });
+        } catch (err) {
+          const status = err?.status || err?.statusCode;
+          if (status === 403 || err?.code === 'FORBIDDEN' || err?.code === 'CONNECTOR_FORBIDDEN') {
+            throw new V3StoreError(403, 'CONNECTOR_FORBIDDEN', err?.message || 'Access to this connector was denied.');
+          }
+          if (
+            ac.signal.aborted ||
+            err?.name === 'TimeoutError' ||
+            err?.name === 'AbortError' ||
+            err?.code === 'TRANSITION_TIMEOUT'
+          ) {
+            throw new V3StoreError(504, 'TRANSITION_TIMEOUT', 'Connector sync timed out after 3s SLA.');
+          }
+          throw new V3StoreError(
+            status >= 400 && status < 600 ? status : 502,
+            err?.code || 'CONNECTOR_FAILED',
+            err?.message || 'Connector sync failed.'
+          );
+        } finally {
+          clearTimeout(timer);
+        }
+
+        if (!execResult.ok) {
+          throw new V3StoreError(
+            execResult.status || 400,
+            execResult.error || 'CONNECTOR_FAILED',
+            execResult.message || 'Connector sync failed.'
+          );
+        }
+
+        const rows = Array.isArray(execResult.items) ? execResult.items : [];
+        const targetEntityId = queryDef.targetEntityId || connectorSource.targetEntityId || body?.targetEntityId || null;
+        const upsertedRecords = [];
+
+        if (execResult.connected && targetEntityId && doc?.entities?.[targetEntityId]) {
+          const existingRecords = Array.isArray(detail.recordsByEntity?.[targetEntityId])
+            ? detail.recordsByEntity[targetEntityId]
+            : [];
+          const targetFields = doc.entities[targetEntityId].fields || {};
+          const extKeyFieldId =
+            Object.entries(targetFields).find(
+              ([fid, fdef]) => fid === 'fld_external_id' || fdef?.slug === 'external_id' || fdef?.slug === 'externalId'
+            )?.[0] || null;
+
+          for (const row of rows.slice(0, 100)) {
+            if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+            const extVal = extKeyFieldId ? row[extKeyFieldId] : null;
+            const existing =
+              extKeyFieldId && extVal !== undefined && extVal !== null
+                ? existingRecords.find((r) => r.values?.[extKeyFieldId] === extVal)
+                : null;
+            const saved = existing
+              ? await store.updateRecord(actor, params.spaceId, targetEntityId, existing.id, row)
+              : await store.createRecord(actor, params.spaceId, targetEntityId, row);
+            if (saved?.record) {
+              upsertedRecords.push(saved.record);
+            }
+          }
+        }
+
+        const syncedAt = new Date().toISOString();
+        const ownerCard = (doc?.cards || []).find(
+          (card) =>
+            collectCardQueryIds(card).has(params.queryId) ||
+            (queryDef.entityId && collectCardEntityIds(card, doc.queries).has(queryDef.entityId))
+        );
+
+        const petriCtx = getOrCreatePetriContext({
+          store,
+          pool: store?.pool || null,
+          env,
+          connectorPool,
+          resolvePrincipal,
+        });
+        const actorId = typeof actor === 'string' ? actor : String(actor?.id || actor?.subject || '');
+        const tenantId = typeof actor?.tenantId === 'string' && actor.tenantId ? actor.tenantId : 'tnt_default';
+        const ev = await petriCtx.petriStore.appendSpaceEvent({
+          spaceId: params.spaceId,
+          tenantId,
+          actorUserId: actorId,
+          eventType: 'STATE_DELTA',
+          payloadJson: {
+            kind: 'state_delta',
+            deltaType: 'query_sync',
+            cardId: ownerCard?.id ?? null,
+            queryId: params.queryId,
+            connectorId: connectorSource.connectorId,
+            entityId: targetEntityId || queryDef.entityId || null,
+            rowCount: rows.length,
+            upsertedCount: upsertedRecords.length,
+            rows,
+            syncedAt,
+            llmTokens: 0,
+          },
+        });
+        petriCtx.fanout.publishLocal({ spaceId: params.spaceId, eventSeq: ev.eventSeq });
+
+        sendJson(res, 200, {
+          ok: true,
+          queryId: params.queryId,
+          connectorId: connectorSource.connectorId,
+          connected: Boolean(execResult.connected),
+          rows,
+          ...(targetEntityId ? { targetEntityId, upsertedCount: upsertedRecords.length, records: upsertedRecords } : {}),
+          llmTokens: 0,
+          eventSeq: ev.eventSeq,
+          syncedAt,
+        });
+        return true;
+      }
+
       // Social Reactions
       params = matchPath(pathname, '/api/v3/spaces/:spaceId/reactions');
       if (params) {
@@ -928,7 +1122,7 @@ export function createV3Router({
 
       // Connected Tools (Real 13-Adapter Catalog)
       if (pathname === '/api/v3/connectors' && method === 'GET') {
-        const principal = typeof resolvePrincipal === 'function' ? resolvePrincipal() : null;
+        const principal = resolveCallerPrincipal(req, actor);
         sendJson(res, 200, { connectors: listConnectorsForActor(principal) });
         return true;
       }
@@ -994,10 +1188,10 @@ export function createV3Router({
         if (!(await enforceAiRateLimit(res, actor, 'nebula'))) {
           return true;
         }
-        const principal = typeof resolvePrincipal === 'function' ? resolvePrincipal() : null;
+        const principal = resolveCallerPrincipal(req, actor);
         const turnResult = await runNebulaTurn({
           store,
-          actor,
+          actor: actorWithPrincipal(actor, principal),
           threadId: params.threadId,
           parentMessageId: body.parentMessageId,
           content: body.content ?? body.message ?? body.prompt,
@@ -1008,6 +1202,7 @@ export function createV3Router({
           clientId: body.clientId ?? null,
           turnId: body.turnId ?? null,
           connectors: listConnectorsForActor(principal),
+          connectorPool,
           dispatchJob: dispatchJobWithTelemetry,
           telemetryPool: activeTelemetryPool,
           env,
@@ -1022,7 +1217,7 @@ export function createV3Router({
         if (!(await enforceAiRateLimit(res, actor, 'nebula'))) {
           return true;
         }
-        const principal = typeof resolvePrincipal === 'function' ? resolvePrincipal() : null;
+        const principal = resolveCallerPrincipal(req, actor);
         const wantsSse = String(req.headers.accept || '').includes('text/event-stream');
         if (wantsSse) {
           res.writeHead(200, {
@@ -1043,7 +1238,7 @@ export function createV3Router({
           };
           const turnResult = await runNebulaTurn({
             store,
-            actor,
+            actor: actorWithPrincipal(actor, principal),
             threadId: body.threadId,
             parentMessageId: body.parentMessageId,
             content: body.content ?? body.message ?? body.prompt,
@@ -1054,6 +1249,7 @@ export function createV3Router({
             clientId: body.clientId ?? null,
             turnId: body.turnId ?? null,
             connectors: listConnectorsForActor(principal),
+            connectorPool,
             abortSignal: sseAbort.signal,
             dispatchJob: dispatchJobWithTelemetry,
             telemetryPool: activeTelemetryPool,
@@ -1071,7 +1267,7 @@ export function createV3Router({
         }
         const turnResult = await runNebulaTurn({
           store,
-          actor,
+          actor: actorWithPrincipal(actor, principal),
           threadId: body.threadId,
           parentMessageId: body.parentMessageId,
           content: body.content ?? body.message ?? body.prompt,
@@ -1082,6 +1278,7 @@ export function createV3Router({
           clientId: body.clientId ?? null,
           turnId: body.turnId ?? null,
           connectors: listConnectorsForActor(principal),
+          connectorPool,
           dispatchJob: dispatchJobWithTelemetry,
           telemetryPool: activeTelemetryPool,
           env,
@@ -1469,6 +1666,9 @@ export function createV3Router({
           actor,
           store,
           pool: store?.pool || null,
+          connectorPool,
+          principal: resolveCallerPrincipal(req, actor),
+          resolvePrincipal,
           matchPath,
           readJsonBody,
           sendJson,

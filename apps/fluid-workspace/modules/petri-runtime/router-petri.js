@@ -13,6 +13,7 @@ import {
 } from '@space-mango/petri-kernel';
 import { createPetriStoreAdapter } from './store-adapter.js';
 import { createPgNotifyFanout } from './pg-fanout.js';
+import { execQueryConnector } from '../v3/tools/query-connector.js';
 
 const contextByStore = new WeakMap();
 let fallbackContext = null;
@@ -188,6 +189,81 @@ function createBridgedPetriStore({ baseStore, spaceStore }) {
   };
 }
 
+function createConnectorPoolComputeRunner(connectorRef, slaMs = 3000) {
+  return {
+    async hydrateBlock(input) {
+      const skeletonProps =
+        input?.skeletonProps && typeof input.skeletonProps === 'object' ? input.skeletonProps : {};
+      const runner = new ReadOnlyConnectorRunner({
+        slaMs,
+        connectors: {
+          '*': async (connId, params, signal) => {
+            if (!connectorRef.connectorPool || connId === 'default') {
+              return {
+                rows: Array.isArray(skeletonProps.rows) ? skeletonProps.rows : [],
+                summary: 'Ready',
+              };
+            }
+            const actorId = input?.envelope?.actorId || '';
+            const storedPrincipal = actorId ? connectorRef.principalsByActorId.get(actorId) : null;
+            const resolvedPrincipal =
+              storedPrincipal ||
+              (typeof connectorRef.resolvePrincipal === 'function'
+                ? connectorRef.resolvePrincipal(actorId, input)
+                : null) ||
+              (actorId ? { id: actorId } : null);
+
+            const result = await execQueryConnector({
+              actor: actorId ? { id: actorId } : null,
+              principal: resolvedPrincipal,
+              connectorPool: connectorRef.connectorPool,
+              capOutput: false,
+              throwOnError: true,
+              signal,
+              args: {
+                connectorId: connId,
+                operation:
+                  typeof params?.operation === 'string'
+                    ? params.operation
+                    : typeof skeletonProps.operation === 'string'
+                      ? skeletonProps.operation
+                      : 'read',
+                query: typeof params?.query === 'string' ? params.query : '',
+                params: params && typeof params === 'object' ? params : {},
+                fieldMap: params?.fieldMap ?? skeletonProps.fieldMap,
+                limit: params?.limit ?? skeletonProps.limit,
+              },
+            });
+
+            if (!result.ok) {
+              const err = new Error(result.message || `Connector ${connId} failed.`);
+              err.status = result.status || (result.error === 'CONNECTOR_FORBIDDEN' ? 403 : 502);
+              err.code = result.error;
+              throw err;
+            }
+            if (!result.connected) {
+              return {
+                connected: false,
+                rows: [],
+                items: [],
+                summary: result.message || `${connId} is not connected.`,
+              };
+            }
+            return {
+              connected: true,
+              rows: result.items,
+              items: result.items,
+              ...(result.data !== null && result.data !== undefined ? { data: result.data } : {}),
+              summary: result.message || 'Ready',
+            };
+          },
+        },
+      });
+      return runner.hydrateBlock(input);
+    },
+  };
+}
+
 /**
  * Returns or creates the per-store Petri runtime context (store adapter, fanout, authz, providers).
  */
@@ -195,12 +271,20 @@ export function getOrCreatePetriContext({
   store = null,
   pool = null,
   env = process.env,
+  connectorPool = null,
+  resolvePrincipal = null,
   overrides = {},
 } = {}) {
   const hasOverrides = overrides && Object.keys(overrides).length > 0;
   const cached = store && typeof store === 'object' ? contextByStore.get(store) : fallbackContext;
 
   if (cached && !hasOverrides) {
+    if (connectorPool && !cached._connectorRef.connectorPool) {
+      cached._connectorRef.connectorPool = connectorPool;
+    }
+    if (resolvePrincipal && !cached._connectorRef.resolvePrincipal) {
+      cached._connectorRef.resolvePrincipal = resolvePrincipal;
+    }
     return cached;
   }
 
@@ -226,6 +310,12 @@ export function getOrCreatePetriContext({
     spaceStore: store,
   });
 
+  const connectorRef = {
+    connectorPool: overrides.connectorPool ?? connectorPool ?? cached?._connectorRef?.connectorPool ?? null,
+    resolvePrincipal: overrides.resolvePrincipal ?? resolvePrincipal ?? cached?._connectorRef?.resolvePrincipal ?? null,
+    principalsByActorId: cached?._connectorRef?.principalsByActorId ?? new Map(),
+  };
+
   const authzProvider =
     overrides.authzProvider ?? new PostgresRebacAuthzProvider({ store: petriStore });
   const entitlementGate =
@@ -233,7 +323,7 @@ export function getOrCreatePetriContext({
   const ontologyProvider =
     overrides.ontologyProvider ?? new CatalogOntologyProvider({ store: petriStore });
   const computeRunner =
-    overrides.computeRunner ?? cached?.computeRunner ?? new ReadOnlyConnectorRunner();
+    overrides.computeRunner ?? cached?.computeRunner ?? createConnectorPoolComputeRunner(connectorRef);
 
   const ctx = {
     pool: effectivePool,
@@ -244,6 +334,8 @@ export function getOrCreatePetriContext({
     entitlementGate,
     ontologyProvider,
     computeRunner,
+    principalsByActorId: connectorRef.principalsByActorId,
+    _connectorRef: connectorRef,
   };
 
   if (store && typeof store === 'object') {
@@ -836,6 +928,9 @@ export async function handlePetriRoutes({
   actor,
   store,
   pool = null,
+  connectorPool = null,
+  principal = null,
+  resolvePrincipal = null,
   matchPath,
   readJsonBody,
   sendJson,
@@ -851,8 +946,21 @@ export async function handlePetriRoutes({
   }
 
   const parsedUrl = url instanceof URL ? url : new URL(req.url || '/', 'http://localhost');
-  const ctx = getOrCreatePetriContext({ store, pool: pool ?? store?.pool ?? null, env });
+  const ctx = getOrCreatePetriContext({
+    store,
+    pool: pool ?? store?.pool ?? null,
+    env,
+    connectorPool,
+    resolvePrincipal,
+  });
   const { actorId, tenantId: actorTenantId } = resolveActorIdentity(actor);
+  const effectivePrincipal =
+    principal ||
+    (typeof resolvePrincipal === 'function' ? resolvePrincipal(req, actor) : null) ||
+    (actor && typeof actor === 'object' && actor.issuer && actor.subject ? actor : null);
+  if (actorId && effectivePrincipal && ctx.principalsByActorId) {
+    ctx.principalsByActorId.set(actorId, effectivePrincipal);
+  }
   const tenantId = await resolveTenantId({
     actorTenantId,
     spaceId: matched.spaceId,

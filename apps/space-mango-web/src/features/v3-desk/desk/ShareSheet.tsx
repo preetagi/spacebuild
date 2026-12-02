@@ -1,4 +1,4 @@
-import type { FormEvent } from "react"
+import { useState, type FormEvent } from "react"
 import { Check, Copy, Inbox, Link2, Share2, Sparkles, Trash2, Users, X } from "lucide-react"
 import type {
   CardAccess as CardAccessLevel,
@@ -33,6 +33,7 @@ export type ShareSheetProps = {
   memberBusyId: string | null
   shareAccess: "view" | "use"
   shareRemixable: boolean
+  shareIncludeSampleData?: boolean
   shareBusy: boolean
   copiedLinkId: string | null
   remixBusy: boolean
@@ -48,7 +49,8 @@ export type ShareSheetProps = {
   onUpdateCardAccess: (card: CardSpec, role: SpaceRole, level: CardAccessLevel) => Promise<void>
   onShareAccessChange: (access: "view" | "use") => void
   onShareRemixableChange: (remixable: boolean) => void
-  onCreateShareLink: () => Promise<void>
+  onShareIncludeSampleDataChange?: (includeSampleData: boolean) => void
+  onCreateShareLink: (options?: { includeSampleData?: boolean }) => Promise<void>
   onCopyLink: (link: ShareLinkInfo) => Promise<void>
   onRevokeShareLink: (linkId: string) => Promise<void>
   onMakeItYours: () => Promise<void>
@@ -72,6 +74,7 @@ export function ShareSheet({
   memberBusyId,
   shareAccess,
   shareRemixable,
+  shareIncludeSampleData,
   shareBusy,
   copiedLinkId,
   remixBusy,
@@ -87,11 +90,16 @@ export function ShareSheet({
   onUpdateCardAccess,
   onShareAccessChange,
   onShareRemixableChange,
+  onShareIncludeSampleDataChange,
   onCreateShareLink,
   onCopyLink,
   onRevokeShareLink,
   onMakeItYours,
 }: ShareSheetProps) {
+  const [localIncludeSampleData, setLocalIncludeSampleData] = useState(false)
+  const includeSampleData = shareIncludeSampleData ?? localIncludeSampleData
+  const cardAccessRoles = ["editor", "member", "viewer"] as const
+
   return (
     <div className="v3-corner-anchor v3-corner-anchor--right">
       <button
@@ -313,29 +321,55 @@ export function ShareSheet({
 
           {currentRole === "owner" && activeDocument && (
             <div className="v3-popover-section">
-              <h2 className="v3-popover-heading">Card Access (Team members)</h2>
+              <h2 className="v3-popover-heading">Card Access</h2>
               <ul className="v3-card-access-list">
                 {activeDocument.cards.map((card) => (
-                  <li key={card.id} className="v3-card-access-row">
+                  <li
+                    key={card.id}
+                    className="v3-card-access-row"
+                    style={{ flexDirection: "column", alignItems: "stretch", gap: "6px" }}
+                  >
                     <span className="v3-card-toggle-title">{card.title}</span>
-                    <select
-                      aria-label={`Team member access for ${card.title}`}
-                      className="v3-select v3-select--compact"
-                      value={card.permissions.member}
-                      onChange={(e) =>
-                        void onUpdateCardAccess(
-                          card,
-                          "member",
-                          e.target.value as CardAccessLevel,
-                        )
-                      }
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                        gap: "6px",
+                      }}
                     >
-                      {(["none", "view", "use", "shape"] as const).map((lvl) => (
-                        <option key={lvl} value={lvl}>
-                          {accessLabel(lvl)}
-                        </option>
+                      {cardAccessRoles.map((role) => (
+                        <label
+                          key={role}
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "2px",
+                            fontSize: "0.7rem",
+                            color: "var(--v3-body)",
+                          }}
+                        >
+                          <span>{roleLabel(role)}</span>
+                          <select
+                            aria-label={`${roleLabel(role)} access for ${card.title}`}
+                            className="v3-select v3-select--compact"
+                            value={card.permissions[role] ?? "none"}
+                            onChange={(e) =>
+                              void onUpdateCardAccess(
+                                card,
+                                role,
+                                e.target.value as CardAccessLevel,
+                              )
+                            }
+                          >
+                            {(["none", "view", "use", "shape"] as const).map((lvl) => (
+                              <option key={lvl} value={lvl}>
+                                {accessLabel(lvl)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
                       ))}
-                    </select>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -369,11 +403,25 @@ export function ShareSheet({
                       <span>Allow Make it yours</span>
                     </label>
                   </div>
+                  {shareRemixable && (
+                    <label className="v3-checkbox-inline">
+                      <input
+                        type="checkbox"
+                        checked={includeSampleData}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                          setLocalIncludeSampleData(next)
+                          onShareIncludeSampleDataChange?.(next)
+                        }}
+                      />
+                      <span>Include starter rows when copied</span>
+                    </label>
+                  )}
                   <button
                     type="button"
                     className="v3-btn v3-btn--primary"
                     disabled={shareBusy}
-                    onClick={() => void onCreateShareLink()}
+                    onClick={() => void onCreateShareLink({ includeSampleData })}
                   >
                     {shareBusy ? "Creating…" : "Create link"}
                   </button>
@@ -384,6 +432,7 @@ export function ShareSheet({
                 <ul className="v3-share-links-list">
                   {spaceDetail.shareLinks.map((link) => {
                     const hasRealPath = Boolean(link.urlPath && !link.urlPath.startsWith("/s/shr_"))
+                    const linkWithSample = link as ShareLinkInfo & { includeSampleData?: boolean }
                     const fullUrl =
                       hasRealPath && typeof window !== "undefined"
                         ? new URL(link.urlPath, window.location.origin).toString()
@@ -408,6 +457,7 @@ export function ShareSheet({
                           <span>
                             {link.access === "use" ? "Can use" : "Can view"}
                             {link.remixable ? " · Make it yours on" : ""}
+                            {linkWithSample.includeSampleData ? " · With starter rows" : ""}
                           </span>
                         </div>
                         <div className="v3-row-btn-group">
