@@ -26,7 +26,7 @@ export function resolveTelemetryPool({ store = null, telemetryPool = null, env =
   try {
     const pool = new pg.Pool({
       ...postgresConnectionConfig(dbUrl, env),
-      max: 5,
+      max: Number(env.SQL_POOL_MAX) || 20,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 8000,
     });

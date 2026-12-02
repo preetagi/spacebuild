@@ -357,9 +357,10 @@ export class PostgresRebacAuthzProvider implements AuthzProvider {
   async filterEventForRecipient(
     actorId: string,
     tenantId: string,
-    event: SpaceEventRecord
+    event: SpaceEventRecord,
+    authScope?: SpaceReadAuthorization
   ): Promise<SpaceEventRecord | null> {
-    const auth = await this.authorizeSpaceRead(actorId, tenantId, event.spaceId);
+    const auth = authScope ?? await this.authorizeSpaceRead(actorId, tenantId, event.spaceId);
     if (!auth.allowed) return null;
     if (auth.allowedCardIds === null) return event;
 

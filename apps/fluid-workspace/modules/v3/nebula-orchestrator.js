@@ -16,6 +16,7 @@ import { createNebulaToolset, runOfflineMultiTurnFallback } from './nebula-tools
 import { V3StoreError } from './store.js';
 import { classifyChatBuildIntent } from './intent-gate.js';
 import { recallUnifiedContext } from '../nebula-core/contextual-memory.js';
+import { createEphemeralStore } from './ephemeral-store.js';
 
 const activeTurns = new Map();
 
@@ -239,17 +240,19 @@ export function buildNebulaSystemPrompt(deskContextSection) {
 /**
  * Stops an active Nebula turn immediately (aborting streaming LLM + any child builds).
  */
-export async function stopNebulaTurn({ store, actor, threadId = null, turnId }) {
+export async function stopNebulaTurn({ store, actor, threadId = null, turnId, ephemeralStore = null }) {
   if (!turnId || typeof turnId !== 'string') {
     throw new V3StoreError(400, 'INVALID_TURN_ID', 'turnId is required.');
   }
   const actorId = typeof actor === 'string' ? actor : actor?.id;
+  const activeEphemeralStore = ephemeralStore || createEphemeralStore({ pool: store?.pool || null });
   const entry = activeTurns.get(turnId);
 
   if (entry) {
-    if (entry.actorId && actorId && entry.actorId !== actorId) {
+    if (entry.actorId && entry.actorId !== actorId) {
       throw new V3StoreError(403, 'FORBIDDEN', 'You do not have access to stop this turn.');
     }
+    await Promise.resolve(activeEphemeralStore?.setTurnCancelFlag?.({ turnId, ttlSeconds: 300 })).catch(() => {});
     entry.stoppedByUser = true;
     entry.abortController.abort('user_stopped');
     for (const jobId of entry.jobs) {
@@ -282,6 +285,9 @@ export async function stopNebulaTurn({ store, actor, threadId = null, turnId }) 
   if (targetThreadId && typeof store?.getThreadMessages === 'function') {
     const threadData = await store.getThreadMessages(actor, targetThreadId);
     const targetMsg = (threadData?.messages || []).find((m) => m.turnId === turnId && m.role === 'assistant');
+    if (targetMsg && targetMsg.status === 'in_progress') {
+      await Promise.resolve(activeEphemeralStore?.setTurnCancelFlag?.({ turnId, ttlSeconds: 300 })).catch(() => {});
+    }
     if (targetMsg && targetMsg.status === 'in_progress' && typeof store.updateMessageBlocks === 'function') {
       await store.updateMessageBlocks(actor, targetThreadId, targetMsg.id, {
         status: 'cancelled',
@@ -390,6 +396,7 @@ export async function runNebulaTurn({
   streamTextImpl = null,
   llmClassify = null,
   env = process.env,
+  ephemeralStore = null,
 }) {
   const userText = String(content || message || prompt || rawUserText || '').trim();
   if (!userText) {
@@ -399,6 +406,7 @@ export async function runNebulaTurn({
   const turnStartedAtMs = Date.now();
   const cfg = resolveV3LlmConfig(env);
   const pgPool = resolveTelemetryPool({ store, telemetryPool, env });
+  const activeEphemeralStore = ephemeralStore || createEphemeralStore({ pool: pgPool, env });
   const cleanClientId = typeof clientId === 'string' && clientId.trim() ? clientId.trim() : null;
   const effectiveTurnId = typeof turnId === 'string' && turnId.trim() ? turnId.trim() : makeId('trn');
   const actorId = typeof actor === 'string' ? actor : actor?.id;
@@ -887,7 +895,8 @@ export async function runNebulaTurn({
               });
 
               for await (const part of result.fullStream) {
-                if (turnController.signal.aborted) {
+                if (turnController.signal.aborted || (await activeEphemeralStore.isTurnCancelled?.({ turnId: effectiveTurnId }))) {
+                  turnController.abort('user_stopped');
                   finalStatus = 'cancelled';
                   break;
                 }

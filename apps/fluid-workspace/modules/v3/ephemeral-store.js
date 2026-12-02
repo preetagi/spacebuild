@@ -207,6 +207,17 @@ export function createPostgresEphemeralStore({ pool }) {
         : null;
     const nowDate = new Date();
     const utcDay = getUtcDayString(nowDate.getTime());
+    try {
+      const { rows } = await pool.query(
+        `SELECT * FROM public.consume_rate_limit_token($1, $2, $3, $4, $5::uuid, $6::bigint)`,
+        [String(bucketKey), cap, refill, tokenCost, userUuid, budget]
+      );
+      const row = rows?.[0];
+      if (row) return { allowed: row.allowed === true, remainingTokens: Number(row.remaining_tokens ?? 0), retryAfterSeconds: Number(row.retry_after_seconds ?? 0), dailySpendMicrocents: Number(row.daily_spend_microcents ?? 0), budgetExceeded: row.budget_exceeded === true };
+    } catch (err) {
+      const missingRpc = err?.code === '42883' || /function public\.consume_rate_limit_token[^\n]*does not exist|undefined function/i.test(String(err?.message || ''));
+      if (!missingRpc) throw err;
+    }
 
     const client = typeof pool.connect === 'function' ? await pool.connect() : null;
     const queryable = client || pool;
