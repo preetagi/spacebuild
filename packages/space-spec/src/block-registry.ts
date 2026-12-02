@@ -27,6 +27,8 @@ export interface ChecklistItem {
 export interface ButtonRowItem {
   label: string;
   actionId?: string;
+  recordId?: string;
+  aiTaskId?: string;
   targetCardId?: string;
   targetViewId?: string;
   variant?: string;
@@ -55,6 +57,7 @@ export interface BlockRefValidationContext {
   cardViewsByCardId: Map<string, Set<string>>;
   entities: Record<string, { fields: Record<string, unknown> }>;
   queries: Record<string, unknown>;
+  actions?: Record<string, unknown>;
   aiTasks: Record<string, unknown>;
   docs: Record<string, unknown>;
   errors: string[];
@@ -166,12 +169,29 @@ function checkQueryRef(queryId: unknown, propName: string, ctx: BlockRefValidati
   }
 }
 
-function checkAiTaskRef(aiTaskId: unknown, ctx: BlockRefValidationContext): void {
+function checkAiTaskRef(
+  aiTaskId: unknown,
+  ctx: BlockRefValidationContext,
+  propName = 'aiTaskId'
+): void {
   if (aiTaskId === undefined) return;
   if (!isNonEmptyString(aiTaskId)) {
-    ctx.errors.push(`${ctx.blockPath}.props.aiTaskId: must be a non-empty string`);
+    ctx.errors.push(`${ctx.blockPath}.props.${propName}: must be a non-empty string`);
   } else if (!(aiTaskId in ctx.aiTasks)) {
-    ctx.errors.push(`${ctx.blockPath}.props.aiTaskId: unknown aiTask "${aiTaskId}"`);
+    ctx.errors.push(`${ctx.blockPath}.props.${propName}: unknown aiTask "${aiTaskId}"`);
+  }
+}
+
+function checkActionRef(
+  actionId: unknown,
+  propName: string,
+  ctx: BlockRefValidationContext
+): void {
+  if (actionId === undefined) return;
+  if (!isNonEmptyString(actionId)) {
+    ctx.errors.push(`${ctx.blockPath}.props.${propName}: must be a non-empty string`);
+  } else if (ctx.actions && !(actionId in ctx.actions)) {
+    ctx.errors.push(`${ctx.blockPath}.props.${propName}: unknown action "${actionId}"`);
   }
 }
 
@@ -220,6 +240,8 @@ const ChecklistItemSchema = z.strictObject({
 const ButtonRowItemSchema = z.strictObject({
   label: z.string().min(1),
   actionId: z.string().min(1).optional(),
+  recordId: z.string().min(1).optional(),
+  aiTaskId: z.string().min(1).optional(),
   targetCardId: z.string().min(1).optional(),
   targetViewId: z.string().min(1).optional(),
   variant: z.string().optional(),
@@ -526,6 +548,8 @@ export const blockRegistry = {
       entityId: NON_EMPTY_STRING,
       xFieldId: NON_EMPTY_STRING,
       yFieldId: NON_EMPTY_STRING.optional(),
+      aggregate: z.enum(['sum', 'count', 'avg', 'min', 'max']).optional(),
+      dateBucket: z.enum(['none', 'day', 'week', 'month']).optional(),
     }),
     validateRefs: (props, ctx) => {
       const { entityId, entity } = resolveEntity(props.entityId, ctx);
@@ -721,7 +745,7 @@ export const blockRegistry = {
   'button-row': defineBlock({
     type: 'button-row',
     category: 'live-data',
-    description: 'Row of action buttons triggering AI tasks or Card navigation.',
+    description: 'Row of action buttons triggering deterministic actions, AI tasks, or Card navigation.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
       label: z.string().optional(),
@@ -731,9 +755,15 @@ export const blockRegistry = {
     validateRefs: (props, ctx) => {
       checkAiTaskRef(props.aiTaskId, ctx);
       if (props.buttons) {
-        props.buttons.forEach((btn) => {
+        props.buttons.forEach((btn, idx) => {
           if (btn.targetCardId || btn.targetViewId) {
             checkCardAndViewRef(btn.targetCardId, btn.targetViewId, ctx);
+          }
+          if (btn.aiTaskId) {
+            checkAiTaskRef(btn.aiTaskId, ctx, `buttons[${idx}].aiTaskId`);
+          }
+          if (btn.actionId) {
+            checkActionRef(btn.actionId, `buttons[${idx}].actionId`, ctx);
           }
         });
       }
@@ -1230,4 +1260,408 @@ export function generateBuilderBlockCatalog(): string {
   );
 
   return sections.join('\n');
+}
+
+export const CORE_ESSENTIAL_BLOCK_TYPES = [
+  'stack',
+  'columns',
+  'table',
+  'form',
+  'metric-row',
+  'living-doc',
+] as const;
+
+const BLOCK_INTENT_KEYWORDS: ReadonlyArray<{ type: BlockType; keywords: readonly string[] }> = [
+  {
+    type: 'chart',
+    keywords: [
+      'budget',
+      'sales',
+      'analytics',
+      'expense',
+      'expenses',
+      'spend',
+      'revenue',
+      'finance',
+      'income',
+      'profit',
+      'chart',
+      'graph',
+      'report',
+      'trend',
+      'breakdown',
+    ],
+  },
+  {
+    type: 'button-row',
+    keywords: [
+      'budget',
+      'sales',
+      'analytics',
+      'action',
+      'actions',
+      'button',
+      'buttons',
+      'approve',
+      'workflow',
+      'shortcut',
+      'trigger',
+    ],
+  },
+  {
+    type: 'quick-log',
+    keywords: [
+      'habit',
+      'habits',
+      'daily',
+      'water',
+      'hydration',
+      'sleep',
+      'mood',
+      'log',
+      'checkin',
+      'check-in',
+      'wellness',
+      'workout',
+      'meditation',
+      'calorie',
+      'meal',
+    ],
+  },
+  {
+    type: 'streak-badge',
+    keywords: [
+      'habit',
+      'habits',
+      'daily',
+      'water',
+      'streak',
+      'consistency',
+      'routine',
+      'wellness',
+      'practice',
+      'checkin',
+      'check-in',
+    ],
+  },
+  {
+    type: 'checklist',
+    keywords: [
+      'habit',
+      'habits',
+      'checklist',
+      'todo',
+      'to-do',
+      'task',
+      'tasks',
+      'sprint',
+      'roadmap',
+      'packing',
+      'grocery',
+      'groceries',
+      'shopping',
+      'steps',
+      'onboarding',
+      'routine',
+    ],
+  },
+  {
+    type: 'progress-bar',
+    keywords: [
+      'habit',
+      'habits',
+      'daily',
+      'water',
+      'goal',
+      'goals',
+      'budget',
+      'target',
+      'progress',
+      'quota',
+      'milestone',
+      'savings',
+    ],
+  },
+  {
+    type: 'kanban',
+    keywords: [
+      'task',
+      'tasks',
+      'sprint',
+      'roadmap',
+      'kanban',
+      'board',
+      'pipeline',
+      'crm',
+      'deal',
+      'deals',
+      'issue',
+      'issues',
+      'project',
+      'stage',
+    ],
+  },
+  {
+    type: 'dependency-gantt',
+    keywords: [
+      'task',
+      'tasks',
+      'sprint',
+      'roadmap',
+      'gantt',
+      'dependency',
+      'dependencies',
+      'predecessor',
+      'blocked',
+      'milestone',
+      'project',
+    ],
+  },
+  {
+    type: 'calendar',
+    keywords: [
+      'schedule',
+      'event',
+      'events',
+      'booking',
+      'bookings',
+      'appointment',
+      'appointments',
+      'calendar',
+      'agenda',
+      'meeting',
+      'meetings',
+      'reminder',
+      'recurring',
+      'shift',
+    ],
+  },
+  {
+    type: 'timeline',
+    keywords: [
+      'schedule',
+      'event',
+      'events',
+      'booking',
+      'bookings',
+      'timeline',
+      'itinerary',
+      'trip',
+      'roadmap',
+      'milestone',
+      'milestones',
+      'launch',
+    ],
+  },
+  {
+    type: 'spaced-review',
+    keywords: [
+      'flashcard',
+      'flashcards',
+      'study',
+      'spaced',
+      'review',
+      'memorize',
+      'anki',
+      'quiz',
+      'vocab',
+      'vocabulary',
+      'exam',
+      'deck',
+      'learn',
+    ],
+  },
+  {
+    type: 'time-tracker',
+    keywords: [
+      'hour',
+      'hours',
+      'pomodoro',
+      'billing',
+      'billable',
+      'time',
+      'timer',
+      'stopwatch',
+      'session',
+      'sessions',
+      'timesheet',
+      'freelance',
+    ],
+  },
+  {
+    type: 'map',
+    keywords: [
+      'location',
+      'locations',
+      'travel',
+      'trip',
+      'map',
+      'route',
+      'coordinates',
+      'latitude',
+      'longitude',
+      'place',
+      'places',
+      'spot',
+      'spots',
+    ],
+  },
+  {
+    type: 'gallery',
+    keywords: [
+      'location',
+      'locations',
+      'travel',
+      'trip',
+      'photo',
+      'photos',
+      'image',
+      'images',
+      'gallery',
+      'catalog',
+      'recipe',
+      'recipes',
+      'menu',
+      'portfolio',
+      'wishlist',
+    ],
+  },
+  {
+    type: 'capture-queue',
+    keywords: [
+      'inbox',
+      'triage',
+      'capture',
+      'intake',
+      'request',
+      'requests',
+      'ticket',
+      'tickets',
+      'support',
+      'leads',
+      'queue',
+      'classify',
+    ],
+  },
+  {
+    type: 'poll',
+    keywords: ['group', 'vote', 'voting', 'poll', 'survey', 'team', 'consensus', 'decide', 'decision'],
+  },
+  {
+    type: 'filter-bar',
+    keywords: ['search', 'filter', 'directory', 'catalog', 'inventory', 'crm', 'browse'],
+  },
+  {
+    type: 'callout',
+    keywords: ['guide', 'onboarding', 'summary', 'tip', 'announcement', 'welcome'],
+  },
+  {
+    type: 'rich-text',
+    keywords: ['notes', 'prose', 'markdown', 'brief', 'readme'],
+  },
+  {
+    type: 'card-link',
+    keywords: ['hub', 'dashboard', 'portal', 'navigate', 'multi-card'],
+  },
+  {
+    type: 'reaction-bar',
+    keywords: ['celebrate', 'social', 'kudos', 'team', 'community'],
+  },
+  {
+    type: 'section',
+    keywords: ['section', 'collapsible', 'accordion'],
+  },
+  {
+    type: 'divider',
+    keywords: ['divider', 'separator'],
+  },
+  {
+    type: 'custom-widget',
+    keywords: ['calculator', 'simulator', 'interactive widget', 'custom widget'],
+  },
+];
+
+/**
+ * Selects core essential blocks plus the highest-scoring intent-specific blocks
+ * for a natural-language prompt, capped at `maxBlocks` (default 8).
+ */
+export function selectBlocksForPrompt(prompt: string, maxBlocks = 8): string[] {
+  const limit = Math.max(1, Math.floor(maxBlocks));
+  const core: string[] = [...CORE_ESSENTIAL_BLOCK_TYPES];
+  if (limit <= core.length) {
+    return core.slice(0, limit);
+  }
+
+  const normalized = (prompt || '').toLowerCase();
+  const tokens = new Set(normalized.split(/[^a-z0-9-]+/).filter(Boolean));
+  const coreSet = new Set(core);
+
+  const scored: Array<{ type: string; score: number; order: number }> = [];
+  BLOCK_INTENT_KEYWORDS.forEach((entry, idx) => {
+    if (coreSet.has(entry.type)) return;
+    let score = 0;
+    for (const kw of entry.keywords) {
+      if (kw.includes(' ') || kw.includes('-')) {
+        if (normalized.includes(kw)) score += 2;
+      } else if (tokens.has(kw)) {
+        score += 2;
+      } else if (kw.length >= 4 && normalized.includes(kw)) {
+        score += 1;
+      }
+    }
+    if (score > 0) {
+      scored.push({ type: entry.type, score, order: idx });
+    }
+  });
+
+  scored.sort((a, b) => b.score - a.score || a.order - b.order);
+
+  const selected = [...core];
+  const remaining = limit - selected.length;
+  for (const item of scored.slice(0, remaining)) {
+    selected.push(item.type);
+  }
+
+  if (selected.length < limit) {
+    for (const fallback of ['chart', 'button-row', 'checklist', 'callout']) {
+      if (selected.length >= limit) break;
+      if (!selected.includes(fallback)) {
+        selected.push(fallback);
+      }
+    }
+  }
+
+  return selected;
+}
+
+const PRUNED_CATALOG_MAX_CHARS = 2400;
+
+/**
+ * Generates an ultra-compact L1 block catalog pruned to the prompt's intent
+ * (<= 2,400 chars, >70% token savings vs full generateBuilderBlockCatalog()).
+ */
+export function generatePrunedBlockCatalog(
+  prompt: string,
+  options?: { maxBlocks?: number }
+): string {
+  const effectiveMax = options?.maxBlocks ?? 10;
+  const selectedTypes = selectBlocksForPrompt(prompt, effectiveMax);
+  const entryMap = new Map(getBuilderBlockCatalogEntries().map((e) => [e.type as string, e]));
+
+  const lines: string[] = ['Blocks (bind by entityId/queryId/docId/actionId):'];
+  for (const blockType of selectedTypes) {
+    const entry = entryMap.get(blockType);
+    if (!entry) continue;
+    const req = entry.requiredProps.join(',');
+    const opt = entry.optionalProps.slice(0, 5).join(',');
+    const childTag = entry.isContainer ? '[children]' : '';
+    const sig = `- "${entry.type}"${childTag}(${req}${opt ? `; opt:${opt}` : ''})`;
+    lines.push(sig);
+  }
+
+  const output = lines.join('\n');
+  if (output.length <= PRUNED_CATALOG_MAX_CHARS) {
+    return output;
+  }
+  return output.slice(0, PRUNED_CATALOG_MAX_CHARS);
 }

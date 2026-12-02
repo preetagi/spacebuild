@@ -4,6 +4,7 @@
  * legacy OpenUI view migrator, and remix sanitizer.
  */
 
+import { z } from 'zod';
 import {
   blockRegistry,
   CUSTOM_WIDGET_MAX_HTML_BYTES,
@@ -19,6 +20,7 @@ import {
   type SpaceBlock,
   type SpaceBlockProps,
 } from './block-registry.js';
+import { validateFormulaSyntax } from './formula.js';
 
 export type {
   BlockType,
@@ -72,7 +74,45 @@ export interface SpaceFieldDefinition extends SpaceFieldMetadataV4 {
   maximum?: number;
   defaultValue?: string | number | boolean | null;
   description?: string;
+  formula?: string;
+  precision?: number;
 }
+
+export const SpaceFieldSchema = z.looseObject({
+  slug: z.string().min(1),
+  type: z.enum([
+    'string',
+    'textarea',
+    'number',
+    'currency',
+    'rating',
+    'progress',
+    'boolean',
+    'date',
+    'datetime',
+    'email',
+    'url',
+    'tags',
+    'image',
+    'relation',
+    'attachments',
+  ]),
+  label: z.string().min(1),
+  required: z.boolean().optional(),
+  options: z.array(z.string()).optional(),
+  minimum: z.number().finite().optional(),
+  maximum: z.number().finite().optional(),
+  defaultValue: z.union([z.string(), z.number().finite(), z.boolean(), z.null()]).optional(),
+  description: z.string().optional(),
+  currencyCode: z.string().min(1).optional(),
+  maxRating: z.number().int().min(1).optional(),
+  step: z.number().finite().positive().optional(),
+  placeholder: z.string().optional(),
+  relationTargetEntityId: z.string().min(1).optional(),
+  relationCardinality: z.enum(['one', 'many']).optional(),
+  formula: z.string().min(1).optional(),
+  precision: z.number().int().min(0).max(10).optional(),
+});
 
 export interface SpaceEntityDefinition {
   slug: string;
@@ -113,6 +153,22 @@ export interface SpaceQueryOrderBy {
   direction: 'asc' | 'desc';
 }
 
+export interface SpaceQueryConnectorSource {
+  connectorId: string;
+  operation: string;
+  params?: Record<string, unknown>;
+  fieldMap?: Record<string, string>;
+  ttlSec?: number;
+}
+
+export const SpaceQueryConnectorSourceSchema = z.strictObject({
+  connectorId: z.string().min(1),
+  operation: z.string().min(1),
+  params: z.record(z.string(), z.unknown()).optional(),
+  fieldMap: z.record(z.string(), z.string().min(1)).optional(),
+  ttlSec: z.number().int().nonnegative().optional(),
+});
+
 export interface SpaceQueryDefinition {
   entityId: string;
   filter?: ApprovalPredicate;
@@ -121,7 +177,24 @@ export interface SpaceQueryDefinition {
   groupByFieldId?: string;
   orderBy?: SpaceQueryOrderBy;
   limit?: number;
+  connectorSource?: SpaceQueryConnectorSource;
 }
+
+export const SpaceQuerySchema = z.looseObject({
+  entityId: z.string().min(1),
+  filter: z.unknown().optional(),
+  aggregate: z.enum(['count', 'sum', 'avg', 'min', 'max', 'list']),
+  fieldId: z.string().min(1).optional(),
+  groupByFieldId: z.string().min(1).optional(),
+  orderBy: z
+    .strictObject({
+      fieldId: z.string().min(1),
+      direction: z.enum(['asc', 'desc']),
+    })
+    .optional(),
+  limit: z.number().int().positive().optional(),
+  connectorSource: SpaceQueryConnectorSourceSchema.optional(),
+});
 
 export type ApprovalTrigger = 'create' | 'update' | 'delete';
 
@@ -203,13 +276,52 @@ export interface MinimizedTileSpec {
 
 export type CardSurfaceVariant = 'default' | 'elevated' | 'tinted' | 'subtle' | 'contrast';
 
+export const SpaceActionStepSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('set_fields'),
+    entityId: z.string().min(1).optional(),
+    values: z.record(z.string(), z.unknown()),
+  }),
+  z.strictObject({
+    kind: z.literal('increment_field'),
+    entityId: z.string().min(1).optional(),
+    fieldId: z.string().min(1),
+    delta: z.number().finite().optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('create_record'),
+    entityId: z.string().min(1),
+    values: z.record(z.string(), z.unknown()),
+  }),
+  z.strictObject({
+    kind: z.literal('navigate_card'),
+    targetCardId: z.string().min(1),
+    targetViewId: z.string().min(1).optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('sync_connector'),
+    queryId: z.string().min(1),
+  }),
+]);
+
+export type SpaceActionStep = z.infer<typeof SpaceActionStepSchema>;
+
 export interface SpaceActionDefinition {
   kind: string;
   entityId?: string;
   label?: string;
   instruction?: string;
+  steps?: SpaceActionStep[];
   [key: string]: unknown;
 }
+
+export const SpaceActionSchema = z.looseObject({
+  kind: z.string().min(1),
+  entityId: z.string().min(1).optional(),
+  label: z.string().optional(),
+  instruction: z.string().optional(),
+  steps: z.array(SpaceActionStepSchema).optional(),
+});
 
 export interface SpaceEmbedNodeAttrs {
   block?: SpaceBlock;
@@ -240,7 +352,7 @@ export type AppSpecDiffOp =
   | { op: 'update_meta'; name?: string; subtitle?: string; headline?: string; icon?: string; theme?: string | SpaceThemeConfig; companion?: SpaceCompanionSpec; remixable?: boolean; outcomes?: string[] }
   | { op: 'add_entity'; entityId: string; entity: SpaceEntityDefinition }
   | { op: 'add_field'; entityId: string; fieldId: string; field: SpaceFieldDefinition }
-  | { op: 'update_field_meta'; entityId: string; fieldId: string; label?: string; options?: string[]; required?: boolean; minimum?: number; maximum?: number; step?: number; currencyCode?: string; maxRating?: number; placeholder?: string }
+  | { op: 'update_field_meta'; entityId: string; fieldId: string; label?: string; options?: string[]; required?: boolean; minimum?: number; maximum?: number; step?: number; currencyCode?: string; maxRating?: number; placeholder?: string; formula?: string; precision?: number }
   | { op: 'upsert_doc'; docId: string; title: string; initialMarkdown?: string }
   | { op: 'upsert_query'; queryId: string; query: SpaceQueryDefinition }
   | { op: 'upsert_action'; actionId: string; action: SpaceActionDefinition }
@@ -523,6 +635,25 @@ function validateFieldMetadata(
   }
   if (rawField.placeholder !== undefined && typeof rawField.placeholder !== 'string') {
     errors.push(`${fieldPath}.placeholder: must be a string`);
+  }
+  if (rawField.formula !== undefined) {
+    if (!isNonEmptyString(rawField.formula)) {
+      errors.push(`${fieldPath}.formula: must be a non-empty string`);
+    } else {
+      const syntaxCheck = validateFormulaSyntax(rawField.formula);
+      if (!syntaxCheck.valid) {
+        errors.push(`${fieldPath}.formula: invalid formula (${syntaxCheck.error ?? 'syntax error'})`);
+      }
+    }
+  }
+  if (
+    rawField.precision !== undefined &&
+    (typeof rawField.precision !== 'number' ||
+      !Number.isInteger(rawField.precision) ||
+      rawField.precision < 0 ||
+      rawField.precision > 10)
+  ) {
+    errors.push(`${fieldPath}.precision: must be an integer between 0 and 10`);
   }
 }
 
@@ -811,6 +942,15 @@ export function validateSpaceDocumentV3(doc: unknown): SpaceDocumentValidationRe
       if (rawQuery.filter !== undefined) {
         validatePredicateAst(rawQuery.filter, `queries.${queryId}.filter`, entity?.fields, errors);
       }
+      if (rawQuery.connectorSource !== undefined) {
+        const csParsed = SpaceQueryConnectorSourceSchema.safeParse(rawQuery.connectorSource);
+        if (!csParsed.success) {
+          for (const issue of csParsed.error.issues) {
+            const subPath = issue.path.map((seg) => `.${String(seg)}`).join('');
+            errors.push(`queries.${queryId}.connectorSource${subPath}: ${issue.message}`);
+          }
+        }
+      }
 
       queriesMap[queryId] = rawQuery as unknown as SpaceQueryDefinition;
     }
@@ -924,6 +1064,81 @@ export function validateSpaceDocumentV3(doc: unknown): SpaceDocumentValidationRe
         cardViewsByCardId.set(rawCard.id, viewIdSet);
       }
     });
+
+    const actionsMap: Record<string, SpaceActionDefinition> = {};
+    if (doc.actions !== undefined) {
+      if (!isPlainObject(doc.actions)) {
+        errors.push('actions: must be an object');
+      } else {
+        for (const [actionId, rawAction] of Object.entries(doc.actions)) {
+          if (!isNonEmptyString(actionId)) {
+            errors.push('actions: actionId keys must be non-empty strings');
+            continue;
+          }
+          if (!isPlainObject(rawAction)) {
+            errors.push(`actions.${actionId}: must be an object`);
+            continue;
+          }
+          const parsedAction = SpaceActionSchema.safeParse(rawAction);
+          if (!parsedAction.success) {
+            for (const issue of parsedAction.error.issues) {
+              const subPath = issue.path
+                .map((seg) => (typeof seg === 'number' ? `[${seg}]` : `.${String(seg)}`))
+                .join('');
+              errors.push(`actions.${actionId}${subPath}: ${issue.message}`);
+            }
+          }
+          if (rawAction.entityId !== undefined) {
+            if (!isNonEmptyString(rawAction.entityId)) {
+              errors.push(`actions.${actionId}.entityId: must be a non-empty string`);
+            } else if (!(rawAction.entityId in entitiesMap)) {
+              errors.push(`actions.${actionId}.entityId: unknown entity "${rawAction.entityId}"`);
+            }
+          }
+          if (Array.isArray(rawAction.steps)) {
+            rawAction.steps.forEach((rawStep, sIdx) => {
+              if (!isPlainObject(rawStep)) return;
+              const stepPath = `actions.${actionId}.steps[${sIdx}]`;
+              const stepEntityId = isNonEmptyString(rawStep.entityId)
+                ? rawStep.entityId
+                : isNonEmptyString(rawAction.entityId)
+                  ? rawAction.entityId
+                  : undefined;
+              if (isNonEmptyString(rawStep.entityId) && !(rawStep.entityId in entitiesMap)) {
+                errors.push(`${stepPath}.entityId: unknown entity "${rawStep.entityId}"`);
+              }
+              if (rawStep.kind === 'increment_field' && isNonEmptyString(rawStep.fieldId)) {
+                if (!stepEntityId || !(stepEntityId in entitiesMap)) {
+                  errors.push(`${stepPath}.fieldId: requires a valid entityId to resolve "${rawStep.fieldId}"`);
+                } else if (!(rawStep.fieldId in entitiesMap[stepEntityId].fields)) {
+                  errors.push(
+                    `${stepPath}.fieldId: unknown field "${rawStep.fieldId}" on entity "${stepEntityId}"`
+                  );
+                }
+              }
+              if (rawStep.kind === 'navigate_card' && isNonEmptyString(rawStep.targetCardId)) {
+                if (!cardIds.has(rawStep.targetCardId)) {
+                  errors.push(`${stepPath}.targetCardId: unknown card "${rawStep.targetCardId}"`);
+                } else if (isNonEmptyString(rawStep.targetViewId)) {
+                  const viewsForCard = cardViewsByCardId.get(rawStep.targetCardId);
+                  if (viewsForCard && !viewsForCard.has(rawStep.targetViewId)) {
+                    errors.push(
+                      `${stepPath}.targetViewId: unknown view "${rawStep.targetViewId}" on card "${rawStep.targetCardId}"`
+                    );
+                  }
+                }
+              }
+              if (rawStep.kind === 'sync_connector' && isNonEmptyString(rawStep.queryId)) {
+                if (!(rawStep.queryId in queriesMap)) {
+                  errors.push(`${stepPath}.queryId: unknown query "${rawStep.queryId}"`);
+                }
+              }
+            });
+          }
+          actionsMap[actionId] = rawAction as unknown as SpaceActionDefinition;
+        }
+      }
+    }
 
     doc.cards.forEach((rawCard, cIdx) => {
       const cardPath = `cards[${cIdx}]`;
@@ -1056,6 +1271,7 @@ export function validateSpaceDocumentV3(doc: unknown): SpaceDocumentValidationRe
                 cardViewsByCardId,
                 entities: entitiesMap,
                 queries: queriesMap,
+                actions: actionsMap,
                 aiTasks: aiTasksMap,
                 docs: docsMap,
                 errors,
@@ -1267,28 +1483,91 @@ function stripRuntimeKeys(target: unknown, keys: readonly string[]): void {
   }
 }
 
+const REMIX_PRIVATE_KEY_SET = new Set([
+  'ownerId',
+  'userId',
+  'createdBy',
+  'updatedBy',
+  'authorId',
+  'memberIds',
+  'voterIds',
+  'credentials',
+  'apiKey',
+  'accessToken',
+  'refreshToken',
+  'secret',
+  'token',
+  'authToken',
+  'password',
+  'connectionId',
+]);
+
+function stripPrivateKeysRecursive(target: unknown): void {
+  if (Array.isArray(target)) {
+    for (const item of target) {
+      stripPrivateKeysRecursive(item);
+    }
+    return;
+  }
+  if (!isPlainObject(target)) return;
+  for (const key of Object.keys(target)) {
+    if (REMIX_PRIVATE_KEY_SET.has(key)) {
+      delete target[key];
+    } else {
+      stripPrivateKeysRecursive(target[key]);
+    }
+  }
+}
+
+export interface SanitizeForRemixOptions {
+  newSpaceId?: string;
+  newName?: string;
+  preserveDocs?: boolean;
+}
+
 /**
  * Clones a SpaceDocument blueprint for remixing under a new spaceId,
- * preserving shared entities/queries/views/cards (including Tier-B custom-widget schemas)
- * while stripping private-only cards and transient runtime counters/records.
+ * preserving shared entities/docs/actions/approvalRules/aiTasks/queries/views/cards
+ * (including Tier-B custom-widget schemas) while stripping private-only cards,
+ * transient runtime counters/records, and private user IDs/credentials.
  */
 export function sanitizeDocumentForRemix(
   doc: SpaceDocumentV3,
-  newSpaceId?: string,
-  newName?: string
+  newSpaceIdOrOptions?: string | SanitizeForRemixOptions,
+  newName?: string,
+  extraOptions?: SanitizeForRemixOptions
 ): SpaceDocumentV3 {
+  const opts: SanitizeForRemixOptions =
+    typeof newSpaceIdOrOptions === 'object' && newSpaceIdOrOptions !== null
+      ? newSpaceIdOrOptions
+      : {
+          newSpaceId: newSpaceIdOrOptions,
+          newName,
+          ...extraOptions,
+        };
+
+  const resolvedSpaceId = opts.newSpaceId;
+  const resolvedName = opts.newName;
+  const preserveDocs = opts.preserveDocs !== false;
+
   const cloned = structuredClone(doc);
-  if (typeof newSpaceId === 'string' && newSpaceId.trim().length > 0) {
-    cloned.spaceId = newSpaceId;
+  if (typeof resolvedSpaceId === 'string' && resolvedSpaceId.trim().length > 0) {
+    cloned.spaceId = resolvedSpaceId;
   }
-  if (newName !== undefined && newName.trim().length > 0) {
-    cloned.name = newName;
+  if (typeof resolvedName === 'string' && resolvedName.trim().length > 0) {
+    cloned.name = resolvedName;
   }
 
   stripRuntimeKeys(cloned, REMIX_RUNTIME_DOC_KEYS);
   if (cloned.companion) {
     stripRuntimeKeys(cloned.companion, ['cheersCount']);
   }
+
+  if (!preserveDocs) {
+    delete cloned.docs;
+  }
+
+  stripPrivateKeysRecursive(cloned);
 
   const keptCards = cloned.cards.filter(
     (card) => !(card.permissions.viewer === 'none' && card.permissions.member === 'none')
@@ -1304,6 +1583,9 @@ export function sanitizeDocumentForRemix(
       ) {
         return false;
       }
+      if (!preserveDocs && block.type === 'living-doc') {
+        return false;
+      }
       stripRuntimeKeys(block.props, REMIX_RUNTIME_BLOCK_PROP_KEYS);
       if ('children' in block && Array.isArray(block.children)) {
         block.children = sanitizeBlockList(block.children);
@@ -1313,6 +1595,15 @@ export function sanitizeDocumentForRemix(
 
   for (const card of keptCards) {
     stripRuntimeKeys(card, REMIX_RUNTIME_CARD_KEYS);
+    if (!preserveDocs && card.docId !== undefined) {
+      delete card.docId;
+    }
+    if (!preserveDocs) {
+      card.views = card.views.filter((view) => view.docId === undefined);
+      if (card.views.length > 0 && !card.views.some((v) => v.id === card.defaultViewId)) {
+        card.defaultViewId = card.views[0].id;
+      }
+    }
     for (const view of card.views) {
       if (Array.isArray(view.blocks)) {
         view.blocks = sanitizeBlockList(view.blocks);
@@ -1486,6 +1777,8 @@ export function applyAppSpecDiff(
         if (opObj.currencyCode !== undefined) field.currencyCode = opObj.currencyCode;
         if (opObj.maxRating !== undefined) field.maxRating = opObj.maxRating;
         if (opObj.placeholder !== undefined) field.placeholder = opObj.placeholder;
+        if (opObj.formula !== undefined) field.formula = opObj.formula;
+        if (opObj.precision !== undefined) field.precision = opObj.precision;
         break;
       }
       case 'upsert_doc': {
