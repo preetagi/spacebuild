@@ -1,20 +1,20 @@
 import crypto from 'node:crypto';
 import pg from 'pg';
 import { getCloudSqlPool } from '../../../../dist/db/index.js';
+import { postgresConnectionConfig } from '../../resources/postgres.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const sharedPools = new Map();
 
-function resolveSharedPool(env = process.env) {
+export function resolveSharedPool(env = process.env, dbUrl = env?.FLUID_WORKSPACE_DATABASE_URL) {
   const cloudSqlPool = getCloudSqlPool(env);
   if (cloudSqlPool) return cloudSqlPool;
 
-  const dbUrl = env?.FLUID_WORKSPACE_DATABASE_URL;
   if (!dbUrl || !pg?.Pool) return null;
   if (sharedPools.has(dbUrl)) return sharedPools.get(dbUrl);
   try {
     const pool = new pg.Pool({
-      connectionString: dbUrl,
+      ...postgresConnectionConfig(dbUrl, env),
       max: 5,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 8000,

@@ -1,12 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createPostgresEphemeralStore } from '../modules/v3/ephemeral-store.js';
+import { createPostgresEphemeralStore, resolveSharedPool } from '../modules/v3/ephemeral-store.js';
+import { resolveTelemetryPool } from '../modules/v3/subagent-runtime.js';
 import { runNebulaTurn, stopNebulaTurn } from '../modules/v3/nebula-orchestrator.js';
 import { createV3SpaceStore } from '../modules/v3/store.js';
 import { EventEmitter } from 'node:events';
 import { getOrCreatePetriContext, handlePetriRoutes, writeSseFrame } from '../modules/petri-runtime/router-petri.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readFile } from 'node:fs/promises';
+
+test('SC-01 telemetry and ephemeral stores reuse one bounded fallback pool', async (t) => {
+  const env = { FLUID_WORKSPACE_DATABASE_URL: 'postgres://test:test@localhost:5432/sc01_pool' };
+  const first = resolveTelemetryPool({ env });
+  const second = resolveTelemetryPool({ env });
+  const ephemeral = resolveSharedPool(env);
+  assert.ok(first);
+  assert.strictEqual(second, first, 'repeated telemetry resolution must return the same Pool instance');
+  assert.strictEqual(ephemeral, first, 'ephemeral and telemetry stores must share the fallback Pool');
+  assert.equal(first.options.max, 5);
+  t.after(() => first.end());
+});
 
 test('SC-01 100 concurrent SSE recipient authorizations share lightweight ACL reads and support immediate invalidation', async (t) => {
   let role = 'member';
@@ -117,5 +130,6 @@ test('SC-01 server applies immutable caching only to hashed Vite assets', async 
   const source = await readFile(new URL('../server.js', import.meta.url), 'utf8');
   assert.match(source, /function isImmutableViteAsset\(pathname\)/);
   assert.match(source, /hashedAsset \? 'public, max-age=31536000, immutable' : 'no-store'/);
-  assert.match(source, /\/assets\/.*\\\.\(\?:js\|css/);
+  assert.match(source, /startsWith\('\/assets\/'\)/);
+  assert.match(source, /\\\.\(\?:js\|css/);
 });

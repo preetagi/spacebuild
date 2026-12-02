@@ -88,9 +88,17 @@ const MUTATING_OPERATIONS = new Set(['create', 'update', 'archive', ...GOOGLE_WR
 const MEMORY_KINDS = new Set(['goal', 'preference', 'context']);
 const MEMORY_ID = /^mem_[a-zA-Z0-9]{8,32}$/;
 const TASK_ID = /^task_[a-zA-Z0-9]{8,32}$/;
-export function isImmutableViteAsset(pathname) { return String(pathname || '').startsWith('/assets/') && /-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?|webp|png|svg)$/i.test(String(pathname)); }
+export function isImmutableViteAsset(pathname) {
+  const assetPath = String(pathname || '');
+  return assetPath.startsWith('/assets/') &&
+    /-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?|webp|png|svg)$/i.test(assetPath);
+}
 
-function boundedMapSet(map, key, value, max = 2048) { map.delete(key); map.set(key, value); while (map.size > max) map.delete(map.keys().next().value); }
+function boundedMapSet(map, key, value, max = 2048) {
+  map.delete(key);
+  map.set(key, value);
+  while (map.size > max) map.delete(map.keys().next().value);
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',

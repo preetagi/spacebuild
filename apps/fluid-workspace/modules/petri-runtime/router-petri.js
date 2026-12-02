@@ -79,10 +79,50 @@ function createBridgedPetriStore({ baseStore, spaceStore, pool = null }) {
   const aclCache = new Map();
   const aclGenerations = new Map();
   const ACL_TTL_MS = 2000;
-  function cacheGet(key) { const hit = aclCache.get(key); if (!hit) return undefined; if (hit.expiresAt <= Date.now()) { aclCache.delete(key); return undefined; } aclCache.delete(key); aclCache.set(key, hit); return hit.value; }
-  function cacheSet(key, value) { aclCache.delete(key); aclCache.set(key, { value, expiresAt: Date.now() + ACL_TTL_MS }); while (aclCache.size > 2000) aclCache.delete(aclCache.keys().next().value); return value; }
-  async function cacheLoad(key, loader) { const cached = cacheGet(key); if (cached !== undefined) return cached; const spaceId = key.split('::', 1)[0]; const generation = aclGenerations.get(spaceId) || 0; const pending = Promise.resolve().then(loader); cacheSet(key, pending); try { const value = await pending; if ((aclGenerations.get(spaceId) || 0) === generation) cacheSet(key, value); return value; } catch (err) { aclCache.delete(key); throw err; } }
-  function invalidateAcl(spaceId) { aclGenerations.delete(spaceId); aclGenerations.set(spaceId, (aclGenerations.get(spaceId) || 0) + 1); while (aclGenerations.size > 2000) aclGenerations.delete(aclGenerations.keys().next().value); for (const key of aclCache.keys()) if (key.startsWith(`${spaceId}::`)) aclCache.delete(key); }
+  function cacheGet(key) {
+    const hit = aclCache.get(key);
+    if (!hit) return undefined;
+    if (hit.expiresAt <= Date.now()) {
+      aclCache.delete(key);
+      return undefined;
+    }
+    aclCache.delete(key);
+    aclCache.set(key, hit);
+    return hit.value;
+  }
+
+  function cacheSet(key, value) {
+    aclCache.delete(key);
+    aclCache.set(key, { value, expiresAt: Date.now() + ACL_TTL_MS });
+    while (aclCache.size > 2000) aclCache.delete(aclCache.keys().next().value);
+    return value;
+  }
+
+  async function cacheLoad(key, loader) {
+    const cached = cacheGet(key);
+    if (cached !== undefined) return cached;
+    const spaceId = key.split('::', 1)[0];
+    const generation = aclGenerations.get(spaceId) || 0;
+    const pending = Promise.resolve().then(loader);
+    cacheSet(key, pending);
+    try {
+      const value = await pending;
+      if ((aclGenerations.get(spaceId) || 0) === generation) cacheSet(key, value);
+      return value;
+    } catch (err) {
+      aclCache.delete(key);
+      throw err;
+    }
+  }
+
+  function invalidateAcl(spaceId) {
+    aclGenerations.delete(spaceId);
+    aclGenerations.set(spaceId, (aclGenerations.get(spaceId) || 0) + 1);
+    while (aclGenerations.size > 2000) aclGenerations.delete(aclGenerations.keys().next().value);
+    for (const key of aclCache.keys()) {
+      if (key.startsWith(`${spaceId}::`)) aclCache.delete(key);
+    }
+  }
   const lastOwnerBySpace = new Map();
   const unsyncedCardPerms = new Map();
 
