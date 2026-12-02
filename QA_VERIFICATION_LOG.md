@@ -287,3 +287,30 @@
 | Authenticated Space Desk + Living Tiles (`v51-petri-desk-live.png`) | Open Nebula V5 Chat + Desk Cards (`v51-petri-nebula-chat.png`) | Standalone Pop-out Card (`v51-petri-popout-card.png`) |
 |---|---|---|
 | ![Authenticated Space Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula V5 Chat & Desk](docs/assets/qa/v51-petri-nebula-chat.png) | ![Pop-out Card View](docs/assets/qa/v51-petri-popout-card.png) |
+
+---
+
+## Entry #11 — Space Mango `v5.2.0` Fast `<20s` Core App Builder, Actionable Blocks, Safe Formulas, Live 13-Connector Dispatch & Viral `v4.0` Remix Verification (2026-12-02)
+
+- **Scope (`FB-01` → `FB-05`):**
+  1. **`@space-mango/spec` Primitives (`FB-01`):** Added zero-eval recursive-descent `formula.ts` (`evaluateFormula`, `validateFormulaSyntax`), `generatePrunedBlockCatalog` (`<= 2,400` chars = `>70%` catalog token reduction), `CompactBlueprint` tuple expander, `summarizeSpaceOutline` (`<= 1,200` chars = `-80%` edit input tokens), 5-step `SpaceActionStepSchema`, `SpaceQueryDefinition.connectorSource`, `chart` `aggregate`/`dateBucket`, `button-row` `actionId`, and `sanitizeDocumentForRemix` preserving `docs`/`actions`/`aiTasks`/`version: '4.0'`.
+  2. **Wave A — Fast Builder, 3-Zone Intent Gate & Memory Context (`FB-02`):** Shipped `intent-gate.js` (`<1ms` hard disqualifiers preventing accidental Space builds on prose/questions/single-row turns, `reuse_existing`, `explicit_evolve`, `explicit_build` direct fast-path, and `<=250ms` `<=150`-token Hydrogen grey-zone router + 1-click `"Shape into a Space"` card); wired `recallUnifiedContext({ limit: 5 })` (bi-temporal + dual-grant safe) into `builder.js` & `nebula-orchestrator.js`; fixed `normalizeSingleBlock` nested `children[]` container recursion; added 1-shot Zod repair (`repairCount === 1`); wired Petri `layout_init` -> `block_patch` events in `subagent-runtime.js`; and fixed `widget-synthesizer.js` Gemini failover.
+  3. **Wave B — Actionable Tier-A Blocks & Formula UI (`FB-03`):** Added `$0`-token `actionRunner.ts` (`set_fields`, `increment_field`, `create_record`, `navigate_card`, `sync_connector`), DB-persistent `ChecklistBlock` + inline `+ Add item`, clickable 1-tap `QuickLogBlock` `presets` chips, formula evaluation in `TableBlock` & `MetricRowBlock` + interactive empty-state `+ Add first entry`, `ChartBlock` `sum`/`count`/`avg`/`min`/`max` + `day`/`week`/`month` bucketing, and `KanbanBoardBlock` HTML5 drag-and-drop + inline `+ Add` per column.
+  4. **Wave C — 13 OAuth Connectors & Full `v4.0` Remix (`FB-04`):** Unified `.execute()` + Google `listCalendarEvents`/`listTasks` + `fieldMap` in `query-connector.js`, passed `connectorPool` across `router.js` & Petri `ReadOnlyConnectorRunner`, added `$0`-LLM `POST /api/v3/spaces/:spaceId/queries/:queryId/sync`, upgraded `remixFromShareToken` (preserving `docs`/`space_docs`, `actions`, `aiTasks`, `v4.0`, and optional `includeStarterRecords`), populated read-only `/s/:token` share previews without leaking private cards, stopped silent share-link self-revocation, and added `editor`/`member`/`viewer` card ACLs in `ShareSheet.tsx`.
+- **Automated & Persona Verification (`Gate 2` & `Gate 3`):**
+  - `npm test`: **89 / 89 PASS** (`0` failures).
+  - `npm run test:nebula`: **7 / 7 PASS** (`0` failures).
+  - `v5.1` + `v5.2` Adversarial, Fast-Builder, Spec & Connector/Remix Suites: **20 / 20 PASS** (`0` failures).
+  - `node scripts/run-evals.js --mode=offline`: **97 / 97 PASS** (`routing_acc: 1.0`, `spurious_builds: 0`, `jargon_hits: 0`, `median_tokens: 284`).
+  - V3 / V4 / V4.1 / CodeMode Backend Integration Suite: **59 / 59 PASS** (`0` failures; note: `v3-router.test.js` subtest 16 hit its 2.4s poll cap once under 7-file cold-start contention, then passed `16/16` isolated in `100.2ms` and `59/59` on full 7-file rerun).
+  - `node scripts/run-nebula-persona-test.mjs` (**Maya, Arjun, Priya**): **27 / 27 conversational turns PASS** (`avg 995ms/turn`, down from `1,348ms`).
+  - `npm run build` (`build:core` + `build:web` TypeScript + Vite PWA): **PASS (`4.05s`, `0` errors)**.
+- **Live Playwright Browser & Incognito Share Preview Visual QA (`1440×900`, `http://127.0.0.1:3085`):**
+  - Clicked `+1h Advisory` `quick-log` preset live -> appended `Advisory Session` (`1 hr × $150 * 1.1 = $165.00` computed `formula` total) and updated metrics (`Invoices: 4`, `Billed Hours: 43h`) at `$0` LLM cost over live `/stream` SSE (`200`).
+  - Verified incognito `/s/:token` public preview renders non-blank populated rows (`Aurora Studio $3,300.00`, `Kestrel AI $1,650.00`), 3-bar monthly `Hours by Month` SVG chart, `Sprint Board`, `Launch Checklist`, and `Make it yours` CTA.
+  - **`0` console errors, `0` `pageerror`s, `0` HTTP `>= 400` responses, `0` banned internal jargon** across both contexts; pixel-verified via `read_file`.
+
+#### Visual Screenshot Evidence (`docs/assets/qa/`)
+| Owner Desk — Live Formulas, 1-Tap Presets, Action Buttons, Monthly Chart & Kanban (`v52-actionable-blocks-desk.png`) | Incognito Public `/s/:token` Preview — Populated App & `Make it yours` (`v52-public-share-preview.png`) |
+|---|---|
+| ![v5.2 Actionable Blocks Desk](docs/assets/qa/v52-actionable-blocks-desk.png) | ![v5.2 Public Share Preview](docs/assets/qa/v52-public-share-preview.png) |
