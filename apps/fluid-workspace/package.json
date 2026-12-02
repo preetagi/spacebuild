@@ -36,15 +36,18 @@
     "@langchain/langgraph": "1.6.0",
     "@langchain/langgraph-checkpoint-postgres": "1.1.2",
     "@openrouter/ai-sdk-provider": "^3.1.0",
+    "@space-mango/petri-kernel": "file:../../packages/petri-kernel",
+    "@space-mango/spec": "file:../../packages/space-spec",
     "ai": "^7.0.181",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "firebase-admin": "^14.5.1",
     "openid-client": "^6.8.8",
     "pg": "^8.23.1",
-    "@space-mango/petri-kernel": "file:../../packages/petri-kernel",
-    "@space-mango/spec": "file:../../packages/space-spec",
     "zero-dom-virtual-layout": "file:../..",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
   }
 }
