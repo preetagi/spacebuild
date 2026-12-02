@@ -1,7 +1,5 @@
 import crypto from 'node:crypto';
-import { resolveV3LlmConfig } from './nebula-llm.js';
-
-const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
+import { callOpenRouterWithFallback, resolveV3LlmConfig } from './nebula-llm.js';
 
 export const MAX_WIDGET_HTML_BYTES = 98304;
 
@@ -928,6 +926,7 @@ export async function synthesizeCustomWidget({
   signal = null,
   env = process.env,
   fetchImpl = globalThis.fetch,
+  geminiClientImpl = null,
 } = {}) {
   const widgetId = `wdg_${crypto.randomBytes(6).toString('hex')}`;
   const resolvedTitle = deriveWidgetTitle(prompt, title);
@@ -947,14 +946,8 @@ export async function synthesizeCustomWidget({
   const cfg = resolveV3LlmConfig(env);
   let finalHtml = null;
 
-  if (cfg.configured && !signal?.aborted) {
+  if ((cfg.configured || geminiClientImpl) && !signal?.aborted) {
     try {
-      const timeoutSig = AbortSignal.timeout(22_000);
-      const reqSignal =
-        signal && typeof AbortSignal.any === 'function'
-          ? AbortSignal.any([signal, timeoutSig])
-          : signal || timeoutSig;
-
       const schemaSummary = resolvedBoundEntityIds
         .filter((eid) => safeEntities[eid])
         .map((eid) => ({
@@ -971,31 +964,24 @@ export async function synthesizeCustomWidget({
         `User request: ${String(prompt || resolvedTitle).slice(0, 1500)}`,
       ].join('\n');
 
-      const response = await fetchImpl(OPENROUTER_API_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${cfg.apiKey}`,
-          'HTTP-Referer': 'https://spacemango.ai',
-          'X-Title': 'Space Mango Widget Builder',
-        },
-        body: JSON.stringify({
-          model: cfg.model,
-          messages: [
-            { role: 'system', content: buildLlmSystemPrompt() },
-            { role: 'user', content: userMessage },
-          ],
-          temperature: 0.25,
-          max_tokens: 3200,
-          ...(String(cfg.model).endsWith(':free') ? { reasoning: { enabled: false } } : {}),
-        }),
-        signal: reqSignal,
+      const res = await callOpenRouterWithFallback({
+        kind: 'widget',
+        messages: [
+          { role: 'system', content: buildLlmSystemPrompt() },
+          { role: 'user', content: userMessage },
+        ],
+        temperature: 0.25,
+        maxTokens: 3200,
+        timeoutMs: 22_000,
+        abortSignal: signal,
+        titleHeader: 'Space Mango Widget Builder',
+        env,
+        fetchImpl,
+        geminiClientImpl,
       });
 
-      if (response.ok) {
-        const data = await response.json().catch(() => null);
-        const content = data?.choices?.[0]?.message?.content || '';
-        const candidateHtml = extractHtmlFromModelText(content);
+      if (res.ok && res.content) {
+        const candidateHtml = extractHtmlFromModelText(res.content);
         const validation = validateCustomWidgetHtml(candidateHtml);
         const hasBridgeHook = candidateHtml.includes('__spaceMango') && candidateHtml.includes('ready');
         const hasEntityHook = resolvedBoundEntityIds.length === 0 || candidateHtml.includes('listRecords');
