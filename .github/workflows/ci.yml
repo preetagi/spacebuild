@@ -25,11 +25,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            apps/fluid-workspace/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm run build
+      - name: Run v5.2 spec, Petri, builder, connector and remix suites
+        run: node --test tests/v52-spec-primitives.test.js apps/fluid-workspace/test/petri-kernel-v0-adversarial.test.js apps/fluid-workspace/test/v52-fast-builder.test.js apps/fluid-workspace/test/v52-connectors-and-remix.test.js
       - run: npm ci
         working-directory: apps/fluid-workspace
       - run: node scripts/run-evals.js --mode=offline
@@ -56,10 +56,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            apps/space-mango-web/package-lock.json
-            apps/fluid-workspace/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm ci
         working-directory: apps/space-mango-web
@@ -98,9 +95,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            apps/space-mango-web/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm ci
         working-directory: apps/space-mango-web

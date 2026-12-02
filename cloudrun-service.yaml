@@ -9,11 +9,11 @@ spec:
     metadata:
       annotations:
         autoscaling.knative.dev/minScale: "0"
-        autoscaling.knative.dev/maxScale: "10"
+        autoscaling.knative.dev/maxScale: "50"
         run.googleapis.com/cloudsql-instances: "project-a0b33490-bcce-4ead-9ac:asia-southeast1:ai-studio-77e10a3d"
         run.googleapis.com/cpu-throttling: "false"
     spec:
-      containerConcurrency: 500
+      containerConcurrency: 200
       timeoutSeconds: 3600
       containers:
         - image: gcr.io/project-a0b33490-bcce-4ead-9ac/space-mango:latest
@@ -23,7 +23,7 @@ spec:
           resources:
             limits:
               cpu: "2"
-              memory: 1Gi
+              memory: 2Gi
           env:
             - name: NODE_ENV
               value: "production"
