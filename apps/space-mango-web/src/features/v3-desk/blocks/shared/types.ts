@@ -46,6 +46,7 @@ export type BlockRendererProps = {
     entityId: string,
     recordId: string,
     values: Record<string, unknown>,
+    recordVersion?: number,
   ) => Promise<BlockRecordWriteResult>
   onDeleteRecord: (entityId: string, recordId: string) => Promise<void>
   onOpenDetailView: (detailViewId: string, record: SpaceRecord) => void
@@ -54,6 +55,8 @@ export type BlockRendererProps = {
   onRunAiTask: (taskId: string, input: Record<string, unknown>) => Promise<Record<string, unknown>>
   onToggleReaction: (cardId: string, emoji: string, cheer?: boolean) => Promise<void>
   onRecordCreated?: () => void
+  onOpenAddRecord?: (entityId: string) => void
+  onSyncConnectorQuery?: (queryId: string) => Promise<unknown>
   spaceId?: string
   viewId?: string
   readOnly?: boolean

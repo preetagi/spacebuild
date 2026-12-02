@@ -1,8 +1,9 @@
-import type {
-  CardAccess as CardAccessLevel,
-  SpaceEntityDefinition as EntitySpec,
-  SpaceFieldDefinition as EntityFieldSpec,
-  SpaceQueryDefinition as QuerySpec,
+import {
+  evaluateFormula,
+  type CardAccess as CardAccessLevel,
+  type SpaceEntityDefinition as EntitySpec,
+  type SpaceFieldDefinition as EntityFieldSpec,
+  type SpaceQueryDefinition as QuerySpec,
 } from "@space-mango/spec"
 import type { FilterPredicate, SpaceRecord } from "../../desk/ui-types"
 import type { ViewFilterState } from "./types"
@@ -31,18 +32,29 @@ export function resolveCurrencySymbol(code?: string): string {
   return CURRENCY_SYMBOLS[upper] || upper
 }
 
-export function formatCurrencyValue(value: unknown, currencyCode?: string): string {
+export function formatCurrencyValue(
+  value: unknown,
+  currencyCode?: string,
+  precision?: number,
+): string {
   const num = Number(value)
   if (!Number.isFinite(num)) return String(value ?? "—")
   const code = (currencyCode || "USD").trim().toUpperCase()
+  const hasPrecision = typeof precision === "number" && Number.isInteger(precision) && precision >= 0
+  const maxDigits = hasPrecision ? Math.min(10, precision) : Number.isInteger(num) ? 0 : 2
+  const minDigits = hasPrecision ? Math.min(10, precision) : undefined
   try {
     return new Intl.NumberFormat(undefined, {
       style: "currency",
       currency: code,
-      maximumFractionDigits: Number.isInteger(num) ? 0 : 2,
+      minimumFractionDigits: minDigits,
+      maximumFractionDigits: maxDigits,
     }).format(num)
   } catch {
-    return `${resolveCurrencySymbol(code)}${num.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
+    return `${resolveCurrencySymbol(code)}${num.toLocaleString(undefined, {
+      minimumFractionDigits: minDigits,
+      maximumFractionDigits: maxDigits,
+    })}`
   }
 }
 
@@ -141,10 +153,18 @@ export function formatDateDisplay(raw: unknown, withTime = false): string {
 export function formatCellValue(value: unknown, field?: EntityFieldSpec): string {
   if (value === null || value === undefined || value === "") return "—"
   if (field?.type === "boolean") return value ? "Yes" : "No"
-  if (field?.type === "currency") return formatCurrencyValue(value, field.currencyCode)
+  if (field?.type === "currency") {
+    return formatCurrencyValue(value, field.currencyCode, field.precision)
+  }
   if (field?.type === "progress") {
     const n = Number(value)
-    return Number.isFinite(n) ? `${Math.max(0, Math.min(100, Math.round(n)))}%` : "—"
+    if (!Number.isFinite(n)) return "—"
+    const clamped = Math.max(0, Math.min(100, n))
+    if (typeof field.precision === "number" && Number.isInteger(field.precision)) {
+      const p = Math.max(0, Math.min(10, field.precision))
+      return `${clamped.toFixed(p)}%`
+    }
+    return `${Math.round(clamped)}%`
   }
   if (field?.type === "rating") {
     const maxR = Math.max(1, Math.min(10, Math.round(field.maxRating ?? 5)))
@@ -157,13 +177,94 @@ export function formatCellValue(value: unknown, field?: EntityFieldSpec): string
   }
   if (field?.type === "date") return formatDateDisplay(value, false)
   if (field?.type === "datetime") return formatDateDisplay(value, true)
-  if (field?.type === "number" && typeof value === "number") {
-    return Number.isInteger(value)
-      ? value.toLocaleString()
-      : value.toLocaleString(undefined, { maximumFractionDigits: 2 })
+  if (field?.type === "number") {
+    const num = typeof value === "number" ? value : Number(value)
+    if (Number.isFinite(num) && (typeof value === "number" || String(value).trim() !== "")) {
+      if (typeof field.precision === "number" && Number.isInteger(field.precision)) {
+        const p = Math.max(0, Math.min(10, field.precision))
+        return num.toLocaleString(undefined, {
+          minimumFractionDigits: p,
+          maximumFractionDigits: p,
+        })
+      }
+      return Number.isInteger(num)
+        ? num.toLocaleString()
+        : num.toLocaleString(undefined, { maximumFractionDigits: 2 })
+    }
   }
   if (field?.type === "image" && typeof value === "string") return "Image"
   return String(value)
+}
+
+/**
+ * Resolves a record's field value, evaluating `field.formula` deterministically when defined.
+ */
+export function resolveRecordFieldValue(
+  record: Pick<SpaceRecord, "values">,
+  fieldId: string,
+  entity?: EntitySpec,
+  visited: Set<string> = new Set(),
+): unknown {
+  const field = entity?.fields?.[fieldId]
+  if (!field?.formula) {
+    return record.values[fieldId]
+  }
+  if (visited.has(fieldId)) {
+    return null
+  }
+  const nextVisited = new Set(visited)
+  nextVisited.add(fieldId)
+
+  const rowValues: Record<string, unknown> = { ...record.values }
+  if (entity?.fields) {
+    for (const [fid, f] of Object.entries(entity.fields)) {
+      if (fid !== fieldId && f.formula && rowValues[fid] === undefined) {
+        rowValues[fid] = resolveRecordFieldValue(record, fid, entity, nextVisited)
+      }
+      if (f.slug && rowValues[f.slug] === undefined && rowValues[fid] !== undefined) {
+        rowValues[f.slug] = rowValues[fid]
+      }
+    }
+  }
+  return evaluateFormula(field.formula, rowValues)
+}
+
+/**
+ * Fills safe defaults for missing required and date/datetime fields before creating a record.
+ */
+export function applyRequiredRecordDefaults(
+  entity: EntitySpec | undefined,
+  initialValues: Record<string, unknown>,
+  fallbackLabel = "New item",
+  numericFallback = 1,
+): Record<string, unknown> {
+  if (!entity) return { ...initialValues }
+  const payload: Record<string, unknown> = { ...initialValues }
+  const todayStr = formatLocalDateKey(new Date())
+  const nowIso = new Date().toISOString()
+
+  for (const [fid, f] of Object.entries(entity.fields)) {
+    if (f.formula || payload[fid] !== undefined) continue
+    if (f.defaultValue !== undefined) {
+      payload[fid] = f.defaultValue
+      continue
+    }
+    if (f.type === "date") {
+      payload[fid] = todayStr
+    } else if (f.type === "datetime") {
+      payload[fid] = nowIso
+    } else if (f.required) {
+      if (f.options && f.options.length > 0) payload[fid] = f.options[0]
+      else if (f.type === "number" || f.type === "currency" || f.type === "progress") {
+        payload[fid] = numericFallback
+      } else if (f.type === "boolean") {
+        payload[fid] = false
+      } else {
+        payload[fid] = fallbackLabel
+      }
+    }
+  }
+  return payload
 }
 
 export function statusToneClass(value: unknown): string {
@@ -198,13 +299,21 @@ function resolveRelativeDate(token: string): string {
   return formatLocalDateKey(base)
 }
 
-export function matchesPredicate(record: SpaceRecord, predicate?: FilterPredicate): boolean {
+export function matchesPredicate(
+  record: SpaceRecord,
+  predicate?: FilterPredicate,
+  entity?: EntitySpec,
+): boolean {
   if (!predicate) return true
   const logicalChildren = predicate.children ?? predicate.predicates ?? []
-  if (predicate.op === "and") return logicalChildren.every((child) => matchesPredicate(record, child))
-  if (predicate.op === "or") return logicalChildren.some((child) => matchesPredicate(record, child))
+  if (predicate.op === "and") {
+    return logicalChildren.every((child) => matchesPredicate(record, child, entity))
+  }
+  if (predicate.op === "or") {
+    return logicalChildren.some((child) => matchesPredicate(record, child, entity))
+  }
   if (!predicate.fieldId) return true
-  const rawLeft = record.values[predicate.fieldId]
+  const rawLeft = resolveRecordFieldValue(record, predicate.fieldId, entity)
   const rawRight =
     typeof predicate.value === "string" && predicate.value.startsWith("$today")
       ? resolveRelativeDate(predicate.value)
@@ -242,16 +351,21 @@ export function matchesPredicate(record: SpaceRecord, predicate?: FilterPredicat
 export function computeLocalQueryValue(
   querySpec: QuerySpec | undefined,
   recordsByEntity: Record<string, SpaceRecord[]>,
+  entity?: EntitySpec,
 ): number | null {
   if (!querySpec) return null
   const records = (recordsByEntity[querySpec.entityId] ?? []).filter(
-    (record) => !record.archived && matchesPredicate(record, querySpec.filter),
+    (record) => !record.archived && matchesPredicate(record, querySpec.filter, entity),
   )
   if (querySpec.aggregate === "count") return records.length
   if (!querySpec.fieldId) return records.length
+  const targetFieldId = querySpec.fieldId
   const nums = records
-    .map((record) => Number(record.values[querySpec.fieldId ?? ""]))
-    .filter((n) => !Number.isNaN(n))
+    .map((record) => {
+      const raw = resolveRecordFieldValue(record, targetFieldId, entity)
+      return raw === null || raw === undefined || raw === "" ? Number.NaN : Number(raw)
+    })
+    .filter((n) => Number.isFinite(n))
   if (nums.length === 0) return 0
   if (querySpec.aggregate === "sum") return nums.reduce((acc, n) => acc + n, 0)
   if (querySpec.aggregate === "avg") return nums.reduce((acc, n) => acc + n, 0) / nums.length

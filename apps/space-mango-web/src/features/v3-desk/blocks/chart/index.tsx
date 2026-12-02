@@ -16,35 +16,163 @@ import {
   YAxis,
 } from "recharts"
 import type { SpaceBlockFor } from "@space-mango/spec"
-import { CHART_PALETTE } from "../shared/formatters"
+import {
+  applyViewFilter,
+  CHART_PALETTE,
+  formatLocalDateKey,
+  resolveRecordFieldValue,
+} from "../shared/formatters"
 import type { BlockComponentProps } from "../shared/types"
+
+type ChartAggregate = "sum" | "count" | "avg" | "min" | "max"
+type DateBucketMode = "none" | "day" | "week" | "month"
+
+function parseChartDate(raw: unknown): Date | null {
+  if (raw instanceof Date) {
+    return Number.isNaN(raw.getTime()) ? null : raw
+  }
+  if (typeof raw !== "string" || !raw.trim()) return null
+  const trimmed = raw.trim()
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const [y, m, d] = trimmed.split("-").map(Number)
+    const dt = new Date(y, m - 1, d)
+    return Number.isNaN(dt.getTime()) ? null : dt
+  }
+  const parsed = new Date(trimmed)
+  return Number.isNaN(parsed.getTime()) ? null : parsed
+}
+
+function resolveChartBucket(
+  rawValue: unknown,
+  dateBucket: DateBucketMode,
+): { key: string; label: string; sortKey: string | null } {
+  if (dateBucket === "none") {
+    const label =
+      rawValue === undefined || rawValue === null || rawValue === ""
+        ? "Other"
+        : String(rawValue)
+    return { key: label, label, sortKey: null }
+  }
+
+  const dt = parseChartDate(rawValue)
+  if (!dt) {
+    return { key: "__other__", label: "Other", sortKey: "\uffff" }
+  }
+
+  if (dateBucket === "day") {
+    const key = formatLocalDateKey(dt)
+    const label = dt.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+    return { key, label, sortKey: key }
+  }
+
+  if (dateBucket === "week") {
+    const day = dt.getDay()
+    const diff = day === 0 ? -6 : 1 - day
+    const weekStart = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + diff)
+    const key = formatLocalDateKey(weekStart)
+    const label = `Wk ${weekStart.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+    return { key, label, sortKey: key }
+  }
+
+  // month
+  const year = dt.getFullYear()
+  const month = String(dt.getMonth() + 1).padStart(2, "0")
+  const key = `${year}-${month}-01`
+  const label = dt.toLocaleDateString(undefined, { month: "short", year: "numeric" })
+  return { key, label, sortKey: key }
+}
+
+function finalizeAggregation(
+  aggregate: ChartAggregate,
+  count: number,
+  values: number[],
+): number {
+  if (aggregate === "count") return count
+  if (values.length === 0) return 0
+  if (aggregate === "min") return Math.min(...values)
+  if (aggregate === "max") return Math.max(...values)
+  const sum = values.reduce((acc, n) => acc + n, 0)
+  if (aggregate === "avg") return Math.round((sum / values.length) * 100) / 100
+  return Math.round(sum * 100) / 100
+}
 
 export default function ChartBlock({
   block,
   document,
   recordsByEntity,
+  resolvedViewFilter,
 }: BlockComponentProps<SpaceBlockFor<"chart">>) {
   const entity = document.entities[block.props.entityId]
-  const records = useMemo(
-    () => (recordsByEntity[block.props.entityId] ?? []).filter((r) => !r.archived),
-    [recordsByEntity, block.props.entityId],
-  )
+  const records = useMemo(() => {
+    const active = (recordsByEntity[block.props.entityId] ?? []).filter((r) => !r.archived)
+    return applyViewFilter(active, resolvedViewFilter, entity)
+  }, [recordsByEntity, block.props.entityId, resolvedViewFilter, entity])
+
+  const aggregate: ChartAggregate = block.props.aggregate ?? "sum"
+  const dateBucket: DateBucketMode = block.props.dateBucket ?? "none"
 
   const series = useMemo(() => {
-    const grouped = new Map<string, number>()
-    for (const rec of records) {
-      const rawLabel = rec.values[block.props.xFieldId]
-      const label =
-        rawLabel === undefined || rawLabel === null || rawLabel === "" ? "Other" : String(rawLabel)
-      const rawMetric = block.props.yFieldId ? rec.values[block.props.yFieldId] : 1
-      const val = Number(rawMetric ?? 1)
-      grouped.set(label, (grouped.get(label) ?? 0) + (Number.isNaN(val) ? 1 : val))
-    }
-    return Array.from(grouped.entries()).map(([label, value]) => ({ label, value }))
-  }, [records, block.props.xFieldId, block.props.yFieldId])
+    const grouped = new Map<
+      string,
+      { label: string; sortKey: string | null; count: number; values: number[] }
+    >()
 
+    for (const rec of records) {
+      const rawX = resolveRecordFieldValue(rec, block.props.xFieldId, entity)
+      const bucketMeta = resolveChartBucket(rawX, dateBucket)
+
+      let entry = grouped.get(bucketMeta.key)
+      if (!entry) {
+        entry = {
+          label: bucketMeta.label,
+          sortKey: bucketMeta.sortKey,
+          count: 0,
+          values: [],
+        }
+        grouped.set(bucketMeta.key, entry)
+      }
+      entry.count += 1
+
+      if (aggregate !== "count") {
+        if (!block.props.yFieldId) {
+          entry.values.push(1)
+        } else {
+          const rawMetric = resolveRecordFieldValue(rec, block.props.yFieldId, entity)
+          const num =
+            typeof rawMetric === "number"
+              ? rawMetric
+              : rawMetric === null || rawMetric === undefined || rawMetric === ""
+                ? Number.NaN
+                : Number(rawMetric)
+          if (Number.isFinite(num)) {
+            entry.values.push(num)
+          }
+        }
+      }
+    }
+
+    const entries = Array.from(grouped.values())
+    if (dateBucket !== "none") {
+      entries.sort((a, b) => (a.sortKey ?? "").localeCompare(b.sortKey ?? ""))
+    }
+
+    return entries.map((entry) => ({
+      label: entry.label,
+      value: finalizeAggregation(aggregate, entry.count, entry.values),
+    }))
+  }, [records, entity, block.props.xFieldId, block.props.yFieldId, aggregate, dateBucket])
+
+  const yField = block.props.yFieldId ? entity?.fields[block.props.yFieldId] : undefined
   const yFieldLabel =
-    (block.props.yFieldId ? entity?.fields[block.props.yFieldId]?.label : undefined) ?? "Count"
+    aggregate === "count"
+      ? yField
+        ? `Count · ${yField.label}`
+        : "Count"
+      : !yField
+        ? "Count"
+        : aggregate === "sum"
+          ? yField.label
+          : `${yField.label} (${aggregate})`
 
   return (
     <div className="v3-chart-block">
