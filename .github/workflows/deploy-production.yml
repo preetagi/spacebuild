@@ -1,0 +1,112 @@
+name: Deploy production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: project-a0b33490-bcce-4ead-9ac
+  REGION: asia-southeast1
+  IMAGE: asia-southeast1-docker.pkg.dev/project-a0b33490-bcce-4ead-9ac/space-mango/app:${{ github.sha }}
+  INSTANCE: project-a0b33490-bcce-4ead-9ac:asia-southeast1:ai-studio-77e10a3d
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm test
+      - name: Run v5.1 and v5.2 suites
+        run: node --test tests/v52-spec-primitives.test.js apps/fluid-workspace/test/petri-kernel-v0-adversarial.test.js apps/fluid-workspace/test/v52-fast-builder.test.js apps/fluid-workspace/test/v52-connectors-and-remix.test.js
+      - run: node scripts/run-evals.js --mode=offline
+      - run: node scripts/check-bundle-budget.js
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: verify
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Start Cloud SQL Auth Proxy and apply migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v2.14.1/cloud-sql-proxy.linux.amd64 -o /tmp/cloud-sql-proxy
+          chmod +x /tmp/cloud-sql-proxy
+          /tmp/cloud-sql-proxy --address 127.0.0.1 --port 5432 "$INSTANCE" >/tmp/cloud-sql-proxy.log 2>&1 &
+          proxy_pid=$!
+          trap 'kill "$proxy_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if (echo > /dev/tcp/127.0.0.1/5432) >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          SQL_HOST=127.0.0.1 SQL_USER=app_user SQL_PASSWORD="${{ secrets.PRODUCTION_SQL_PASSWORD }}" SQL_DB_NAME=app_db node scripts/migrate-production.mjs
+      - name: Build and push immutable image
+        run: |
+          gcloud auth configure-docker asia-southeast1-docker.pkg.dev --quiet
+          docker build --pull -t "$IMAGE" .
+          docker push "$IMAGE"
+      - name: Deploy worker and canary, then promote or roll back
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcloud run deploy space-mango-worker \
+            --image "$IMAGE" --region "$REGION" --project "$PROJECT_ID" \
+            --service-account "${{ vars.GCP_SERVICE_ACCOUNT }}" \
+            --command node --args apps/fluid-workspace/worker.js \
+            --cpu 2 --memory 2Gi --concurrency 1 --timeout 3600 \
+            --min 1 --max 10 --no-cpu-throttling \
+            --add-cloudsql-instances "$INSTANCE" \
+            --set-env-vars "NODE_ENV=production,SQL_HOST=/cloudsql/$INSTANCE,SQL_DB_NAME=app_db,SQL_USER=app_user" \
+            --set-secrets "SQL_PASSWORD=space-mango-sql-password:latest,OPENROUTER_API_KEY=space-mango-openrouter-key:latest"
+
+          previous="$(gcloud run services describe space-mango --region "$REGION" --project "$PROJECT_ID" --format='value(status.latestReadyRevisionName)' 2>/dev/null || true)"
+          tag="canary-${GITHUB_SHA:0:7}"
+          gcloud run deploy space-mango --image "$IMAGE" --region "$REGION" --project "$PROJECT_ID" \
+            --service-account "${{ vars.GCP_SERVICE_ACCOUNT }}" \
+            --no-traffic --tag "$tag" --cpu 2 --memory 2Gi --concurrency 200 --timeout 3600 --max 50 \
+            --add-cloudsql-instances "$INSTANCE" \
+            --set-env-vars "NODE_ENV=production,HOST=0.0.0.0,SQL_HOST=/cloudsql/$INSTANCE,SQL_DB_NAME=app_db,SQL_USER=app_user" \
+            --set-secrets "SQL_PASSWORD=space-mango-sql-password:latest,OPENROUTER_API_KEY=space-mango-openrouter-key:latest"
+          canary_url="$(gcloud run services describe space-mango --region "$REGION" --project "$PROJECT_ID" --format="value(status.traffic[?tag=='${tag}'].url)")"
+          healthy=false
+          for attempt in $(seq 1 10); do
+            if [[ -n "$canary_url" ]] && curl --fail --silent --show-error "$canary_url/api/health" -o /tmp/canary-health.json; then
+              healthy=true
+              break
+            fi
+            sleep 10
+          done
+          if [[ "$healthy" != true ]]; then
+            if [[ -n "$previous" ]]; then
+              gcloud run services update-traffic space-mango --region "$REGION" --project "$PROJECT_ID" --to-revisions "$previous=100" --quiet
+            fi
+            echo "Canary health check failed; traffic was rolled back to ${previous:-no prior revision}." >&2
+            exit 1
+          fi
+          gcloud run services update-traffic space-mango --region "$REGION" --project "$PROJECT_ID" --to-tags "$tag=100" --quiet
