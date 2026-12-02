@@ -157,6 +157,126 @@ function scheduleBackgroundWork(promise) {
   });
 }
 
+function collectPetriBlocksFromDoc(doc) {
+  const collected = [];
+  const visit = (blocks, cardId) => {
+    if (!Array.isArray(blocks)) return;
+    for (const blk of blocks) {
+      if (!blk || typeof blk !== 'object' || !blk.id || !blk.type) continue;
+      collected.push({
+        blockId: blk.id,
+        cardId: cardId || null,
+        type: blk.type,
+        skeletonProps: blk.props && typeof blk.props === 'object' ? { ...blk.props } : {},
+        targetVersion: 1,
+      });
+      if (Array.isArray(blk.children) && blk.children.length > 0) {
+        visit(blk.children, cardId);
+      }
+    }
+  };
+  for (const card of doc?.cards || []) {
+    for (const view of card?.views || []) {
+      visit(view?.blocks, card.id);
+    }
+  }
+  return collected;
+}
+
+async function emitPetriLayoutInit({ petriStore, spaceId, tenantId, actorId, runId, doc }) {
+  if (!petriStore || !spaceId || !doc) return [];
+  try {
+    const compiledBlocks = collectPetriBlocksFromDoc(doc);
+    for (const b of compiledBlocks) {
+      if (typeof petriStore.initBlockOrPinVersion === 'function') {
+        await petriStore.initBlockOrPinVersion({
+          spaceId,
+          blockId: b.blockId,
+          tenantId,
+          cardId: b.cardId,
+          type: b.type,
+          propsJson: b.skeletonProps,
+          targetVersion: b.targetVersion,
+          provenanceJson: { runId, source: 'stage_a_layout_init' },
+        });
+      }
+    }
+    if (typeof petriStore.appendSpaceEvent === 'function') {
+      await petriStore.appendSpaceEvent({
+        spaceId,
+        tenantId,
+        runId,
+        actorUserId: actorId,
+        eventType: 'STATE_DELTA',
+        payloadJson: {
+          kind: 'state_delta',
+          deltaType: 'layout_init',
+          layoutInit: {
+            runId,
+            spaceId,
+            tenantId,
+            actorId,
+            kind: 'layout_init',
+            blocks: compiledBlocks,
+          },
+        },
+      });
+    }
+    return compiledBlocks;
+  } catch {
+    return [];
+  }
+}
+
+async function emitPetriStageBPatch({ petriStore, spaceId, tenantId, actorId, runId, doc, compiledBlocks }) {
+  if (!petriStore || !spaceId || !Array.isArray(compiledBlocks) || compiledBlocks.length === 0) return;
+  try {
+    const seedMap = doc?.seedRecords && typeof doc.seedRecords === 'object' ? doc.seedRecords : {};
+    for (const b of compiledBlocks) {
+      const entityId = typeof b.skeletonProps?.entityId === 'string' ? b.skeletonProps.entityId : null;
+      const seedRows = entityId && Array.isArray(seedMap[entityId]) ? seedMap[entityId] : null;
+      if (!entityId && !seedRows) continue;
+      const seedRecordCount = seedRows ? seedRows.length : 0;
+      const nextProps = { ...b.skeletonProps, hydrated: true, seedRecordCount };
+      const dataRef = { entityId, recordCount: seedRecordCount };
+      let cas = { applied: false, block: null };
+      if (typeof petriStore.applyBlockPatchCas === 'function') {
+        cas = await petriStore.applyBlockPatchCas({
+          spaceId,
+          blockId: b.blockId,
+          expectedVersion: 1,
+          propsJson: nextProps,
+          dataRefJson: dataRef,
+          provenanceJson: { runId, source: 'stage_b_data_hydrate' },
+        });
+      }
+      if (cas.applied && typeof petriStore.appendSpaceEvent === 'function') {
+        await petriStore.appendSpaceEvent({
+          spaceId,
+          tenantId,
+          runId,
+          actorUserId: actorId,
+          targetBlockId: b.blockId,
+          eventType: 'STATE_DELTA',
+          payloadJson: {
+            kind: 'state_delta',
+            deltaType: 'block_patch',
+            block: cas.block,
+            patch: {
+              blockId: b.blockId,
+              expectedVersion: 1,
+              props: nextProps,
+              dataRef,
+            },
+          },
+        });
+      }
+    }
+  } catch {
+    // Non-fatal Petri notification failure
+  }
+}
+
 export function abortRunningJob(taskId) {
   const controller = activeAbortControllers.get(taskId);
   if (controller) {
@@ -312,6 +432,14 @@ export async function dispatchSubAgentJob(
       });
       await recordJobTelemetryToPostgres(pgPool, { jobId: task.id, startedAt, readyAt: null, repairCount });
 
+      const memoryFacts = Array.isArray(payload?.memoryFacts)
+        ? payload.memoryFacts
+        : Array.isArray(frozenSnapshot?.memoryFacts)
+          ? frozenSnapshot.memoryFacts
+          : [];
+      const petriStore = store?._petriContext?.petriStore || null;
+      const { tenantId: actorTenantId, userId: actorUserId } = resolveTelemetryTenantAndUser(actor);
+
       if (kind === 'builder_subagent' || kind === 'subagent_job') {
         if (payload.action === 'diff' && spaceId) {
           // AppSpecDiff evolution
@@ -319,6 +447,8 @@ export async function dispatchSubAgentJob(
           const diffOps = await synthesizeAppSpecDiff({
             docV1: spaceDetail.document,
             prompt: payload.prompt,
+            memoryFacts,
+            env,
           });
           if (diffOps?._llmMeta?.repairCount) {
             repairCount += Number(diffOps._llmMeta.repairCount) || 0;
@@ -374,12 +504,31 @@ export async function dispatchSubAgentJob(
             summary,
           });
         } else {
-          // New Space Synthesis
+          // New Space Synthesis (Two-stage fast builder + live Petri layout_init / block_patch)
+          let compiledPetriBlocks = [];
+          let stageAPetriSpaceId = spaceId || null;
+
           const doc = await synthesizeSpaceDocument({
             prompt: payload.prompt,
             name: payload.name,
             icon: payload.icon,
             theme: payload.theme,
+            memoryFacts,
+            env,
+            onStageA: async (stageADoc) => {
+              if (!petriStore) return;
+              stageAPetriSpaceId = stageADoc?.spaceId || stageAPetriSpaceId;
+              if (stageAPetriSpaceId) {
+                compiledPetriBlocks = await emitPetriLayoutInit({
+                  petriStore,
+                  spaceId: stageAPetriSpaceId,
+                  tenantId: actorTenantId,
+                  actorId: actorUserId,
+                  runId: task.id,
+                  doc: stageADoc,
+                });
+              }
+            },
           });
           if (doc?._llmMeta?.repairCount) {
             repairCount += Number(doc._llmMeta.repairCount) || 0;
@@ -406,6 +555,27 @@ export async function dispatchSubAgentJob(
           }
 
           const resolvedSpaceId = createdSpace?.spaceId || createdSpace?.id || spaceId;
+          if (petriStore && resolvedSpaceId) {
+            if (compiledPetriBlocks.length === 0 || stageAPetriSpaceId !== resolvedSpaceId) {
+              compiledPetriBlocks = await emitPetriLayoutInit({
+                petriStore,
+                spaceId: resolvedSpaceId,
+                tenantId: actorTenantId,
+                actorId: actorUserId,
+                runId: task.id,
+                doc,
+              });
+            }
+            await emitPetriStageBPatch({
+              petriStore,
+              spaceId: resolvedSpaceId,
+              tenantId: actorTenantId,
+              actorId: actorUserId,
+              runId: task.id,
+              doc,
+              compiledBlocks: compiledPetriBlocks,
+            });
+          }
           const readyAt = new Date().toISOString();
           const summary = `Created Space "${doc.name}"`;
 

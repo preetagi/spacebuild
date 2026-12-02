@@ -14,6 +14,8 @@ import {
 } from './subagent-runtime.js';
 import { createNebulaToolset, runOfflineMultiTurnFallback } from './nebula-tools.js';
 import { V3StoreError } from './store.js';
+import { classifyChatBuildIntent } from './intent-gate.js';
+import { recallUnifiedContext } from '../nebula-core/contextual-memory.js';
 
 const activeTurns = new Map();
 
@@ -315,8 +317,54 @@ export async function stopNebulaTurn({ store, actor, threadId = null, turnId }) 
  * Multi-turn Nebula V4.0 Orchestrator with 20-turn memory, 11 Zod tools,
  * typed persisted Chat blocks, idempotent `clientId`, and abort control.
  */
+function deriveFastBuildTitle(goal) {
+  const cleaned = String(goal || '')
+    .replace(/^(please\s+)?(create|build|building|make|help me|start|set up|spin up|design)\s+(a|an|me|my|the)?\s*/i, '')
+    .replace(/\b(space|app|all|tracker|system|hub|planner|board|checklist)\b\s*$/i, '')
+    .replace(/[.!?]+$/g, '')
+    .trim();
+  if (!cleaned) return 'New Space';
+  const words = cleaned.split(/\s+/).slice(0, 4).join(' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function hasUnresolvedPendingDecision(messages) {
+  const list = Array.isArray(messages) ? messages : [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const msg = list[i];
+    if (!msg || msg.role !== 'assistant') continue;
+    const blocks = Array.isArray(msg.blocks) ? msg.blocks : Array.isArray(msg.blocksJson) ? msg.blocksJson : [];
+    for (const blk of blocks) {
+      if (blk?.type === 'action_card' && !blk.decision) return true;
+      if (blk?.type === 'question_card' && !blk.selectedChoiceId && !blk.decision) return true;
+    }
+  }
+  return false;
+}
+
+function buildOfferSpaceActionCard({ userText, title, memoryFacts = [] }) {
+  return {
+    id: makeId('blk_act'),
+    type: 'action_card',
+    toolUseId: makeId('tu'),
+    confirmationToken: `tok_${crypto.randomBytes(16).toString('hex')}`,
+    title: `Shape "${title}" into a Space`,
+    description: 'Turn this into a dedicated Space with Cards, checklists, and live tracking.',
+    confirmLabel: 'Shape into a Space',
+    cancelLabel: 'Just chat',
+    actionKind: 'create_space',
+    actionPayload: {
+      goal: userText,
+      prompt: userText,
+      suggestedName: title,
+      memoryFacts,
+    },
+  };
+}
+
 export async function runNebulaTurn({
   store,
+  nebulaStore = null,
   actor,
   threadId = null,
   parentMessageId = null,
@@ -338,6 +386,9 @@ export async function runNebulaTurn({
   dispatchJob = dispatchSubAgentJob,
   abortSignal = null,
   telemetryPool = null,
+  llmDeps = null,
+  streamTextImpl = null,
+  llmClassify = null,
   env = process.env,
 }) {
   const userText = String(content || message || prompt || rawUserText || '').trim();
@@ -558,8 +609,11 @@ export async function runNebulaTurn({
   let usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
   let finalStatus = 'completed';
 
+  let intentGate = null;
+  let memoryFacts = [];
+
   try {
-    const [activeSpaceDetail, runningJobs, memoryPrinciples] = await Promise.all([
+    const [activeSpaceDetail, runningJobs, memoryPrinciples, existingSpaces] = await Promise.all([
       activeSpaceId
         ? Promise.resolve().then(() => store.getSpaceDetail(actor, activeSpaceId)).catch(() => null)
         : Promise.resolve(null),
@@ -569,7 +623,52 @@ export async function runNebulaTurn({
       typeof store.listMemoryPrinciples === 'function'
         ? Promise.resolve().then(() => store.listMemoryPrinciples(actor, { spaceId: activeSpaceId })).catch(() => ({ principles: [], edges: [] }))
         : Promise.resolve({ principles: [], edges: [] }),
+      typeof store.listSpaces === 'function'
+        ? Promise.resolve().then(() => store.listSpaces(actor)).catch(() => [])
+        : Promise.resolve([]),
     ]);
+
+    const accessibleSpaceIds = Array.isArray(existingSpaces)
+      ? existingSpaces.map((s) => s?.id || s?.spaceId).filter(Boolean)
+      : null;
+
+    const recalledUnified = await recallUnifiedContext({
+      spaceStore: store,
+      nebulaStore: nebulaStore || store?._nebulaStore || null,
+      actor,
+      query: userText,
+      accessibleSpaceIds,
+      limit: 5,
+    }).catch(() => []);
+
+    memoryFacts = (Array.isArray(recalledUnified) ? recalledUnified : [])
+      .map((item) => String(item?.summaryText || item?.content || '').trim())
+      .filter(Boolean)
+      .slice(0, 5);
+
+    const existingPrinciples = Array.isArray(memoryPrinciples?.principles) ? memoryPrinciples.principles : [];
+    const seenFactSet = new Set(existingPrinciples.map((p) => String(p?.content || '').trim().toLowerCase()));
+    const mergedMemoryPrinciples = {
+      ...(memoryPrinciples || { edges: [] }),
+      principles: [
+        ...existingPrinciples,
+        ...memoryFacts
+          .filter((f) => !seenFactSet.has(f.toLowerCase()))
+          .map((contentStr) => ({ content: contentStr })),
+      ],
+    };
+
+    intentGate = await classifyChatBuildIntent({
+      prompt: userText,
+      activeSpace: activeSpaceDetail?.space || null,
+      existingSpaces,
+      llmClassify,
+      env,
+    });
+
+    const hasPendingDecision = hasUnresolvedPendingDecision(priorHistory);
+    const effectiveStreamText = streamTextImpl || llmDeps?.streamText || streamText;
+    const hasCustomStreamHook = Boolean(streamTextImpl || llmDeps?.streamText);
 
     const runFallback = async () => {
       const fb = await runOfflineMultiTurnFallback({
@@ -603,9 +702,87 @@ export async function runNebulaTurn({
       usedLlm = false;
     };
 
-    if (!cfg.configured) {
+    if (intentGate.intent === 'build_now' && !hasCustomStreamHook && !hasPendingDecision) {
       if (turnController.signal.aborted) {
         finalStatus = 'cancelled';
+      } else {
+        const title = deriveFastBuildTitle(userText);
+        onStatus?.('Shaping your new Space…');
+        const job = await wrappedDispatchJob(store, actor, {
+          spaceId: null,
+          kind: 'builder_subagent',
+          progressStage: 'planning',
+          agentIcon: 'constellation',
+          contextSnapshot: {
+            threadId: targetThreadId,
+            originSpaceId: activeSpaceId || null,
+            openCardIds: Array.isArray(openCardIds) ? [...openCardIds] : [],
+            intent: 'create_space',
+            memoryFacts,
+          },
+          payload: {
+            prompt: userText,
+            name: null,
+            icon: null,
+            theme: null,
+            memoryFacts,
+            threadId: targetThreadId,
+          },
+        });
+        collector.dispatchedJobs.push(job);
+        const buildBlock = {
+          id: makeId('blk_build'),
+          type: 'build_card',
+          taskId: job.id,
+          title,
+          spaceId: null,
+          cardId: null,
+          status: 'building',
+        };
+        collector.emittedBlocks.push(buildBlock);
+        emitV4({ type: 'message_block', messageId: assistantMsg.id, block: buildBlock });
+        replyText = `Shaping your ${title} Space now — you can keep chatting or switch Spaces anytime.`;
+        onDelta?.(replyText);
+        emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: replyText });
+        usedLlm = false;
+        modelUsed = 'fast-intent-gate';
+      }
+    } else if (!cfg.configured && !hasCustomStreamHook) {
+      if (turnController.signal.aborted) {
+        finalStatus = 'cancelled';
+      } else if (!hasPendingDecision && intentGate.intent === 'offer_space_card') {
+        const title = deriveFastBuildTitle(userText);
+        const offerCard = buildOfferSpaceActionCard({ userText, title, memoryFacts });
+        collector.emittedBlocks.push(offerCard);
+        emitV4({ type: 'message_block', messageId: assistantMsg.id, block: offerCard });
+        replyText = `I can help organize your ${title} details right here, or shape it into a dedicated Space with Cards and checklists.`;
+        onDelta?.(replyText);
+        emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: replyText });
+        usedLlm = false;
+      } else if (!hasPendingDecision && intentGate.intent === 'offer_existing_space' && intentGate.matchedSpaceId) {
+        const reuseCard = {
+          id: makeId('blk_act'),
+          type: 'action_card',
+          toolUseId: makeId('tu'),
+          confirmationToken: `tok_${crypto.randomBytes(16).toString('hex')}`,
+          title: `Open "${intentGate.matchedSpaceName}"`,
+          description: `You already have "${intentGate.matchedSpaceName}" on your desk.`,
+          confirmLabel: 'Open existing Space',
+          cancelLabel: 'Create new instead',
+          actionKind: 'manage_desk',
+          actionPayload: { action: 'switch_space', targetSpaceId: intentGate.matchedSpaceId },
+        };
+        collector.emittedBlocks.push(reuseCard);
+        emitV4({ type: 'message_block', messageId: assistantMsg.id, block: reuseCard });
+        replyText = `You already have "${intentGate.matchedSpaceName}"! Would you like to open it, or build a separate one?`;
+        onDelta?.(replyText);
+        emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: replyText });
+        usedLlm = false;
+      } else if (!hasPendingDecision && intentGate.zone === 'non_build' && intentGate.reason === 'prose_artifact') {
+        replyText = `I can help draft that right here in Chat — tell me the key points or tone you'd like and I'll write it out for you.`;
+        onDelta?.(replyText);
+        emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: replyText });
+        usedLlm = false;
       } else {
         await runFallback();
       }
@@ -621,7 +798,7 @@ export async function runNebulaTurn({
         activeCardId,
         activeViewId,
         runningJobs,
-        memoryPrinciples,
+        memoryPrinciples: mergedMemoryPrinciples,
         connectors,
       });
       const system = buildNebulaSystemPrompt(deskContext);
@@ -698,7 +875,7 @@ export async function runNebulaTurn({
             );
 
             try {
-              const result = streamText({
+              const result = effectiveStreamText({
                 model,
                 system,
                 messages: sdkMessages,
@@ -819,6 +996,16 @@ export async function runNebulaTurn({
               onDelta?.(replyText);
               emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: replyText });
             }
+          }
+          if (
+            !hasPendingDecision &&
+            intentGate?.intent === 'offer_space_card' &&
+            !collector.emittedBlocks.some((b) => b?.type === 'action_card' || b?.type === 'build_card')
+          ) {
+            const title = deriveFastBuildTitle(userText);
+            const offerCard = buildOfferSpaceActionCard({ userText, title, memoryFacts });
+            collector.emittedBlocks.push(offerCard);
+            emitV4({ type: 'message_block', messageId: assistantMsg.id, block: offerCard });
           }
         }
       } catch (err) {
@@ -943,5 +1130,7 @@ export async function runNebulaTurn({
     tokensOut,
     usedLlm,
     usage,
+    intentGate,
+    memoryFacts,
   };
 }

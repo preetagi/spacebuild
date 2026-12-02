@@ -1,21 +1,30 @@
 import {
   applyAppSpecDiff,
-  generateBuilderBlockCatalog,
+  CompactBlueprintSchema,
+  expandCompactBlueprint,
+  generatePrunedBlockCatalog,
+  MAX_BLOCK_TREE_DEPTH,
+  summarizeSpaceOutline,
   VALID_BLOCK_TYPES,
   validateSpaceDocumentV3,
 } from '@space-mango/spec';
+import { ThinkingLevel } from '@google/genai';
 import { selectAppIcon } from '../../resources/app-icon-catalog.js';
 import {
   callOpenRouterWithFallback,
   DEFAULT_BUILDER_TIMEOUT_MS,
   resolveV3LlmConfig,
 } from './nebula-llm.js';
+import { callGeminiTextIfConfigured } from '../nebula-core/contracts.js';
 import {
   formatRoutingHintForPrompt,
   routePromptToBlockBundle,
 } from './intent-block-router.js';
 
 export { selectAppIcon };
+
+const CONTAINER_BLOCK_TYPES = new Set(['stack', 'columns', 'section']);
+const MEMORY_CONTEXT_MAX_CHARS = 800;
 
 const VALID_VERSIONS = new Set(['3.1', '3.5', '3.6', '4.0']);
 const VALID_THEMES = new Set(['cream', 'linen', 'studio', 'mono', 'mango', 'paper', 'forest', 'midnight', 'sage']);
@@ -849,7 +858,18 @@ function normalizePermissions(rawPermissions) {
   return base;
 }
 
-function normalizeSingleBlock(rawBlock, {
+function walkBlockList(blocks, fn) {
+  if (!Array.isArray(blocks)) return;
+  for (const blk of blocks) {
+    if (!blk || typeof blk !== 'object') continue;
+    fn(blk);
+    if (Array.isArray(blk.children)) {
+      walkBlockList(blk.children, fn);
+    }
+  }
+}
+
+export function normalizeSingleBlock(rawBlock, {
   viewId,
   bIdx,
   usedBlockIds,
@@ -858,8 +878,11 @@ function normalizeSingleBlock(rawBlock, {
   entities,
   queries,
   primaryQueryByEntity,
-  aiTasks,
+  docs = {},
+  aiTasks = {},
+  depth = 1,
 }) {
+  if (depth > MAX_BLOCK_TREE_DEPTH) return null;
   if (!isPlainObject(rawBlock)) return null;
   const type = normalizeBlockType(rawBlock.type);
   if (!type) return null;
@@ -876,6 +899,14 @@ function normalizeSingleBlock(rawBlock, {
   const props = isPlainObject(rawBlock.props) ? { ...rawBlock.props } : {};
   if ('condition' in props && typeof props.condition === 'string') {
     delete props.condition;
+  }
+
+  // Repair living-doc docId if provided
+  if (type === 'living-doc') {
+    const resolvedDoc = resolveDocId(props.docId, docs) || Object.keys(docs || {})[0] || null;
+    if (resolvedDoc) {
+      props.docId = resolvedDoc;
+    }
   }
 
   // Resolve entityId on block props or inherit from view/card
@@ -1057,6 +1088,36 @@ function normalizeSingleBlock(rawBlock, {
     props.capabilities = validCaps.length > 0 ? [...new Set(validCaps)] : ['read'];
   }
 
+  if (CONTAINER_BLOCK_TYPES.has(type)) {
+    let normalizedChildren = [];
+    if (Array.isArray(rawBlock.children) && depth < MAX_BLOCK_TREE_DEPTH) {
+      normalizedChildren = rawBlock.children
+        .map((child, childIdx) =>
+          normalizeSingleBlock(child, {
+            viewId,
+            bIdx: `${bIdx}_${childIdx}`,
+            usedBlockIds,
+            viewEntityId,
+            cardPrimaryEntityId,
+            entities,
+            queries,
+            primaryQueryByEntity,
+            docs,
+            aiTasks,
+            depth: depth + 1,
+          })
+        )
+        .filter(Boolean);
+    }
+    return {
+      id: blockId,
+      schemaVersion,
+      type,
+      props,
+      ...(normalizedChildren.length > 0 || Array.isArray(rawBlock.children) ? { children: normalizedChildren } : {}),
+    };
+  }
+
   return {
     id: blockId,
     schemaVersion,
@@ -1109,7 +1170,9 @@ function normalizeCardViews(rawViews, {
         entities,
         queries,
         primaryQueryByEntity,
+        docs,
         aiTasks,
+        depth: 1,
       });
       if (blk) {
         normalizedBlocks.push(blk);
@@ -1132,14 +1195,14 @@ function normalizeCardViews(rawViews, {
     normalizedViews.push(viewObj);
   });
 
-  // Repair detailViewId references within this card
+  // Repair detailViewId references within this card (including nested blocks)
   const finalViewIdSet = new Set(normalizedViews.map((v) => v.id));
   for (const v of normalizedViews) {
-    for (const blk of v.blocks) {
+    walkBlockList(v.blocks, (blk) => {
       if (blk.props?.detailViewId && !finalViewIdSet.has(blk.props.detailViewId)) {
         delete blk.props.detailViewId;
       }
-    }
+    });
   }
 
   return { views: normalizedViews, validBlockCount };
@@ -1401,12 +1464,12 @@ export function normalizeSynthesizedDocument(raw, { title, icon, theme } = {}) {
     });
   }
 
-  // Repair dangling card-link targetCardId & targetViewId references across all normalized cards
+  // Repair dangling card-link targetCardId & targetViewId references across all normalized cards (including nested blocks)
   const cardViewMap = new Map(cards.map((c) => [c.id, new Set((c.views || []).map((v) => v.id))]));
   for (const card of cards) {
     const ownViews = cardViewMap.get(card.id) || new Set();
     for (const view of card.views || []) {
-      for (const blk of view.blocks || []) {
+      walkBlockList(view.blocks, (blk) => {
         if (blk.props?.targetCardId && !cardViewMap.has(blk.props.targetCardId)) {
           delete blk.props.targetCardId;
           delete blk.props.targetViewId;
@@ -1417,7 +1480,7 @@ export function normalizeSynthesizedDocument(raw, { title, icon, theme } = {}) {
             delete blk.props.targetViewId;
           }
         }
-      }
+      });
     }
   }
 
@@ -1457,11 +1520,15 @@ export function normalizeSynthesizedDocument(raw, { title, icon, theme } = {}) {
         Object.values(e.fields || {}).some((f) => ['textarea', 'currency', 'rating', 'progress', 'tags'].includes(f.type))
       ) ||
       cards.some((c) =>
-        (c.views || []).some((v) =>
-          (v.blocks || []).some((b) =>
-            ['calendar', 'gallery', 'timeline', 'progress-bar', 'poll', 'custom-widget', 'space-embed'].includes(b.type)
-          )
-        )
+        (c.views || []).some((v) => {
+          let foundV4 = false;
+          walkBlockList(v.blocks || [], (b) => {
+            if (['calendar', 'gallery', 'timeline', 'progress-bar', 'poll', 'custom-widget', 'space-embed', 'stack', 'columns', 'section'].includes(b.type)) {
+              foundV4 = true;
+            }
+          });
+          return foundV4;
+        })
       );
     if (usesV4) {
       version = '4.0';
@@ -1495,19 +1562,496 @@ export function normalizeSynthesizedDocument(raw, { title, icon, theme } = {}) {
 
 function attachLlmMeta(target, meta = {}) {
   if (!target || typeof target !== 'object') return target;
+  const metaObj = {
+    provider: meta?.provider ?? null,
+    modelUsed: meta?.modelUsed ?? null,
+    fallbackCount: Number(meta?.fallbackCount ?? 0),
+    repairCount: Number(meta?.repairCount ?? 0),
+    latencyMs: Number(meta?.latencyMs ?? 0),
+    usage: meta?.usage ?? null,
+    ...(meta?.promptChars !== undefined ? { promptChars: Number(meta.promptChars) } : {}),
+    ...(meta?.catalogChars !== undefined ? { catalogChars: Number(meta.catalogChars) } : {}),
+    ...(meta?.outlineChars !== undefined ? { outlineChars: Number(meta.outlineChars) } : {}),
+    ...(meta?.stageALatencyMs !== undefined ? { stageALatencyMs: Number(meta.stageALatencyMs) } : {}),
+    ...(meta?.stageBLatencyMs !== undefined ? { stageBLatencyMs: Number(meta.stageBLatencyMs) } : {}),
+  };
   Object.defineProperty(target, '_llmMeta', {
-    value: {
-      provider: meta?.provider ?? null,
-      modelUsed: meta?.modelUsed ?? null,
-      fallbackCount: Number(meta?.fallbackCount ?? 0),
-      repairCount: Number(meta?.repairCount ?? 0),
-      latencyMs: Number(meta?.latencyMs ?? 0),
-      usage: meta?.usage ?? null,
-    },
+    value: metaObj,
+    enumerable: false,
+    configurable: true,
+  });
+  Object.defineProperty(target, 'meta', {
+    value: metaObj,
     enumerable: false,
     configurable: true,
   });
   return target;
+}
+
+/**
+ * Formats up to 5 active, dual-grant-safe memory facts into a compact <= 800-char
+ * (<= 200-token) context block for builder & starter-row synthesis.
+ */
+export function formatMemoryContextBlock(memoryFacts = []) {
+  if (!Array.isArray(memoryFacts) || memoryFacts.length === 0) return '';
+  const seen = new Set();
+  const lines = [];
+  for (const rawFact of memoryFacts) {
+    const text = String(
+      typeof rawFact === 'string'
+        ? rawFact
+        : rawFact?.summaryText ?? rawFact?.content ?? ''
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    lines.push(`- ${text.slice(0, 140)}`);
+    if (lines.length >= 5) break;
+  }
+  if (lines.length === 0) return '';
+  const block = `USER PREFERENCES & CONTEXT:\n${lines.join('\n')}`;
+  return block.length <= MEMORY_CONTEXT_MAX_CHARS
+    ? block
+    : block.slice(0, MEMORY_CONTEXT_MAX_CHARS);
+}
+
+function hydrateSeedRecordsDeterministic(entities, { prompt = '', memoryFacts = [], existingSeed = null } = {}) {
+  const result = normalizeSeedRecords(existingSeed, entities);
+  const memoryText = formatMemoryContextBlock(memoryFacts).toLowerCase();
+  const promptLower = `${prompt || ''} ${memoryText}`.toLowerCase();
+
+  const isVegetarian = /\b(vegetarian|veggie|plant[- ]based)\b/i.test(memoryText);
+  const isVegan = /\bvegan\b/i.test(memoryText);
+  const isPeanutFree = /\b(peanut[- ]free|no peanuts|allergic to peanuts|nut[- ]free)\b/i.test(memoryText);
+
+  for (const [eid, ent] of Object.entries(entities || {})) {
+    const existingRows = Array.isArray(result[eid]) ? result[eid] : [];
+    const entContext = `${eid} ${ent?.label || ''} ${promptLower}`.toLowerCase();
+    const isFoodDomain = /\b(meal|food|recipe|menu|dinner|lunch|breakfast|diet|grocery|pantry|dish)\b/i.test(entContext);
+
+    if (existingRows.length >= 3 && !(isFoodDomain && (isVegetarian || isVegan || isPeanutFree))) {
+      result[eid] = existingRows.slice(0, 4);
+      continue;
+    }
+
+    const baseRows = buildStarterRowsForEntity(eid, ent);
+    const dietaryMeals = isVegan
+      ? ['Chickpea & Spinach Curry', 'Roasted Veggie Quinoa Bowl', 'Lentil & Tomato Soup', 'Avocado Herb Wrap']
+      : ['Mediterranean Chickpea Bowl', 'Spinach & Paneer Curry', 'Roasted Veggie Quinoa Salad', 'Herb Lentil Soup'];
+    const dietaryNote = [
+      isVegan ? 'Vegan' : isVegetarian ? 'Vegetarian' : null,
+      isPeanutFree ? 'Peanut-free' : null,
+    ]
+      .filter(Boolean)
+      .join(', ');
+
+    const fields = Object.entries(ent?.fields || {});
+    const titleField = fields.find(([, f]) => f.type === 'string' && !Array.isArray(f.options));
+    const noteField = fields.find(([, f]) => f.type === 'textarea' || /note|desc|detail|ingredient/i.test(f.slug || f.label || ''));
+    const tagField = fields.find(([, f]) => f.type === 'tags');
+
+    const hydrated = baseRows.map((row, idx) => {
+      const next = { ...row };
+      if (isFoodDomain && (isVegetarian || isVegan || isPeanutFree)) {
+        if (titleField) next[titleField[0]] = dietaryMeals[idx % dietaryMeals.length];
+        if (noteField && dietaryNote) next[noteField[0]] = `${dietaryNote} starter option`;
+        if (tagField) {
+          next[tagField[0]] = [isVegan ? 'Vegan' : isVegetarian ? 'Vegetarian' : 'Healthy', ...(isPeanutFree ? ['Peanut-free'] : [])];
+        }
+      } else if (titleField && (!next[titleField[0]] || String(next[titleField[0]]).startsWith('Priority Item') || String(next[titleField[0]]).startsWith('Scheduled Step') || String(next[titleField[0]]).startsWith('Completed Milestone'))) {
+        const cleanLabel = String(ent?.label || 'Item').replace(/s$/i, '');
+        const defaultNames = [`${cleanLabel} #1`, `${cleanLabel} #2`, `${cleanLabel} #3`];
+        next[titleField[0]] = defaultNames[idx % defaultNames.length];
+      }
+      return next;
+    });
+
+    result[eid] = hydrated.slice(0, 4);
+  }
+
+  return result;
+}
+
+function buildFastStageASystemPrompt({ prompt, routingHint, memoryFacts = [] }) {
+  const catalog = generatePrunedBlockCatalog(prompt);
+  const memoryBlock = formatMemoryContextBlock(memoryFacts);
+  const parts = [
+    'You are the Space Mango V4.0 Fast Space Architect.',
+    'Output ONLY a compact single-line JSON CompactBlueprint (NO seedRecords, NO markdown fences).',
+    'Design 2-3 cohesive Cards tailored to the user goal (workspace Card + companion/Living Doc Card).',
+    `Routing: ${routingHint}`,
+    'CompactBlueprint JSON:',
+    '- name (2-5 words), subtitle, icon, theme ("cream"|"linen"|"studio"|"mono"|"mango"|"paper"|"forest"|"midnight")',
+    '- docs?: { "doc_<slug>": { title, initialMarkdown } }',
+    '- entities: { "ent_<slug>": { label?, fields: [ ["fld_<slug>", type, required?, optionsOrCurrencyOrFormula?], ... ] } }',
+    '  field types: string|textarea|number|currency|rating|progress|boolean|date|datetime|email|url|tags|image|relation|attachments',
+    '- queries: { "qry_<slug>": { entityId, aggregate: "count"|"sum"|"avg"|"min"|"max", fieldId?, filter? } }',
+    '- cards: [ { id: "crd_<slug>", title, icon?, blocks?: [ [blockType, props, children?], ... ], views?: [ { id, label, kind?, entityId?, docId?, blocks } ] } ]',
+    catalog,
+  ];
+  if (memoryBlock) {
+    parts.push(memoryBlock);
+  }
+  return {
+    systemPrompt: parts.join('\n'),
+    catalogChars: catalog.length,
+  };
+}
+
+function looksLikeCompactBlueprint(parsed) {
+  if (!parsed || typeof parsed !== 'object' || parsed.format) return false;
+  if (!parsed.entities || typeof parsed.entities !== 'object' || !Array.isArray(parsed.cards)) return false;
+  return Object.values(parsed.entities).some((ent) => Array.isArray(ent?.fields));
+}
+
+function validateStageACandidate(parsed, { title, icon, theme, prompt }) {
+  if (!parsed || typeof parsed !== 'object') {
+    return { valid: false, errors: ['Model output was not a valid JSON object.'], doc: null };
+  }
+
+  if (looksLikeCompactBlueprint(parsed)) {
+    const bpCheck = CompactBlueprintSchema.safeParse(parsed);
+    if (!bpCheck.success) {
+      return {
+        valid: false,
+        errors: bpCheck.error.issues.map((i) => `${i.path.join('.') || 'root'}: ${i.message}`),
+        doc: null,
+      };
+    }
+    try {
+      const expanded = expandCompactBlueprint(parsed, prompt || title);
+      if (theme && VALID_THEMES.has(theme)) expanded.theme = theme;
+      if (icon) expanded.icon = icon;
+      return { valid: true, errors: [], doc: expanded };
+    } catch (err) {
+      return {
+        valid: false,
+        errors: String(err?.message || err).split('; ').filter(Boolean),
+        doc: null,
+      };
+    }
+  }
+
+  // SpaceDocumentV3-shaped response: validate strictly BEFORE normalizing/stripping broken refs
+  const slug = String(parsed.name || title || 'space').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 28) || 'space';
+  const candidate = {
+    ...parsed,
+    format: parsed.format || 'space-mango-document',
+    version: VALID_VERSIONS.has(String(parsed.version)) ? String(parsed.version) : '4.0',
+    spaceId: isNonEmptyString(parsed.spaceId) ? parsed.spaceId.trim() : `spc_${slug}`,
+    name: isNonEmptyString(parsed.name) ? parsed.name.trim() : title,
+    icon: isNonEmptyString(parsed.icon) ? parsed.icon.trim() : icon,
+    theme: normalizeThemeValue(parsed.theme, theme),
+    remixable: parsed.remixable !== false,
+    approvalRules: Array.isArray(parsed.approvalRules) ? parsed.approvalRules : [],
+    aiTasks: isPlainObject(parsed.aiTasks) ? parsed.aiTasks : {},
+    queries: isPlainObject(parsed.queries) ? parsed.queries : {},
+    cards: Array.isArray(parsed.cards)
+      ? parsed.cards.map((c, idx) => {
+          if (!isPlainObject(c)) return c;
+          const views = Array.isArray(c.views) ? c.views : [];
+          const defaultViewId =
+            isNonEmptyString(c.defaultViewId)
+              ? c.defaultViewId.trim()
+              : (views[0]?.id || `vw_${idx + 1}`);
+          return {
+            ...c,
+            schemaVersion: Number.isInteger(c.schemaVersion) && c.schemaVersion >= 1 ? c.schemaVersion : 1,
+            permissions: normalizePermissions(c.permissions),
+            social: {
+              reactionsEnabled: c.social?.reactionsEnabled !== false,
+              celebrateMilestones: c.social?.celebrateMilestones !== false,
+            },
+            defaultViewId,
+            views,
+          };
+        })
+      : [],
+  };
+  delete candidate.seedRecords;
+
+  const validation = validateSpaceDocumentV3(candidate);
+  if (!validation.valid) {
+    return { valid: false, errors: validation.errors, doc: null };
+  }
+
+  const normalized = normalizeSynthesizedDocument(parsed, { title, icon, theme });
+  if (!normalized.spaceId) {
+    normalized.spaceId = candidate.spaceId;
+  }
+  return { valid: true, errors: [], doc: normalized };
+}
+
+async function hydrateSeedRecordsWithHydrogen({ doc, prompt, memoryFacts = [], env, geminiClientImpl = null }) {
+  const memoryBlock = formatMemoryContextBlock(memoryFacts);
+  const entitySummaries = Object.entries(doc.entities || {}).map(([eid, ent]) => ({
+    entityId: eid,
+    label: ent.label,
+    fields: Object.fromEntries(
+      Object.entries(ent.fields || {}).map(([fid, f]) => [
+        fid,
+        { type: f.type, label: f.label, ...(f.options ? { options: f.options } : {}) },
+      ])
+    ),
+  }));
+
+  const userPrompt = [
+    `Space: "${doc.name}" (${prompt || doc.name})`,
+    memoryBlock,
+    `Generate 3 realistic starter records per entity as JSON { "seedRecords": { "<entityId>": [ { "<fieldId>": value } ] } }.`,
+    `Entities: ${JSON.stringify(entitySummaries)}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const gemini = await callGeminiTextIfConfigured({
+    messages: [
+      {
+        role: 'system',
+        content: 'Output ONLY valid JSON { "seedRecords": { "<entityId>": [...] } } with 3-4 domain-authentic rows per entity honoring all user preferences.',
+      },
+      { role: 'user', content: userPrompt },
+    ],
+    maxTokens: 900,
+    temperature: 0.3,
+    responseMimeType: 'application/json',
+    thinkingLevel: ThinkingLevel.LOW,
+    env,
+    geminiClientImpl,
+  }).catch(() => null);
+
+  if (!gemini?.text) return null;
+  const parsed = extractJsonFromModelText(gemini.text);
+  return parsed?.seedRecords || (parsed && typeof parsed === 'object' ? parsed : null);
+}
+
+/**
+ * Two-stage fast Space synthesizer:
+ *  - Stage A (ui_compile): Pruned block catalog (<=2.4k chars) + CompactBlueprint/SpaceDocumentV3 + 1-shot Zod repair
+ *  - Stage B (data_hydrate): Parallel domain-authentic starter rows honoring memoryFacts
+ */
+export async function synthesizeSpaceFast({
+  prompt,
+  name = null,
+  icon = null,
+  theme = null,
+  memoryFacts = [],
+  env = process.env,
+  fetchImpl = globalThis.fetch,
+  geminiClientImpl = null,
+  onStageA = null,
+}) {
+  const config = resolveV3LlmConfig(env);
+  const title = deriveTitle(prompt, name);
+  const selectedIcon = icon || selectAppIcon(prompt || title);
+  const routingHint = formatRoutingHintForPrompt(prompt || title);
+  const { systemPrompt, catalogChars } = buildFastStageASystemPrompt({
+    prompt: prompt || title,
+    routingHint,
+    memoryFacts,
+  });
+
+  if (!config.configured && !geminiClientImpl) {
+    const stageAStart = Date.now();
+    const doc = buildNeutralBlankSlate(title, selectedIcon, theme || 'cream', prompt || title);
+    if (!doc.spaceId) {
+      doc.spaceId = `spc_${title.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 24) || 'space'}`;
+    }
+    const stageALatencyMs = Math.max(0, Date.now() - stageAStart);
+    if (typeof onStageA === 'function') {
+      await onStageA(doc);
+    }
+    const stageBStart = Date.now();
+    const seedRecords = hydrateSeedRecordsDeterministic(doc.entities, {
+      prompt: prompt || title,
+      memoryFacts,
+      existingSeed: doc.seedRecords,
+    });
+    doc.seedRecords = seedRecords;
+    const stageBLatencyMs = Math.max(0, Date.now() - stageBStart);
+    return {
+      document: doc,
+      seedRecords,
+      meta: {
+        promptChars: systemPrompt.length,
+        catalogChars,
+        repairCount: 0,
+        stageALatencyMs,
+        stageBLatencyMs,
+        provider: null,
+        modelUsed: null,
+        fallbackCount: 0,
+        latencyMs: stageALatencyMs + stageBLatencyMs,
+        usage: null,
+      },
+    };
+  }
+
+  const syncAttemptTimeoutMs = Math.min(
+    DEFAULT_BUILDER_TIMEOUT_MS,
+    Math.max(8_000, Number(env?.BUILDER_SYNC_TIMEOUT_MS || 35_000) || 35_000)
+  );
+  const totalBudgetMs = Math.max(syncAttemptTimeoutMs + 25_000, Number(env?.BUILDER_TOTAL_TIMEOUT_MS || 65_000) || 65_000);
+  const totalAbortSignal = AbortSignal.timeout(totalBudgetMs);
+
+  const stageAStartedAt = Date.now();
+  let repairCount = 0;
+  let totalFallback = 0;
+  let totalUsage = null;
+  let provider = null;
+  let modelUsed = null;
+  let stageADoc = null;
+  let rawStageASeed = null;
+
+  try {
+    const res = await callOpenRouterWithFallback({
+      kind: 'builder',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        {
+          role: 'user',
+          content: `Synthesize a Space for: "${prompt || title}". Title: "${title}". Icon: "${selectedIcon}".`,
+        },
+      ],
+      temperature: 0.2,
+      maxTokens: 1800,
+      responseFormat: { type: 'json_object' },
+      timeoutMs: syncAttemptTimeoutMs,
+      abortSignal: totalAbortSignal,
+      titleHeader: 'Space Mango Builder',
+      env,
+      fetchImpl,
+      geminiClientImpl,
+    });
+
+    totalFallback = Number(res.fallbackCount || 0);
+    totalUsage = res.usage ?? null;
+    provider = res.provider || null;
+    modelUsed = res.modelUsed || null;
+
+    if (!res.ok) {
+      if (env?.NODE_ENV !== 'test') {
+        console.warn('[builder] synthesizeSpaceDocument LLM failed; falling back to neutral slate:', JSON.stringify(res.attempts || []));
+      }
+      stageADoc = buildNeutralBlankSlate(title, selectedIcon, theme || 'cream', prompt || title);
+    } else {
+      const parsed = extractJsonFromModelText(res.content);
+      rawStageASeed = parsed?.seedRecords || null;
+      const stageACheck = validateStageACandidate(parsed, { title, icon: selectedIcon, theme, prompt: prompt || title });
+
+      if (stageACheck.valid && stageACheck.doc) {
+        stageADoc = stageACheck.doc;
+      } else {
+        // 1-shot targeted Zod error repair (send ONLY validation errors + broken JSON, maxTokens: 1200)
+        repairCount = 1;
+        const repairRes = await callOpenRouterWithFallback({
+          kind: 'builder',
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Repair ONLY the JSON schema/reference errors listed below and output a valid single-line JSON Space document or CompactBlueprint.',
+            },
+            {
+              role: 'user',
+              content: `Validation errors:\n${stageACheck.errors.slice(0, 12).map((e) => `- ${e}`).join('\n')}\n\nBroken JSON:\n${String(res.content || '').slice(0, 4000)}`,
+            },
+          ],
+          temperature: 0.1,
+          maxTokens: 1200,
+          responseFormat: { type: 'json_object' },
+          timeoutMs: syncAttemptTimeoutMs,
+          abortSignal: totalAbortSignal,
+          titleHeader: 'Space Mango Builder Repair',
+          env,
+          fetchImpl,
+          geminiClientImpl,
+        });
+
+        totalFallback += Number(repairRes.fallbackCount || 0);
+        totalUsage = mergeUsageMeta(totalUsage, repairRes.usage);
+        if (repairRes.ok) {
+          modelUsed = repairRes.modelUsed || modelUsed;
+          provider = repairRes.provider || provider;
+          const repairedParsed = extractJsonFromModelText(repairRes.content);
+          if (repairedParsed?.seedRecords && !rawStageASeed) {
+            rawStageASeed = repairedParsed.seedRecords;
+          }
+          const repairedCheck = validateStageACandidate(repairedParsed, {
+            title,
+            icon: selectedIcon,
+            theme,
+            prompt: prompt || title,
+          });
+          if (repairedCheck.valid && repairedCheck.doc) {
+            stageADoc = repairedCheck.doc;
+          } else {
+            stageADoc = normalizeSynthesizedDocument(repairedParsed || parsed, {
+              title,
+              icon: selectedIcon,
+              theme,
+            });
+          }
+        } else {
+          stageADoc = normalizeSynthesizedDocument(parsed, { title, icon: selectedIcon, theme });
+        }
+      }
+    }
+  } catch (err) {
+    if (env?.NODE_ENV !== 'test') {
+      console.warn('[builder] synthesizeSpaceDocument exception; falling back to neutral slate:', err?.message || String(err));
+    }
+    stageADoc = buildNeutralBlankSlate(title, selectedIcon, theme || 'cream', prompt || title);
+  }
+
+  if (!stageADoc.spaceId) {
+    stageADoc.spaceId = `spc_${title.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 24) || 'space'}`;
+  }
+  const stageALatencyMs = Math.max(0, Date.now() - stageAStartedAt);
+
+  if (typeof onStageA === 'function') {
+    await onStageA(stageADoc);
+  }
+
+  // Stage B (data_hydrate): Hydrate 3-4 domain-authentic starter rows honoring memoryFacts
+  const stageBStartedAt = Date.now();
+  let llmSeed = null;
+  if ((config.geminiConfigured || geminiClientImpl) && stageADoc.entities && Object.keys(stageADoc.entities).length > 0) {
+    llmSeed = await hydrateSeedRecordsWithHydrogen({
+      doc: stageADoc,
+      prompt: prompt || title,
+      memoryFacts,
+      env,
+      geminiClientImpl,
+    });
+  }
+  const seedRecords = hydrateSeedRecordsDeterministic(stageADoc.entities, {
+    prompt: prompt || title,
+    memoryFacts,
+    existingSeed: llmSeed || rawStageASeed || stageADoc.seedRecords,
+  });
+  stageADoc.seedRecords = seedRecords;
+  const stageBLatencyMs = Math.max(0, Date.now() - stageBStartedAt);
+
+  return {
+    document: stageADoc,
+    seedRecords,
+    meta: {
+      promptChars: systemPrompt.length,
+      catalogChars,
+      repairCount,
+      stageALatencyMs,
+      stageBLatencyMs,
+      provider,
+      modelUsed,
+      fallbackCount: totalFallback,
+      latencyMs: stageALatencyMs + stageBLatencyMs,
+      usage: totalUsage,
+    },
+  };
 }
 
 export async function synthesizeSpaceDocument({
@@ -1515,115 +2059,24 @@ export async function synthesizeSpaceDocument({
   name = null,
   icon = null,
   theme = null,
+  memoryFacts = [],
   env = process.env,
   fetchImpl = globalThis.fetch,
+  geminiClientImpl = null,
+  onStageA = null,
 }) {
-  const config = resolveV3LlmConfig(env);
-  const title = deriveTitle(prompt, name);
-  const selectedIcon = icon || selectAppIcon(prompt || title);
-
-  if (!config.configured) {
-    return attachLlmMeta(buildNeutralBlankSlate(title, selectedIcon, theme || 'cream', prompt || title), {
-      provider: null,
-      modelUsed: null,
-      fallbackCount: 0,
-      latencyMs: 0,
-      usage: null,
-    });
-  }
-
-  const routingHint = formatRoutingHintForPrompt(prompt || title);
-
-  const systemPrompt = [
-    'You are the Space & Card Builder Sub-Agent for Space Mango V4.0.',
-    'Output ONLY a compact, single-line valid JSON SpaceDocument object (no markdown fences, no commentary, no pretty-printing whitespace).',
-    'Design a rich, delightful multi-card Space with 2 to 3 distinct bespoke Cards tailored strictly to the user goal:',
-    '  - Card 1: Primary multi-view workspace Card (e.g. Overview with metric-row KPIs + fitting visual block like calendar/kanban/chart/gallery/timeline + filter-bar + compact table, plus a Board/Calendar/Chart view and an Add Entry form view).',
-    '  - Card 2: Companion domain Card whenever the goal has a second natural facet (for example a dedicated secondary entity tracker, schedule, budget, checklist, or quick-log card with its own bespoke fields and views).',
-    '  - Card 3 (or Card 2): A dedicated Living Doc Card (kind: "doc", docId: "doc_...") containing a practical ## guide, tips, and - [ ] interactive checklist tailored to the goal.',
-    'Populate 3-4 realistic, domain-authentic editable starter records (`seedRecords`) for each entity so the Space feels immediately alive and useful.',
-    `Routing Guidance: ${routingHint}`,
-    'Schema:',
-    '- format: "space-mango-document", version: "4.0"',
-    '- name (2-5 words), subtitle, headline, theme ("cream" | "linen" | "studio" | "mono" | "mango" | "paper" | "forest" | "midnight"), remixable: true',
-    '- outcomes: 2-3 short strings',
-    '- entities: { "ent_<slug>": { slug, label, fields: { "fld_<slug>": { slug, type, label, required?, options?, currencyCode?, maxRating?, step?, placeholder?, relationTargetEntityId?, relationCardinality? } } } }',
-    '  Supported 15 field types: "string", "textarea", "number", "currency", "rating", "progress", "boolean", "date", "datetime", "email", "url", "tags", "image", "relation", "attachments".',
-    '  Include domain `options` (3-4 statuses/stages/categories) AND fitting `currency`/`number`/`rating`/`progress`/`date` fields so KPIs, charts, calendars, boards, galleries, or timelines shine.',
-    '- docs: { "doc_<slug>": { title, initialMarkdown } } — concise ## sections and - [ ] checklist items.',
-    '- queries: { "qry_<slug>": { entityId, aggregate: "count"|"sum"|"avg"|"min"|"max", fieldId?, filter? } }',
-    '- cards: [ { id, title (2-4 words), subtitle, icon, kind?: "app"|"doc", docId?, defaultViewId, views: [ { id, label, kind: "overview"|"log"|"doc"|"board"|"detail", entityId?, docId?, blocks: [ { id, schemaVersion: 1, type, props, children? } ] } ] } ]',
-    'Block Catalog (generated from @space-mango/spec):',
-    generateBuilderBlockCatalog(),
-    '  Compose bespoke views that genuinely fit the goal (e.g. calendar agenda for recurring schedules/plans, kanban for stages/statuses, chart for totals/breakdowns, dependency-gantt for predecessor dependencies, map for explicit lat/lng coordinates, capture-queue for triage inboxes, spaced-review for flashcards, time-tracker for live sessions, gallery for visual items, timeline for milestones, quick-log + streak-badge for habits, filter-bar above compact table).',
-    '- seedRecords: { "<entId>": [ { "<fldId>": <value>, ... }, ... ] } — 3-4 authentic starter entries per entity.',
-    '- ZERO hardcoded app categories. Every entity, field, card, block, doc, and starter entry must directly fit the user goal.',
-  ].join('\n');
-
-  const syncAttemptTimeoutMs = Math.min(
-    DEFAULT_BUILDER_TIMEOUT_MS,
-    Math.max(8_000, Number(env?.BUILDER_SYNC_TIMEOUT_MS || 35_000) || 35_000),
-  );
-  const totalBudgetMs = Math.max(syncAttemptTimeoutMs + 25_000, Number(env?.BUILDER_TOTAL_TIMEOUT_MS || 65_000) || 65_000);
-  const totalAbortSignal = AbortSignal.timeout(totalBudgetMs);
-
-  try {
-    const res = await callOpenRouterWithFallback({
-      kind: 'builder',
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: `Synthesize a rich multi-card Space for: "${prompt || title}". Title: "${title}". Icon: "${selectedIcon}".` },
-      ],
-      temperature: 0.2,
-      maxTokens: 10000,
-      responseFormat: { type: 'json_object' },
-      timeoutMs: syncAttemptTimeoutMs,
-      abortSignal: totalAbortSignal,
-      titleHeader: 'Space Mango Builder',
-      env,
-      fetchImpl,
-    });
-
-    if (!res.ok) {
-      if (env?.NODE_ENV !== 'test') {
-        console.warn('[builder] synthesizeSpaceDocument LLM failed; falling back to neutral slate:', JSON.stringify(res.attempts || []));
-      }
-      return attachLlmMeta(buildNeutralBlankSlate(title, selectedIcon, theme || 'cream', prompt || title), {
-        provider: null,
-        modelUsed: null,
-        fallbackCount: res.fallbackCount,
-        latencyMs: res.latencyMs,
-        usage: null,
-      });
-    }
-
-    const parsed = extractJsonFromModelText(res.content);
-    if (!parsed) {
-      if (env?.NODE_ENV !== 'test') {
-        console.warn('[builder] synthesizeSpaceDocument could not parse JSON from model:', res.modelUsed);
-      }
-    }
-    const doc = normalizeSynthesizedDocument(parsed, { title, icon: selectedIcon, theme });
-    return attachLlmMeta(doc, {
-      provider: res.provider || null,
-      modelUsed: res.modelUsed,
-      fallbackCount: res.fallbackCount,
-      repairCount: 0,
-      latencyMs: res.latencyMs,
-      usage: res.usage,
-    });
-  } catch (err) {
-    if (env?.NODE_ENV !== 'test') {
-      console.warn('[builder] synthesizeSpaceDocument exception; falling back to neutral slate:', err?.message || String(err));
-    }
-    return attachLlmMeta(buildNeutralBlankSlate(title, selectedIcon, theme || 'cream', prompt || title), {
-      provider: null,
-      modelUsed: null,
-      fallbackCount: 0,
-      latencyMs: 0,
-      usage: null,
-    });
-  }
+  const { document, meta } = await synthesizeSpaceFast({
+    prompt,
+    name,
+    icon,
+    theme,
+    memoryFacts,
+    env,
+    fetchImpl,
+    geminiClientImpl,
+    onStageA,
+  });
+  return attachLlmMeta(document, meta);
 }
 
 function normalizeDiffOps(rawOps) {
@@ -1739,6 +2192,7 @@ export function dryRunDiffOps(docV1, ops) {
 export async function synthesizeAppSpecDiff({
   docV1,
   prompt,
+  memoryFacts = [],
   env = process.env,
   fetchImpl = globalThis.fetch,
 }) {
@@ -1758,21 +2212,19 @@ export async function synthesizeAppSpecDiff({
     );
   }
 
+  const prunedCatalog = generatePrunedBlockCatalog(prompt || '');
+  const memoryBlock = formatMemoryContextBlock(memoryFacts);
+  const outline = docV1 && typeof docV1 === 'object' ? summarizeSpaceOutline(docV1) : '';
+
   const systemPrompt = [
     'You are the Space & Card Builder Sub-Agent for Space Mango V4.0.',
-    'Output ONLY a compact, single-line valid JSON object { "ops": [...] } of additive AppSpecDiffOp objects evolving the Space (no pretty-printing whitespace).',
+    'Output ONLY a compact, single-line valid JSON object { "ops": [...] } of additive AppSpecDiffOp objects evolving the Space.',
     'STRICT INVARIANT: Additive-only for data schemas. ZERO drop_entity, drop_field, drop_doc, or delete_* ops allowed.',
-    'When the user asks to make the Space/app better, improve it, or add more cards/experience:',
-    '  - Enrich the Space into a genuinely multi-card workspace (aim for 2-3 cohesive bespoke Cards total).',
-    '  - Add domain-specific typed fields (add_field: currency, number, rating, progress, date, tags, options) where helpful.',
-    '  - Add meaningful KPI queries (upsert_query) and rich visual blocks (insert_block or upsert_view: metric-row, chart, calendar, kanban, filter-bar, quick-log, gallery, timeline).',
-    '  - Add 1-2 complementary bespoke Cards (add_card) — e.g., a second domain entity tracker/planner card, an insights/schedule card, and/or a dedicated Living Doc guide/checklist card (upsert_doc + add_card with kind: "doc").',
-    '  - Every add_card MUST include id, title (2-4 words), icon, schemaVersion: 1, permissions: { owner: "shape", editor: "shape", member: "use", viewer: "view" }, defaultViewId, and views: [ { id, label, kind, entityId?, docId?, blocks: [...] } ].',
-    '  - Keep all existing entities, fields, and records completely intact.',
+    'Every add_card MUST include id, title (2-4 words), icon, schemaVersion: 1, permissions: { owner: "shape", editor: "shape", member: "use", viewer: "view" }, defaultViewId, and views.',
     'Supported ops: update_meta, add_entity, add_field, update_field_meta, upsert_doc, upsert_query, upsert_action, upsert_approval_rule, remove_approval_rule, upsert_ai_task, add_card, update_card_meta, upsert_view, upsert_custom_widget, insert_block, update_block, move_block, remove_block, reorder_cards.',
     'Supported 15 field types: "string", "textarea", "number", "currency", "rating", "progress", "boolean", "date", "datetime", "email", "url", "tags", "image", "relation", "attachments".',
-    'Block Catalog (generated from @space-mango/spec):',
-    generateBuilderBlockCatalog(),
+    prunedCatalog,
+    ...(memoryBlock ? [memoryBlock] : []),
   ].join('\n');
 
   const diffTimeoutMs = Math.min(
@@ -1785,10 +2237,10 @@ export async function synthesizeAppSpecDiff({
       kind: 'builder',
       messages: [
         { role: 'system', content: systemPrompt },
-        { role: 'user', content: `Base AppSpec:\n${JSON.stringify(docV1, null, 2)}\n\nUser modification request:\n"${prompt}"` },
+        { role: 'user', content: `Base AppSpec Outline:\n${outline}\n\nUser modification request:\n"${prompt}"` },
       ],
       temperature: 0.15,
-      maxTokens: 8000,
+      maxTokens: 3200,
       responseFormat: { type: 'json_object' },
       timeoutMs: diffTimeoutMs,
       titleHeader: 'Space Mango Diff Builder',
@@ -1830,8 +2282,7 @@ export async function synthesizeAppSpecDiff({
               content: [
                 'You are repairing invalid AppSpecDiff ops for Space Mango V4.0.',
                 'Fix ONLY the failing field/path errors listed below and output { "ops": [...] }.',
-                'Block Catalog (generated from @space-mango/spec):',
-                generateBuilderBlockCatalog(),
+                prunedCatalog,
               ].join('\n'),
             },
             {
@@ -1840,7 +2291,7 @@ export async function synthesizeAppSpecDiff({
             },
           ],
           temperature: 0.1,
-          maxTokens: 3200,
+          maxTokens: 2000,
           responseFormat: { type: 'json_object' },
           timeoutMs: diffTimeoutMs,
           titleHeader: 'Space Mango Diff Repair',
@@ -1873,6 +2324,9 @@ export async function synthesizeAppSpecDiff({
       repairCount,
       latencyMs: totalLatency,
       usage: totalUsage,
+      promptChars: systemPrompt.length,
+      catalogChars: prunedCatalog.length,
+      outlineChars: outline.length,
     });
   } catch (err) {
     if (env?.NODE_ENV !== 'test') {
