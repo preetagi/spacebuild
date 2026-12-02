@@ -26,6 +26,7 @@ import { runAiTask } from '../../resources/ai-task-runtime.js';
 import { handleV3ExtensionRoutes } from './router-extensions.js';
 import { createNebulaCoreStore } from '../nebula-core/store.js';
 import { handleNebulaV5Routes } from '../nebula-core/router-nebula-v5.js';
+import { handlePetriRoutes } from '../petri-runtime/router-petri.js';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_TELEMETRY_BATCH = 50;
@@ -438,7 +439,8 @@ export function createV3Router({
     const parsedUrl = url instanceof URL ? url : new URL(req.url || '/', 'http://localhost');
     const pathname = parsedUrl.pathname;
 
-    if (!pathname.startsWith('/api/v3/')) {
+    const isPetriAliasRoute = /^\/spaces\/[^/]+\/(?:stream|command)$/.test(pathname);
+    if (!pathname.startsWith('/api/v3/') && !isPetriAliasRoute) {
       return false;
     }
 
@@ -1447,6 +1449,26 @@ export function createV3Router({
           actor,
           store,
           nebulaStore: activeNebulaCoreStore,
+          matchPath,
+          readJsonBody,
+          sendJson,
+          env,
+        })
+      ) {
+        return true;
+      }
+
+      // Unified Petri Kernel SSE stream & command routes (PK-03)
+      if (
+        await handlePetriRoutes({
+          req,
+          res,
+          method,
+          pathname,
+          url: parsedUrl,
+          actor,
+          store,
+          pool: store?.pool || null,
           matchPath,
           readJsonBody,
           sendJson,
