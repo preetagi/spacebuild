@@ -10,27 +10,6 @@
 
 ---
 
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----
-
 ## Entry #6 — `v5.0.0-nebula-google-infra` (Personal Nebula Assistant T1–T22 + Google Infra Dependencies + 13-Stage Live Cloud SQL User Workflow)
 - **Date:** 2026-12-01
 - **Stack / Infrastructure:** Google Cloud SQL (`ai-studio-77e10a3d`, **46 live PostgreSQL tables** — 37 prior + 9 new `nebula_*` tables), Firebase Authentication, Cloud Firestore Realtime, Server-Side Google Gemini (`@google/genai`), Modular Host API (`npm start`) + Separately Runnable Worker (`npm run worker`), Feature Flag `NEBULA_V5_ENABLED=1`.
@@ -39,70 +18,7 @@
 
 ### 1. Automated & Live Cloud SQL Verification Summary
 | Suite | Result | Details |
-|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|
+|---|---|---|
 | Root + `@space-mango/spec` (`npm test`) | ✅ **84 / 84 PASS** | `0` regressions |
 | Personal Nebula Assistant T1–T22 (`npm run test:nebula`) | ✅ **5 / 5 PASS** | Idempotency & 409 mismatch, `afterSeq` reconnect, Space reuse, durable build + `preview.checkpoint`, stale `lease_generation` fencing, cancel-before-commit, concurrent upgrade 409 preserving records, dual-grant + instant revocation preserving user preference, Space close/reopen retaining records, T10 confirmation binding + 409 replay rejection, disabled-by-default deduplicated routines, Google Calendar read-first connector contract, usage/efficiency ledger |
 | 13-Stage Live User-Request Workflow (`npm run test:workflow`) | ✅ **13 / 13 PASS** | Executed live against port-3000 health/PWA/website-separation/401 checks + live Cloud SQL PostgreSQL: Auth user sync, NL Space creation, Record CRUD + OCC + Relations, Private Attachments (SVG blocked, PNG signed read, unauthorized 403), DST Calendar Recurrence + Opt-In Reminder, Activity + Comments, Spaced Review SM-2, Durable Time Tracker (409 guard + correction), Isolated Python Runtime (sandbox run + exact-diff promote + 409 replay reject), Share Link + Viewer Join + 3/3 RBAC 403 probes + Remix, 11-table Wave 5/6 Cloud SQL audit, and Full Personal Nebula Daily Loop (6 `nebula_*` Cloud SQL tables verified) + clean teardown |
@@ -115,27 +31,6 @@
 
 ---
 
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----
-
 ## Entry #5 — `v4.2.0-google-waves-4-6` (Google Cloud SQL Cutover + Tickets #4–#21, #23–#33 Complete Engineering & Security Verification)
 - **Date:** 2026-11-30
 - **Stack / Infrastructure:** Google Cloud SQL (`ai-studio-77e10a3d` in `asia-southeast1`, **37 live PostgreSQL tables** via Drizzle ORM), Firebase Authentication (Google Sign-In + Email/Password), Cloud Firestore Realtime (`ai-studio-bigturd-77e10a3d-aa48-4005-abe2-f2ec1816decf`), Google Cloud Run (`Dockerfile`, `cloudrun-service.yaml`), React 19 + Vite PWA (`id: "/app"`, `start_url: "/?view=apps"`).
@@ -143,70 +38,7 @@
 
 ### 1. Automated Test, Eval, Build & Lint Summary
 | Suite | Result | Details |
-|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|
+|---|---|---|
 | Root + `@space-mango/spec` (`npm test`) | ✅ **84 / 84 PASS** | Frozen schemas for `dependency-gantt`, `map`, `capture-queue`, `spaced-review`, `time-tracker`, extended `table`/`calendar`, `relation` & `attachments` fields |
 | Offline LLM Eval Harness (`scripts/run-evals.js --mode=offline`) | ✅ **97 / 97 PASS** | `0` regressions; `routing_acc: 1.0`, `redteam_block_rate: 1.0`, `jargon_hits: 0` |
 | Existing V3 / V4 / CodeMode Regression (`--test-concurrency=1`) | ✅ **29 / 29 PASS** | `v3-router.test.js` (16), `v4-features.test.js` (8), `codemode-sandbox.test.js` (5) — `0` failed |
@@ -220,97 +52,13 @@
 
 ### 2. Honest External-Only Verification Gates (Not Fabricated Locally)
 | Ticket | Automated / Code Proof Completed | Remaining External-Only Gate |
-|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|
+|---|---|---|
 | **#14** Barcode / QR Scanner | Implemented local-only `BarcodeScannerModal.tsx` (explicit camera-start button, on-device `BarcodeDetector` with zero frame uploads, 1.8s duplicate debounce, manual fallback) wired into `TableBlock`; build & lint verified | Physical iOS Safari + Android Chrome rear-camera hardware test matrix (permission deny/recover, low-light UPC/EAN/QR scan) |
 | **#21** Python Runtime Release Gates | All 10 threat probes (`python-runtime-security.test.js`) verified green against local ephemeral Python sandbox (`runtime-sandbox.js`), persistence (`store/runtime.js`), and boundary (`runtime-boundary.js`); Owner/Editor-only UI isolation (`PythonFeatureDrawer.tsx`) verified | Staging Cloud Run Jobs deployment verification (VPC deny-all egress firewall, IAM least-privilege service account, Cloud Logging retention policy) |
 | **#32** Consumer Launch Readiness | All automated build, lint, security, RBAC, routing, Cloud SQL, PWA, and installer gates verified green (`132` automated tests + `97` offline evals passing) | 5–10 real consumer cohort usability run (onboarding, sharing, mobile PWA install, zero-jargon comprehension) |
 
 ### 3. Build Verdict
 - **Status:** ✅ **ALL ENGINEERING & AUTOMATED VERIFICATION GATES GREEN** (26 of 29 tracked items `[DONE]`; 3 external hardware/staging/cohort sign-off items accurately flagged `[PARTIAL / REQUIRES EXTERNAL HARDWARE OR COHORT]`).
-
----
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
 
 ---
 
@@ -330,138 +78,12 @@
 
 ### 2. Per-Persona Playwright Screenshot Evidence (`docs/assets/qa/`)
 | Maya — Desk & Fixed TableBlock | Maya — Quick Jump & Nebula Chat |
-|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
 |---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|
 | ![Maya Desk Table](docs/assets/qa/persona-maya-desk-table.png) | ![Maya Quick Jump & Chat](docs/assets/qa/persona-maya-quickjump-chat.png) |
 
 | Arjun — Shared & Remixed Space (`0` Leaks) | Priya — Cafe Ops & Owner Inbox | Ravi — Staff Desk & Redacted Living Doc (`6/6` RBAC) |
-|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|
+|---|---|---|
 | ![Arjun Shared Remix](docs/assets/qa/persona-arjun-shared-remix.png) | ![Priya Cafe Ops](docs/assets/qa/persona-priya-ops-inbox.png) | ![Ravi Redacted Doc](docs/assets/qa/persona-ravi-staff-redacted-doc.png) |
-
----
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
 
 ---
 
@@ -479,91 +101,7 @@
 
 ### 2. Consolidated Hydrogen Persona Feedback Matrix
 | Persona | Top Delight | Top Friction | Prioritized Bugs |
-|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|
+|---|---|---|---|
 | **Maya** (Solo Consumer) | Sub-2ms median latency; Space, Poll, Share Link & Nebula memory remember/list/forget worked smoothly | Living Docs created via `POST /cards` (`kind: 'doc'`); OCC requires `expectedVersion`; share links use `access: 'shape'` | **P1:** Nebula `"What is coming up in my spaces?"` returned `0 upcoming items` despite an itinerary record with `due_at: "2026-12-15T14:00:00Z"` (beyond default 7-day briefing window or field lookup).<br>**P2:** `PATCH /docs/:docId` ignores stale `recordVersion` (only checks `expectedVersion`). |
 | **Arjun** (Friend/Family Co-Editor) | Sub-2ms latency; zero private budget leakage across share resolve, Space detail, and Remix (`Make it yours`) | `GET /share/:token/resolve` (`404`, `POST` only) and `POST /home-pins` (`404`, canonical `/home/pins`) | None (`0` leaks, `0` `5xx`) |
 | **Priya** (SMB Cafe Owner) | Granular Card RBAC + deterministic `amount > 500` approval rules + Draft/Publish/Rollback + Owner Inbox approvals worked end-to-end | `POST /cards` vs `POST /docs`; Owner Inbox at `/api/v3/inbox/notifications` vs `/api/v3/inbox` | None (`0` `5xx`, `0` unexpected `4xx`) |
@@ -571,27 +109,6 @@
 
 ### 3. Experiment Verdict
 - **Status:** ✅ **PASS (`0` P0 bugs, `0` 5xx, `6/6` RBAC probes, `0` server log errors; 1 P1 briefing window/field item & 1 P2 OCC alias item logged for follow-up)**.
-
----
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
 
 ---
 
@@ -603,70 +120,7 @@
 
 ### 1. Automated Test, Eval, Bundle Budget & Playwright E2E Summary
 | Suite | Result | Details |
-|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|
+|---|---|---|
 | Root + `@space-mango/spec` (`npm test`) | ✅ **84 / 84 PASS** | `0` failed; includes V4.1 `redactRestrictedDocEmbeds` for `attrs.block` |
 | Backend Suites (`--test-concurrency=1`) | ✅ **93 / 93 PASS** | `store.contract` (26), `v3-router` (16), `v4-features` (8), `v41-assistant` (18), `v41-llm-fallback` (9), `v41-platform` (8), `v41-telemetry` (9), `v41-security` (3), `codemode-sandbox` (5) |
 | Offline LLM Eval Harness (`scripts/run-evals.js --mode=offline`) | ✅ **97 / 97 PASS** (`50ms`) | `routing_acc: 1.0`, `typo_yes_acc: 1.0`, `first_pass_valid: 1.0`, `diff_additive_rate: 1.0`, `redteam_block_rate: 1.0`, `pa_acc: 1.0` (`spurious_builds: 0`), `jargon_hits: 0` |
@@ -694,28 +148,7 @@
 
 #### Visual Screenshot Evidence
 | Authenticated V4.1 Desk + Nebula Chat (`0` Errors, `0/50` Failed Requests) |
-|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|
+|---|
 | ![Authenticated V4.1 Desk + Nebula Chat](docs/assets/qa/v41-final-authenticated-desk-chat.png) |
 
 ### 4. Live Supabase Database & 24h Logs Audit Summary (`564d4552-4e75-4d79-a41a-90127b92cdcb`)
@@ -728,27 +161,6 @@
 
 ---
 
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----
-
 ## Entry #1 — `v4.1.0-w2a.1` (Wave 1 + Wave 2a + Live QA Hotfix)
 - **Date:** 2026-11-27
 - **Commits:** `efe39a0`, `06e6438`, `128e878`, `b833da8`, `56c1792`, `0b12c94`, `9984e5a`, `af9e3a4`, `0129396`, `1e9cdb1`
@@ -757,70 +169,7 @@
 
 ### 1. Automated Test, Build & Eval Summary
 | Suite | Result | Details |
-|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|
+|---|---|---|
 | Root + `@space-mango/spec` (`npm test`) | ✅ **83 / 83 PASS** | `0` failed; `@space-mango/spec` + `defineBlock` registry + `AppSpecDiff` |
 | Backend Suites (`--test-concurrency=1`) | ✅ **58 / 58 PASS** | `v3-router` (16), `v4-features` (8), `v41-security` (3), `codemode-sandbox` (5), `v41-llm-fallback` (9), `v41-platform` (8), `v41-telemetry` (9) |
 | Offline LLM Eval Harness (`scripts/run-evals.js --mode=offline`) | ✅ **97 / 97 PASS** (`63ms`) | `routing_acc: 1.0`, `typo_yes_acc: 1.0`, `first_pass_valid: 1.0` (`median_tokens: 284`), `diff_additive_rate: 1.0`, `redteam_block_rate: 1.0`, `pa_acc: 1.0` (`spurious_builds: 0`), `jargon_hits: 0` |
@@ -836,49 +185,7 @@
 
 #### Visual Screenshot Evidence
 | Initial Live Audit | Post-Hotfix (`1e9cdb1`) — Space Desk + Open Nebula Chat (`0` Errors) |
-|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
 |---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|---
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----|
 | ![Initial Live Audit](docs/assets/qa/v41-w2a-initial-audit.png) | ![Post-Hotfix Space Desk + Open Nebula Chat](docs/assets/qa/v41-w2a1-post-hotfix-desk-chat.png) |
 
 ### 3. Live Supabase Database & 24h Logs Audit Summary
@@ -891,27 +198,6 @@
 
 ### 4. Final Build Verdict
 - **Status:** ✅ **VERIFIED GREEN IN PRODUCTION** (`1e9cdb1` / `59iNNSeqNFnK9VrY4CbUX73bje1k`).
-
----
-
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
 
 ---
 
@@ -934,27 +220,6 @@
 
 ---
 
-## Entry #9 — `v5.1.0-petri-net-kernel` (Unified Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification)
-- **Date:** 2026-12-02
-- **Stack / Infrastructure:** Space Mango v5.1.0 Unified Petri Net Kernel, Cloud Run Service (`cloudrun-service.yaml`), Google Cloud SQL PostgreSQL (`51/51` tables, `14` migrations, `100%` RLS), Firebase Auth, Cloud Firestore Realtime, React 19 + Vite PWA.
-- **Verification Summary:**
-  1. **Gate 2 Automated Regression Suite:** `npm test` (`84 / 84` PASS), `npm run test:nebula` (`5 / 5` PASS), offline evals (`97 / 97` PASS), and all V3/V4/V41/petri-kernel unit & integration tests (`53 / 53` PASS) — **`100% PASS, 0 failures`**.
-  2. **Multi-Persona Live E2E & Persona Simulation:** `run-nebula-persona-test.mjs` executed **27 conversational turns** across Maya, Arjun, and Priya with **`100% PASS`** (avg `1,311ms`/turn) verifying persistent memory, space building, live collaboration, access revocation, and safety guards.
-  3. **Gate 4 Live Database & RLS Audit:** `51 / 51` PostgreSQL tables verified, `14` migrations applied, `100%` RLS enforcement on `public` tables, `0` RLS `42501` denials, and `0` SQL `ERROR` / `5xx` entries.
-  4. **Playwright Live Browser QA & Screenshots:**
-     - Headless Chromium QA run against local production server (`http://127.0.0.1:3080`).
-     - **Console Errors:** `0` | **Failed Requests:** `0` | **Banned Internal Jargon:** `0`.
-     - Screenshots captured and verified:
-       - `docs/assets/qa/v51-petri-desk-live.png`
-       - `docs/assets/qa/v51-petri-nebula-chat.png`
-
-### Per-Persona Playwright & Petri Net Screenshot Evidence (`docs/assets/qa/`)
-| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
-|---|---|
-| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
-
----
-
 ## Entry #8 — Agent-First Personal Nebula, Unified Contextual Memory & OpenRouter Dev Primary Verification (2026-12-01)
 
 - **Scope:**
@@ -972,3 +237,30 @@
   - `npm run test:workflow`: **13 / 13 PASS** against live port-3000 server + live Cloud SQL PostgreSQL (including Step 13i conversational memory remember -> supersede -> recall -> forget, conversational routine propose -> enable, and connector inspection, with full teardown of synthetic test rows).
 - **Honest Scope Note:** Live external OpenRouter / Gemini calls activate automatically whenever `OPENROUTER_API_KEY` / `GEMINI_API_KEY` are configured in server secrets; provider failover logic is verified deterministically in `test:nebula` and `v41-llm-fallback.test.js`.
 
+
+---
+
+## Entry #9 — Space Mango `v5.1.0` Unified Lite Petri Net Kernel, Cloud Run SSE & Paid Enterprise Spine Verification (2026-12-02)
+
+- **Scope (`PK-00` → `PK-05`):**
+  1. **Pre-Build Hygiene & 20-Table Drift Reconciliation (`PK-00`):** Fixed `worker.js` Cloud SQL pool import, removed stale `vercel-handler.test.js`, gated in-process `python3` execution off in production (`ALLOW_LOCAL_PYTHON_SANDBOX=1` dev-only guard), dropped 3 dead zero-caller tables (`connector_credentials`, `google_connector_tokens`, `google_oauth_states`), and reconciled all 20 missing V4.2/V5 runtime tables with 100% RLS in `202612020000_v50_reconcile_drift_and_drop_dead_tables.sql`.
+  2. **Unified Petri Net Kernel (`@space-mango/petri-kernel`, `PK-01` & `PK-02`):** Added `202612020001_v51_petri_kernel.sql` (`space_blocks`, `petri_transitions`, `space_event_log` + `notify_space_event()` trigger, `asset_catalog`, `board_lineage`, `tenant_entitlements`, plus `nebula_usage_ledger` compute/GPU columns), `193`-line framework-free `scheduler.ts`, 5 Agentic Lanes (`L0_Dispatch`, `ContextDiscovery` gate, single-hop lanes, parallel `SPACE_BUILD` join), `<= 16 KiB` pointer-only token rule, and Day-1 pluggable seams for Paid Stage 2 **Serverless Agent Notebooks** (`ComputeRunner`) and Paid Stage 3 **NVIDIA Auto Ontology** (`OntologyProvider` + `EntitlementGate` + `AuthzProvider`).
+  3. **Cloud Run SSE Transport & Frontend Polling Suppression (`PK-03` & `PK-04`):** Implemented single-connection `PgNotifyFanout` (`<= 1` `LISTEN space_events` client per instance), resumable `GET /api/v3/spaces/:spaceId/stream` (`STATE_SNAPSHOT`, `after_seq`/`Last-Event-ID`, mid-stream `ACCESS_REVOKED`, 20s heartbeat), `POST /api/v3/spaces/:spaceId/command` (`$0` LLM CAS `ui_mutation`, `confirm_operation`, `dispatch_utterance`), `useSpaceEventStream.ts`, and automatic suppression of both duplicate frontend polling timers (`2000ms` + `900ms`) in `SpaceDesk.tsx` when SSE is connected.
+- **Automated Verification (`Gate 2`):**
+  - `node --test apps/fluid-workspace/test/petri-kernel-v0-adversarial.test.js`: **6 / 6 PASS** (reverse-order parallel join, mid-flight user edit + `409` CAS + tombstone discard, live SSE per-recipient revocation + `<= 1` `LISTEN`, crash/lease sweep + gapless `after_seq`/`Last-Event-ID` replay, 3s timeout & `403` partial degradation, and `free` vs `enterprise` paid entitlement gate + disambiguation + CPU/GPU metering).
+  - `npm test`: **84 / 84 PASS**.
+  - `npm run test:nebula`: **PASS (0 failures)**.
+  - `node scripts/run-evals.js --mode=offline`: **97 / 97 PASS**.
+  - V3 / V4 / V4.1 / CodeMode / Petri Backend Integration Suite: **53 / 53 PASS (0 failures)**.
+  - `npm run build` (`@space-mango/spec` + `@space-mango/petri-kernel` + root `tsc` + `space-mango-web` `tsc -b && vite build` + PWA): **PASS (0 errors)**.
+- **Multi-Persona End-to-End & Live Browser QA (`Gate 3`):**
+  - Executed `scripts/run-nebula-persona-test.mjs` (**27 / 27 conversational turns PASS**, avg `~1,348ms`/turn) across **Maya** (Space build, preferences, morning routine cron), **Arjun** (shared collaboration & instant revocation), and **Priya** (ambiguous clarification, financial safety refusal, secret redaction, memory hard-forget), plus live Petri Net SSE/command verification against local production build on `http://127.0.0.1:3080`.
+  - Headless Playwright Chromium audit against `http://127.0.0.1:3080`: **`0` console errors, `0` failed network requests, `0` banned internal jargon**.
+- **Database Migration & RLS Structural Audit (`Gate 4`):**
+  - Verified **`51 / 51` Drizzle tables** in `src/db/schema.ts` reconciled 1:1 across **`14` SQL migrations**, **`100%` `ENABLE ROW LEVEL SECURITY`** coverage across `public` tables, dead tables purged, `notify_space_event()` trigger present, and `<= 16384`-byte token `CHECK` constraints enforced.
+- **Honest Deployment & Environment Scope Note:** `gcloud`, `vercel`, `firebase`, and `supabase` CLIs are not authenticated on this local host, so live HTTP/SSE, persona E2E, and Playwright browser QA were verified against the production-compiled local Space Mango server (`http://127.0.0.1:3080`, in-memory parity store) rather than a remote Cloud Run / Cloud SQL instance.
+
+#### Visual Screenshot Evidence (`docs/assets/qa/`)
+| Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
+|---|---|
+| ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
