@@ -264,3 +264,26 @@
 | Petri Desk Live View (`v51-petri-desk-live.png`) | Nebula Chat & Assistant (`v51-petri-nebula-chat.png`) |
 |---|---|
 | ![Petri Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula Chat](docs/assets/qa/v51-petri-nebula-chat.png) |
+
+
+---
+
+## Entry #10 — Authenticated Space Desk, Nebula Chat & Pop-out Visual QA Re-Verification (`v5.1.0`)
+
+- **Date:** 2026-12-02
+- **Target:** Local Production-Compiled Space Mango (`http://127.0.0.1:3080`, `FLUID_DISABLE_FIREBASE_AUTH=1`, headless Chromium `1440×900` via Playwright)
+- **Root Cause of Prior Entry #9 Duplicate Screenshots:**
+  - `apps/space-mango-web/src/auth/AuthGate.tsx` intentionally renders `MarketingHome` at `/` unless the route is `/app` (or `/popout/:spaceId/:cardId`) and `/api/auth/config` returns `{ provider: "local" }` under `FLUID_DISABLE_FIREBASE_AUTH=1`. The earlier capture navigated to `/` with Firebase Auth active, producing two identical screenshots of the marketing entry page instead of the authenticated `SpaceDesk`.
+- **Live Gate 3 Hotfix Uncovered & Applied (`apps/space-mango-web/src/features/v3-desk/desk/useNebulaV5Runtime.ts`, Principal Architect `APPROVED`):**
+  - **Infinite Polling Storm (`1,152` `GET /api/v3/nebula/requests` calls in `4s`):** `SpaceDesk.tsx` passes an inline `onSpaceChanged` callback to `useNebulaV5Runtime`, which was listed in `pollRequestUntilDone`'s `useCallback` dependencies and in turn listed in the initial-load `useEffect` dependencies, re-triggering `setRequests` → re-render → `useEffect` in a ~288 req/s loop.
+  - **Fix:** Stabilized `onSpaceChanged` via `onSpaceChangedRef` (`useRef`) in `useNebulaV5Runtime.ts`, rebuilt `apps/space-mango-web` (`tsc -b && vite build`, `0` errors), verified `npm test` (**84 / 84 PASS**), and re-verified **`0` polling calls** (`spaceGets: 0`, `requestGets: 0`) during a 4-second idle window over live SSE.
+
+### 1. Live Authenticated Browser & SSE Verification (`1440×900`)
+- **Space & Live State Created (`usr_local`):** `Q4 Product & Budget Studio` (`spc_8fbe766ad087`) with 2 open Cards (`Q4 Budget & Expenses`, `Launch Milestones & Checklist`), 2 minimized Living Tiles (`Vendor Contracts`, `Weekly Spend Pulse`), 5 Expense rows, 3 Milestone rows, a live `POST /api/v3/spaces/:spaceId/command` `ui_mutation` (`eventSeq: 2`), and 3 completed plain-English Nebula V5 conversation cards (`/api/v3/nebula/requests`).
+- **SSE & Polling Suppression:** `GET /api/v3/spaces/spc_8fbe766ad087/stream` connected with HTTP `200` (`text/event-stream; charset=utf-8`); `0` `GET /api/v3/spaces/:spaceId` and `0` `GET /api/v3/nebula/requests` polling calls observed over the 4s idle window.
+- **Health & Zero-Jargon Assertions:** **`0`** `console.error`s, **`0`** `pageerror`s, **`0`** HTTP `>= 400` responses, **`0`** banned internal jargon hits (`AppSpec`, `Petri`, `tombstone`, `OpenUI`, `Code Mode`, `ReBAC`, `Graphiti`, `RLS`) across all 3 views.
+
+### 2. Visually Inspected Screenshot Evidence (`docs/assets/qa/`)
+| Authenticated Space Desk + Living Tiles (`v51-petri-desk-live.png`) | Open Nebula V5 Chat + Desk Cards (`v51-petri-nebula-chat.png`) | Standalone Pop-out Card (`v51-petri-popout-card.png`) |
+|---|---|---|
+| ![Authenticated Space Desk Live](docs/assets/qa/v51-petri-desk-live.png) | ![Nebula V5 Chat & Desk](docs/assets/qa/v51-petri-nebula-chat.png) | ![Pop-out Card View](docs/assets/qa/v51-petri-popout-card.png) |

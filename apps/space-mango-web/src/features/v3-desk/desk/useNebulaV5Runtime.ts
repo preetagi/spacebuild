@@ -78,6 +78,11 @@ export function useNebulaV5Runtime({
   const latestSeqRef = useRef<number>(0)
   const pollTimerRef = useRef<number | null>(null)
   const pollingEnabledRef = useRef<boolean>(pollingEnabled)
+  const onSpaceChangedRef = useRef(onSpaceChanged)
+
+  useEffect(() => {
+    onSpaceChangedRef.current = onSpaceChanged
+  }, [onSpaceChanged])
 
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current !== null) {
@@ -140,7 +145,7 @@ export function useNebulaV5Runtime({
               snap.request.result?.spaceId ||
               snap.request.spaceId
             if (targetSpaceId && (snap.request.intent === "build" || snap.request.intent === "edit" || snap.request.intent === "operate")) {
-              await onSpaceChanged?.(targetSpaceId)
+              await onSpaceChangedRef.current?.(targetSpaceId)
             }
           }
           return
@@ -154,7 +159,7 @@ export function useNebulaV5Runtime({
         stopPolling()
       }
     },
-    [onSpaceChanged, persistActiveReqId, reqOpts, stopPolling, upsertRequestInList],
+    [persistActiveReqId, reqOpts, stopPolling, upsertRequestInList],
   )
 
   const refreshControls = useCallback(async () => {
@@ -262,7 +267,7 @@ export function useNebulaV5Runtime({
               changedSpaceId &&
               (res.request.intent === "build" || res.request.intent === "edit" || res.request.intent === "operate")
             ) {
-              await onSpaceChanged?.(changedSpaceId)
+              await onSpaceChangedRef.current?.(changedSpaceId)
             }
             if (res.request.result?.agentCard) {
               void refreshControls()
@@ -279,7 +284,6 @@ export function useNebulaV5Runtime({
     },
     [
       onError,
-      onSpaceChanged,
       persistActiveReqId,
       pollRequestUntilDone,
       refreshControls,
@@ -508,7 +512,7 @@ export function useNebulaV5Runtime({
       setSpaceLifecycleBusy(true)
       try {
         await closeSpacePreserveData(spaceId, reqOpts())
-        await onSpaceChanged?.(null)
+        await onSpaceChangedRef.current?.(null)
         onNotice?.("Space closed. All records and personal memories were kept safely.")
       } catch (err) {
         onError?.(err instanceof Error ? err.message : "Could not close Space.")
@@ -516,7 +520,7 @@ export function useNebulaV5Runtime({
         setSpaceLifecycleBusy(false)
       }
     },
-    [onError, onNotice, onSpaceChanged, reqOpts],
+    [onError, onNotice, reqOpts],
   )
 
   const reopenSpace = useCallback(
@@ -524,7 +528,7 @@ export function useNebulaV5Runtime({
       setSpaceLifecycleBusy(true)
       try {
         await reopenClosedSpace(spaceId, reqOpts())
-        await onSpaceChanged?.(spaceId)
+        await onSpaceChangedRef.current?.(spaceId)
         onNotice?.("Space reopened.")
       } catch (err) {
         onError?.(err instanceof Error ? err.message : "Could not reopen Space.")
@@ -532,7 +536,7 @@ export function useNebulaV5Runtime({
         setSpaceLifecycleBusy(false)
       }
     },
-    [onError, onNotice, onSpaceChanged, reqOpts],
+    [onError, onNotice, reqOpts],
   )
 
   const pendingConfirmations = useMemo(
