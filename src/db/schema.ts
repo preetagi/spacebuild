@@ -1520,6 +1520,9 @@ export const assetCatalog = pgTable(
     definitionJson: jsonb("definition_json").notNull().default({}),
     definitionHash: text("definition_hash").notNull(),
     providerSource: text("provider_source").notNull().default("catalog"),
+    certificationStatus: text("certification_status").notNull().default("validated"),
+    synonymsJson: jsonb("synonyms_json").notNull().default([]),
+    profileJson: jsonb("profile_json"),
     rebacScopeJson: jsonb("rebac_scope_json").notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -1538,8 +1541,25 @@ export const assetCatalog = pgTable(
       "asset_catalog_provider_source_check",
       sql`${table.providerSource} IN ('catalog', 'nvidia_auto_ontology')`
     ),
+    check("asset_catalog_certification_status_check", sql`${table.certificationStatus} IN ('draft', 'validated', 'certified')`),
   ]
 );
+
+export const ontologyLinks = pgTable("ontology_links", {
+  linkId: text("link_id").primaryKey(), tenantId: text("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }),
+  fromSpaceId: text("from_space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }), fromEntityId: text("from_entity_id").notNull(), fromFieldId: text("from_field_id").notNull(),
+  toSpaceId: text("to_space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }), toEntityId: text("to_entity_id").notNull(), toFieldId: text("to_field_id").notNull(),
+  relationName: text("relation_name").notNull(), confidence: numeric("confidence").notNull(), certificationStatus: text("certification_status").notNull().default("validated"), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [index("ontology_links_tenant_from_idx").on(table.tenantId, table.fromSpaceId, table.fromEntityId), index("ontology_links_tenant_to_idx").on(table.tenantId, table.toSpaceId, table.toEntityId), check("ontology_links_status_check", sql`${table.certificationStatus} IN ('draft','validated','certified')`)]);
+
+export const ontologyActions = pgTable("ontology_actions", {
+  actionId: text("action_id").primaryKey(), tenantId: text("tenant_id").notNull().references(() => tenants.id, { onDelete: "cascade" }), spaceId: text("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
+  targetConcept: text("target_concept").notNull(), actionKey: text("action_key").notNull(), specActionId: text("spec_action_id").notNull(), requiresConfirmation: boolean("requires_confirmation").notNull().default(false), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [index("ontology_actions_tenant_space_idx").on(table.tenantId, table.spaceId, table.targetConcept)]);
+
+export const schemaMigrations = pgTable("schema_migrations", {
+  version: text("version").primaryKey(), filename: text("filename").notNull(), sha256: text("sha256").notNull(), appliedAt: timestamp("applied_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 export const boardLineage = pgTable(
   "board_lineage",
