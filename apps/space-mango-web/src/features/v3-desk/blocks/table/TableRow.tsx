@@ -3,7 +3,12 @@ import type { SpaceEntityDefinition as EntitySpec } from "@space-mango/spec"
 import type { SpaceRecord } from "../../desk/ui-types"
 import { RichFieldInput } from "../shared/FieldInputs"
 import { RecordCellDisplay } from "../shared/RecordCellDisplay"
-import { formatCellValue, memberInitials, statusToneClass } from "../shared/formatters"
+import {
+  formatCellValue,
+  memberInitials,
+  resolveRecordFieldValue,
+  statusToneClass,
+} from "../shared/formatters"
 import type { BlockRendererProps } from "../shared/types"
 
 type TableRowProps = {
@@ -72,7 +77,22 @@ export function TableRow({
       {fieldIds.map((fid, idx) => {
         const field = entity.fields[fid]
         if (!field) return null
+        const isFormulaField = Boolean(field.formula)
         if (isEditing) {
+          if (isFormulaField) {
+            const previewValue = resolveRecordFieldValue(
+              { values: { ...record.values, ...editDraft } },
+              fid,
+              entity,
+            )
+            return (
+              <td key={fid}>
+                <span className="text-xs font-medium text-[#53627A]" title="Computed formula field">
+                  {formatCellValue(previewValue, field)}
+                </span>
+              </td>
+            )
+          }
           return (
             <td key={fid}>
               <RichFieldInput
@@ -88,8 +108,10 @@ export function TableRow({
           )
         }
 
+        const resolvedValue = resolveRecordFieldValue(record, fid, entity)
+
         if (idx === 0 && (detailViewId || allowRowDetail)) {
-          const formatted = formatCellValue(record.values[fid], field)
+          const formatted = formatCellValue(resolvedValue, field)
           return (
             <td key={fid}>
               <button
@@ -105,13 +127,13 @@ export function TableRow({
         }
 
         if (field.options && field.options.length > 0 && field.type !== "tags") {
-          const formatted = formatCellValue(record.values[fid], field)
+          const formatted = formatCellValue(resolvedValue, field)
           const opts = field.options
-          const curIdx = opts.indexOf(String(record.values[fid] ?? ""))
+          const curIdx = opts.indexOf(String(resolvedValue ?? ""))
           const nextOpt = opts[(curIdx + 1) % opts.length]
           return (
             <td key={fid}>
-              {allowEdit ? (
+              {allowEdit && !isFormulaField ? (
                 <button
                   type="button"
                   className={`v3-status-pill ${statusToneClass(formatted)}`}
@@ -137,9 +159,9 @@ export function TableRow({
         return (
           <td key={fid}>
             <RecordCellDisplay
-              value={record.values[fid]}
+              value={resolvedValue}
               field={field}
-              writable={allowEdit}
+              writable={allowEdit && !isFormulaField}
               onQuickUpdate={(nextVal) =>
                 void onUpdateRecord(entityId, record.id, {
                   [fid]: nextVal,

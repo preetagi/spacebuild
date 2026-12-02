@@ -8,10 +8,17 @@ import {
   useLegacyTable,
   type LegacyColumnDef,
 } from "@tanstack/react-table/legacy"
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, List, QrCode, Search, Table2 } from "lucide-react"
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, List, Plus, QrCode, Search, Table2 } from "lucide-react"
 import type { SpaceBlockFor } from "@space-mango/spec"
 import type { SpaceRecord } from "../../desk/ui-types"
-import { applyViewFilter, canWriteAccess } from "../shared/formatters"
+import { RichFieldInput } from "../shared/FieldInputs"
+import {
+  applyRequiredRecordDefaults,
+  applyViewFilter,
+  canWriteAccess,
+  formatCellValue,
+  resolveRecordFieldValue,
+} from "../shared/formatters"
 import type { BlockComponentProps } from "../shared/types"
 import { BarcodeScannerModal } from "../shared/BarcodeScannerModal"
 import { TableRow } from "./TableRow"
@@ -23,11 +30,14 @@ export default function TableBlock({
   effectiveReadOnly,
   recordsByEntity,
   resolvedViewFilter,
+  onCreateRecord,
   onUpdateRecord,
   onDeleteRecord,
   onOpenDetailView,
   openRowDetail,
   onExportCsv,
+  onRecordCreated,
+  onOpenAddRecord,
 }: BlockComponentProps<SpaceBlockFor<"table">>) {
   const entity = document.entities[block.props.entityId]
   const rawRecords = useMemo(() => {
@@ -48,6 +58,9 @@ export default function TableBlock({
   )
   const [listMode, setListMode] = useState(false)
   const [scannerOpen, setScannerOpen] = useState(false)
+  const [addingInline, setAddingInline] = useState(false)
+  const [addDraft, setAddDraft] = useState<Record<string, unknown>>({})
+  const [savingInline, setSavingInline] = useState(false)
   const mobileFallbackEnabled = block.props.mobileListFallback !== false
 
   const pageSize = block.props.pageSize ?? 25
@@ -73,7 +86,7 @@ export default function TableBlock({
       return {
         id: fid,
         header: field.label,
-        accessorFn: (row) => row.values[fid] ?? "",
+        accessorFn: (row) => resolveRecordFieldValue(row, fid, entity) ?? "",
       }
     })
   }, [entity, resolvedFieldIds])
@@ -95,7 +108,7 @@ export default function TableBlock({
       if (!q) return true
       return (
         resolvedFieldIds.some((fid) => {
-          const val = row.original.values[fid]
+          const val = resolveRecordFieldValue(row.original, fid, entity)
           const text = Array.isArray(val) ? val.join(" ") : String(val ?? "")
           return text.toLowerCase().includes(q)
         }) || String(row.original.updatedByName ?? "").toLowerCase().includes(q)
@@ -121,9 +134,64 @@ export default function TableBlock({
     setRowError("")
     const initial: Record<string, unknown> = {}
     for (const fid of resolvedFieldIds) {
+      if (entity?.fields[fid]?.formula) continue
       initial[fid] = record.values[fid] ?? ""
     }
     setEditDraft(initial)
+  }
+
+  function openInlineAdd() {
+    if (!writable || !entity) return
+    if (onOpenAddRecord) {
+      onOpenAddRecord(block.props.entityId)
+      return
+    }
+    setRowError("")
+    const defaults: Record<string, unknown> = {}
+    for (const fid of resolvedFieldIds) {
+      const f = entity.fields[fid]
+      if (!f || f.formula) continue
+      if (f.defaultValue !== undefined) defaults[fid] = f.defaultValue
+      else if (f.options && f.options.length > 0 && f.type !== "tags") defaults[fid] = f.options[0]
+      else if (f.type === "boolean") defaults[fid] = false
+      else defaults[fid] = ""
+    }
+    setAddDraft(defaults)
+    setAddingInline(true)
+  }
+
+  async function saveInlineAdd() {
+    if (!writable || !entity || savingInline) return
+    setSavingInline(true)
+    setRowError("")
+    try {
+      const editableDraft: Record<string, unknown> = {}
+      for (const fid of resolvedFieldIds) {
+        const f = entity.fields[fid]
+        if (!f || f.formula) continue
+        const val = addDraft[fid]
+        if (val !== "" && val !== undefined) {
+          editableDraft[fid] =
+            (f.type === "number" || f.type === "currency" || f.type === "progress" || f.type === "rating") &&
+            typeof val === "string"
+              ? Number(val)
+              : val
+        }
+      }
+      const payload = applyRequiredRecordDefaults(entity, editableDraft, entity.label || "Entry", 0)
+      const res = await onCreateRecord(block.props.entityId, payload)
+      setAddingInline(false)
+      setAddDraft({})
+      if (res.status === "awaiting_approval" && res.message) {
+        setRowError(res.message)
+      } else {
+        onRecordCreated?.()
+      }
+    } catch (error) {
+      setRowError(error instanceof Error ? error.message : "Could not add entry.")
+    } finally {
+      setSavingInline(false)
+    }
   }
 
   async function saveInlineEdit(record: SpaceRecord) {
@@ -243,10 +311,77 @@ export default function TableBlock({
       )}
 
       {rawRecords.length === 0 ? (
-        <div className="v3-table-empty" role="status">
-          <p>No {entity.label.toLowerCase()} recorded yet.</p>
-          <span>Add your first entry above to see it here.</span>
-        </div>
+        addingInline ? (
+          <form
+            className="rounded-2xl border border-[#0F1D3A]/15 bg-[#FAF7F0] p-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void saveInlineAdd()
+            }}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <strong className="text-sm font-semibold text-[#0F1D3A]">
+                New {entity.label}
+              </strong>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {resolvedFieldIds.map((fid) => {
+                const field = entity.fields[fid]
+                if (!field || field.formula) return null
+                return (
+                  <label key={fid} className="flex flex-col gap-1 text-xs font-medium text-[#0F1D3A]">
+                    <span>
+                      {field.label}
+                      {field.required ? " *" : ""}
+                    </span>
+                    <RichFieldInput
+                      field={field}
+                      value={addDraft[fid]}
+                      disabled={savingInline}
+                      compact
+                      onChange={(nextVal) =>
+                        setAddDraft((prev) => ({ ...prev, [fid]: nextVal }))
+                      }
+                    />
+                  </label>
+                )
+              })}
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button
+                type="submit"
+                disabled={savingInline}
+                className="v3-btn v3-btn--primary"
+              >
+                {savingInline ? "Saving…" : "Save entry"}
+              </button>
+              <button
+                type="button"
+                disabled={savingInline}
+                className="v3-btn v3-btn--ghost"
+                onClick={() => setAddingInline(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="v3-table-empty" role="status">
+            <p>No {entity.label.toLowerCase()} recorded yet.</p>
+            {writable ? (
+              <button
+                type="button"
+                className="v3-btn v3-btn--primary mt-2"
+                onClick={openInlineAdd}
+              >
+                <Plus size={15} aria-hidden="true" />
+                <span>Add first entry</span>
+              </button>
+            ) : (
+              <span>Entries will appear here once added.</span>
+            )}
+          </div>
+        )
       ) : filteredLength === 0 ? (
         <div className="v3-table-empty" role="status">
           <p>No matching {entity.label.toLowerCase()}.</p>
@@ -268,10 +403,18 @@ export default function TableBlock({
               {pagedRows.map((row) => {
                 const record = row.original
                 const primaryFid = resolvedFieldIds[0]
-                const primaryLabel = primaryFid ? String(record.values[primaryFid] ?? "Untitled") : record.id
+                const primaryLabel = primaryFid
+                  ? formatCellValue(
+                      resolveRecordFieldValue(record, primaryFid, entity),
+                      entity.fields[primaryFid],
+                    )
+                  : record.id
                 const secondaryPairs = resolvedFieldIds.slice(1, 3).map((fid) => ({
                   label: entity.fields[fid]?.label ?? fid,
-                  value: String(record.values[fid] ?? "—"),
+                  value: formatCellValue(
+                    resolveRecordFieldValue(record, fid, entity),
+                    entity.fields[fid],
+                  ),
                 }))
                 return (
                   <li key={record.id}>
