@@ -1,19 +1,19 @@
 # Master Documentation: Space Mango V4 — Agentic Workspace OS Specification
 
 > **Single Authorized Source of Truth**
-> **Version:** 4.1.1-planning (All V4.1 Waves 1–3 Implemented, Architect-Reviewed, Live Migrated & Verified) · **Updated:** 30 November 2026 · **Status:** All 20 V4.1 tickets (`V41-00`..`V41-19`) DONE & Verified (`84/84` root, `93/93` backend, `97/97` offline evals, `10/10` Playwright Chromium+WebKit E2E, `218.88 KB <= 220 KB` gzip initial Desk JS, `12/12` live multi-persona scenarios & `6/6` RBAC probes).
-> **Core Engineering Principle:** **Adopt prebuilt, battle-tested, scalable stacks on ONE unified platform (`Vercel` + `Supabase`)** — `Vercel AI SDK` (`ai` + `@ai-sdk/code-mode`), `@space-mango/spec` (Unified JSON Block Tree + `defineBlock` Zod registry), `shadcn/ui`, `Tiptap`, and `Supabase` (Auth + Postgres 17 + RLS + Temporal Hybrid Memory + Realtime) — minimizing custom plumbing and preventing premature over-engineering. V4.0 extends this unified stack with **Multi-Turn Tool-Calling Nebula**, **19 Tier-A Declarative Blocks (13 Field Types)**, and **Tier-B Sandboxed Custom Widgets (`MessageChannel` Host Bridge)**.
+> **Version:** 5.1.0 (Unified Lite Petri Net Kernel, Cloud Run AG-UI SSE Transport & Paid Enterprise Spine `PK-00`–`PK-05` + V4.1–V5.0) · **Updated:** 02 December 2026 · **Status:** `PK-00`–`PK-05` implemented (`@space-mango/petri-kernel`, Cloud Run `PgNotifyFanout` SSE transport, 51-table Drizzle/SQL schema parity); V4.1 waves (`V41-00`..`V41-19`) DONE & Verified.
+> **Core Engineering Principle:** **Adopt prebuilt, battle-tested, scalable stacks on ONE unified platform** — **Google Cloud Run + Cloud SQL PostgreSQL** (`cloudrun-service.yaml`, Drizzle ORM `src/db/schema.ts`, with full `supabase/migrations/` DDL parity), `@space-mango/petri-kernel` (Lite Petri Net scheduler + 5 Agentic Lanes + 4 Future-Tier Seams), `Vercel AI SDK` (`ai` + `@ai-sdk/code-mode`), `@space-mango/spec` (Unified JSON Block Tree + `defineBlock` Zod registry), `shadcn/ui`, and `Tiptap` — minimizing custom plumbing and preventing premature over-engineering.
 > **Implementation Boundary:** Every capability is tagged **`[IMPLEMENTED]`**, **`[V4.1 BUILD TARGET]`**, **`[V4.2 BUILD TARGET]`**, **`[SUPERSEDED]`**, or **`[LEGACY — RETAIN SDK ONLY]`**.
 
 ## Table of Contents
 1. [1. Vision & System Overview](#1-vision--system-overview) *(Non-negotiables, 8-term vocabulary, icons, screen flows, V4.0 evolution)*
-2. [2. Architecture Diagram & Principal Architect Anti-Over-Engineering Audit](#2-architecture-diagram--principal-architect-anti-over-engineering-audit) *(Incl. **§2.5 Ground-Truth Drift Register `D1`–`D15`**)*
-3. [3. Module Definitions with Responsibilities](#3-module-definitions-with-responsibilities)
-4. [4. Agent Registry & Deep Async Orchestration Runtime Review](#4-agent-registry--deep-async-orchestration-runtime-review) *(Incl. Nebula multi-turn tool runtime)*
-5. [5. API Contracts & Schemas](#5-api-contracts--schemas) *(`AppSpec`, `AppSpecDiff`, HTTP/SSE, Tier-B `MessageChannel` bridge)*
-6. [6. Data Ownership, Security & Pragmatic Scalable Database Architecture](#6-data-ownership-security--pragmatic-scalable-database-architecture) *(23 Postgres 17 tables + RLS)*
-7. [7. Experimentation, Feature Flags & Clean Rebuild Execution Plan](#7-experimentation-feature-flags--clean-rebuild-execution-plan) *(Feature Flags §7.2, **V4.1 Plan & 19 PM Tickets §7.5**, **V4.2 Enterprise & AI Powers 9 PM Tickets §7.6**, **Consumer Launch Gate §7.7**)*
-8. [8. Infrastructure, Deployment & Mandatory Verification Gate](#8-infrastructure-deployment--mandatory-verification-gate)
+2. [2. Architecture Diagram & Principal Architect Anti-Over-Engineering Audit](#2-architecture-diagram--principal-architect-anti-over-engineering-audit) *(Incl. **§2.5 Ground-Truth Drift Register `D1`–`D15`** & **§2.6 V5.1 Petri Kernel + Cloud Run Architecture**)*
+3. [3. Module Definitions with Responsibilities](#3-module-definitions-with-responsibilities) *(Incl. `@space-mango/petri-kernel`, `modules/petri-runtime`, & §3.1 Future-Tier Seams)*
+4. [4. Agent Registry & Deep Async Orchestration Runtime Review](#4-agent-registry--deep-async-orchestration-runtime-review) *(Incl. Nebula multi-turn tool runtime & **§4.6 Unified Petri Net Kernel**)*
+5. [5. API Contracts & Schemas](#5-api-contracts--schemas) *(`AppSpec`, `AppSpecDiff`, HTTP/SSE, Tier-B `MessageChannel` bridge, & **§5.8 Petri SSE/Command + Seams**)*
+6. [6. Data Ownership, Security & Pragmatic Scalable Database Architecture](#6-data-ownership-security--pragmatic-scalable-database-architecture) *(51 reconciled `public` tables in Drizzle + `supabase/migrations/` + 100% RLS)*
+7. [7. Experimentation, Feature Flags & Clean Rebuild Execution Plan](#7-experimentation-feature-flags--clean-rebuild-execution-plan) *(Feature Flags §7.2 incl. `PETRI_KERNEL_V1_ENABLED` & `ALLOW_LOCAL_PYTHON_SANDBOX`, **V4.1 §7.5**, **V4.2 §7.6**, **Consumer Launch Gate §7.7**)*
+8. [8. Infrastructure, Deployment & Mandatory Verification Gate](#8-infrastructure-deployment--mandatory-verification-gate) *(Incl. **§8.1 Cloud Run + Cloud SQL Deployment Truth & Supabase Migration Parity**)*
 9. [9. Change Log with Version History](#9-change-log-with-version-history) *(Append-only immutable history)*
 
 ---
@@ -434,6 +434,47 @@ flowchart TD
 | **D14** | Cards support an `openui` view string (§5.1, `SpaceViewSpec.openui`) | `OpenUiViewRenderer.tsx` (218 lines) is a **regex approximation**, not OpenUI: it takes only the first match of each component, ignores nesting/`Stack` layout and ordering, and drops unknown components. Meanwhile, `LivingDocCard.tsx` hardcodes only 6 embed types via a separate `space-embed` translation shim. | High (correctness & flexibility ceiling) | **`RESOLVED (V41-14, V41-15)`** — `OpenUiViewRenderer.tsx` & `case "space-embed"` deleted; Cards, Living Docs (`/`), and Chat pins unified on `<BlockNode />` + `defineBlock` Zod registry. |
 | **D15** | Nebula acts as a cross-Space personal assistant with memory forget & connected tools (§4.3 Cases 10, 13, 14) | `nebula-tools.js` (`11` tools) only supports single-Space `query_records` / `edit_living_doc`; it has **no** cross-Space search/briefing tool, **no** `manage_memory` (`recall`/`remember`/`forget`) tool, **no** `query_connector` tool, and no explicit "Answer-First Personal Assistant" routing guard against over-building Spaces on pure questions. | High (core personal-assistant UX) | **`RESOLVED (V41-18)`** — expanded to `14` tools (`search_my_spaces`, `manage_memory`, `query_connector`), Answer-First policy, `~150`-token outline, and `>3`-turn tool-result compaction. |
 
+### 2.6 Space Mango V5.1 Unified Petri Kernel & Cloud Run + Cloud SQL Architecture (`PK-00`–`PK-05`) `[IMPLEMENTED]`
+
+Production runtime deployment reconciles onto **Google Cloud Run** (`cloudrun-service.yaml`: `timeoutSeconds: 3600`, `containerConcurrency: 500`, `minScale: "0"`, `maxScale: "10"`, `cpu: "2"`, `memory: 1Gi`, Cloud SQL Unix socket `SQL_HOST`) backed by **Cloud SQL PostgreSQL** (`src/db/schema.ts` Drizzle ORM) with 1:1 DDL migration parity in `supabase/migrations/` (`202612020000_*` + `202612020001_*`). On top of this spine, **`@space-mango/petri-kernel`** and **`apps/fluid-workspace/modules/petri-runtime/`** implement a deterministic, lease-fenced Petri Net execution loop and AG-UI SSE transport with 4 pluggable Future-Tier Seams.
+
+```mermaid
+flowchart TD
+  subgraph ClientPK["1. Client & AG-UI Stream Consumer"]
+    WebSSE["SpaceDesk / SSE Client (EventSource + Last-Event-ID / after_seq)"]
+    WebCmd["Command Caller (ui_mutation CAS, confirm_operation, dispatch_utterance)"]
+  end
+
+  subgraph CloudRunAPI["2. Google Cloud Run Service (cloudrun-service.yaml: concurrency=500, timeout=3600s)"]
+    RouterPetri["modules/petri-runtime/router-petri.js (GET /stream & POST /command, PETRI_KERNEL_V1_ENABLED)"]
+    Fanout["modules/petri-runtime/pg-fanout.js (Single-Connection LISTEN space_events)"]
+    PetriKernel["@space-mango/petri-kernel (L0_Dispatch, ContextDiscovery, 5 Lanes, 193-line scheduler.ts)"]
+    Seams["4 Future-Tier Seams (OntologyProvider, ComputeRunner, AuthzProvider, EntitlementGate)"]
+    Worker["apps/fluid-workspace/worker.js (startPetriWorkerLoop: FOR UPDATE SKIP LOCKED)"]
+  end
+
+  subgraph CloudSQL["3. Cloud SQL PostgreSQL (src/db/schema.ts + supabase/migrations Parity, 51 Public Tables)"]
+    BlocksTbl["space_blocks (CAS version >= 1, data_ref_json, tombstone)"]
+    TransTbl["petri_transitions (<= 16 KiB token checks, lease_generation, join_commit)"]
+    EventTbl["space_event_log (bigserial event_seq + notify_space_event() AFTER INSERT trigger)"]
+    CatalogTbl["asset_catalog + board_lineage + tenant_entitlements + nebula_usage_ledger"]
+  end
+
+  WebSSE -->|"GET /api/v3/spaces/:spaceId/stream"| RouterPetri
+  WebCmd -->|"POST /api/v3/spaces/:spaceId/command"| RouterPetri
+  RouterPetri -->|"ui_mutation CAS / confirm / dispatch"| PetriKernel
+  PetriKernel -->|"Pluggable interfaces"| Seams
+  PetriKernel -->|"Tokens <= 16 KiB"| TransTbl
+  PetriKernel -->|"CAS block patches"| BlocksTbl
+  PetriKernel -->|"Append ordered events"| EventTbl
+  Worker -->|"Claim & execute lanes"| TransTbl
+  EventTbl -->|"pg_notify('space_events')"| Fanout
+  Fanout -->|"In-process EventEmitter wakeup"| RouterPetri
+  Fanout -->|"Wake worker tick()"| Worker
+  RouterPetri -->|"STATE_SNAPSHOT / STATE_DELTA / ACCESS_REVOKED"| WebSSE
+  PetriKernel --> CatalogTbl
+```
+
 ---
 
 ## 3. Module Definitions with Responsibilities
@@ -457,6 +498,20 @@ Every module is independently extractable behind strict typed contracts with zer
 | **`modules/polls`** `[IMPLEMENTED]` | `apps/fluid-workspace/modules/v3/poll-service.js` | `$0-LLM` multi-user poll creation, atomic vote/retract, anonymous/public modes, and poll closure. | Owns `space_polls` and `space_poll_votes`. |
 | **`v3-desk/NebulaMessageBlocks`** `[IMPLEMENTED]` | `apps/space-mango-web/src/features/v3-desk/NebulaMessageBlocks.tsx` | Renders typed `blocks[]` (`text`, `tool_use`, `tool_result`, clickable `action_card`, `question_card`, live `build_card` with Open/Cancel/Retry, inline `poll_card`) + Stop/Retry turn controls. | Pure UI component bound to V4 message block union. |
 | **`v3-desk/CustomWidgetFrame` & `PopoutCardPage`** `[IMPLEMENTED]` | `apps/space-mango-web/src/features/v3-desk/{CustomWidgetFrame.tsx,widget-bridge.ts,RowDetailDrawer.tsx,HomePinsTray.tsx,PopoutCardPage.tsx}` | Hardened sandboxed `<iframe>` runner, private `MessageChannel` RPC bridge, zero-flash `VEIL_CSS` reveal, `ResizeObserver` height sync, host confirmation modal for `requestAction`, Row Detail slide-over drawer, Home Pins tray, and standalone `/popout/:spaceId/:cardId` route. | Strictly isolated UI modules consuming `/api/v3/*` & Supabase Realtime. |
+| **`@space-mango/petri-kernel`** `[IMPLEMENTED]` | `packages/petri-kernel/src/{contracts.ts,interfaces.ts,scheduler.ts,lanes.ts,providers-default.ts,index.ts}` | Deterministic Petri Net kernel: Zod token contracts (`MAX_TOKEN_BYTES = 16_384`), `193`-line lease-fenced `scheduler.ts` (`claimTransition`, `commitToken`, `checkJoin`, `executeTransition`, `sweepExpiredTransitions`), `L0_Dispatch` + 5 Agentic Lanes, `ContextDiscovery` gate, parallel `SPACE_BUILD` join (`ui_compile` + `data_hydrate` → `join_commit`), 3s connector SLA, and 4 Future-Tier Seam interfaces + Stage 1 defaults. | Pure ESM/TS package (`zod` only); zero HTTP, React, or DB driver imports. |
+| **`modules/petri-runtime`** `[IMPLEMENTED]` | `apps/fluid-workspace/modules/petri-runtime/{router-petri.js,pg-fanout.js,store-adapter.js}` | Cloud Run AG-UI SSE transport (`GET /api/v3/spaces/:spaceId/stream`, `POST /api/v3/spaces/:spaceId/command`), single-connection `PgNotifyFanout` (`LISTEN space_events`), `createPetriStoreAdapter` (Cloud SQL `pg.Pool` + in-memory fallback), and `createBridgedPetriStore` ACL bridge. | Decoupled from kernel scheduling; communicates strictly via `PetriStoreAdapter` & seam interfaces. |
+| **`apps/fluid-workspace/worker.js`** `[IMPLEMENTED]` | `apps/fluid-workspace/worker.js` | Separately runnable Cloud Run worker (`npm run worker`) hosting `startNebulaWorkerLoop` and `startPetriWorkerLoop` across `['interactive', 'build', 'compute_paid', 'ontology_paid']`, woken by `PgNotifyFanout` plus 1s fallback poll/sweep timers. | Shares `@space-mango/petri-kernel` & `store-adapter.js`; scales independently from API pods. |
+
+### 3.1 Petri Kernel Future-Tier Seam Interfaces (`packages/petri-kernel/src/interfaces.ts`) `[IMPLEMENTED]`
+
+All external governance, semantic discovery, compute hydration, and monetization capabilities sit behind 4 typed TypeScript interfaces so Stage 2 and Stage 3 enterprise engines plug in without rewriting kernel scheduling or transport routes:
+
+| Seam Interface | Stage 1 Default (`providers-default.ts`) | Paid / Enterprise Target | Responsibility & Boundary |
+|---|---|---|---|
+| **`OntologyProvider`** | `CatalogOntologyProvider` | **Stage 3 Paid: NVIDIA Auto Ontology** (`ontology_paid` lane, `nvidia_auto_ontology` flag) | `resolveContext(input)` resolves `asset_catalog`, `board_lineage`, and Space/Card ReBAC into `ContextBundle`, or emits `InterruptCard` (`competing_definitions`) when active definitions collide on `competingGroupKey`. |
+| **`ComputeRunner`** | `ReadOnlyConnectorRunner` (`3000ms` SLA) | **Stage 2 Paid: Serverless Agent Notebooks** via gVisor + DuckDB/Polars (`compute_paid` lane, `serverless_notebooks` flag) | `hydrateBlock(input)` runs sandboxed/connector hydration for a target block and returns a CAS-versioned `BlockPatch` (with optional out-of-band `ArtifactPointer` `dataRef`) or plain-English `BlockErrorPatch`. |
+| **`AuthzProvider`** | `PostgresRebacAuthzProvider` | **OpenFGA** (future external ReBAC engine) | `authorizeSpaceRead`, `filterBlocksForRecipient`, `filterEventForRecipient`, and `authorizeAdminAction` enforce dynamic Space membership, `card_permissions`, and `nebula_context_grants` on snapshots, SSE drains, queries, and mutations. |
+| **`EntitlementGate`** | `DefaultEntitlementGate` (backed by `tenant_entitlements`) | Plan-tier billing & compute budget metering | `checkFeature(tenantId, actorId, feature)` enforces `core_spaces`, `serverless_notebooks` (`pro`/`enterprise`), and `nvidia_auto_ontology` (`enterprise`) before compute/ontology spend, emitting `UPGRADE_REQUIRED` when blocked. |
 
 ---
 
@@ -543,6 +598,33 @@ To eliminate the single-turn regex amnesia observed in V3.9 (where typos like `"
 #### C. Resumable Turn & Stream Contract
 - Every assistant turn is persisted immediately on start with `{ turnId, clientId, status: 'in_progress', revision: 1, blocks: [] }`.
 - Streaming SSE emits typed frames (`turn_state`, `message_started`, `message_block`, `message_delta`, `message_finished`, `resync_required`) tagged with `(streamGeneration, seq)` and supports `Last-Event-ID` reconciliation (`resync_required` fetches `GET /api/v3/nebula/threads/:id/messages` cleanly without duplicate messages).
+
+### 4.6 Space Mango V5.1 Unified Petri Net Kernel (`@space-mango/petri-kernel`) `[IMPLEMENTED]`
+
+To unify interactive Q&A, multi-branch Space builds, connector hydration, ReBAC checks, and future paid compute/ontology lanes under one formal concurrency model, `packages/petri-kernel` implements a **Lite Petri Net Kernel** backed by PostgreSQL transitions (`petri_transitions`) and ordered Space events (`space_event_log`).
+
+#### A. Core Kernel Mechanics & Hard Invariants
+1. **193-Line Lease-Fenced Scheduler (`packages/petri-kernel/src/scheduler.ts`)**:
+   - `claimTransition(store, workerId, lanes, leaseDurationMs = 30_000)`: atomically claims one `pending` transition via `FOR UPDATE SKIP LOCKED`, incrementing `lease_generation` and assigning `lease_owner` + `expires_at`.
+   - `executeTransition(store, transition, registry, options)`: checks paid-lane entitlements upfront (`compute_paid` → `serverless_notebooks`, `ontology_paid` → `nvidia_auto_ontology`; blocks into `UPGRADE_REQUIRED` + `cancelled` with zero compute spend), runs the registered handler under an `AbortController` bounded by `expires_at` / `timeoutMs`, and maps failures (`403` / timeout / `SANDBOX_ERROR`) into plain-English `BlockErrorPatch` payloads.
+   - `commitToken(store, transition, outputToken, status)`: enforces `assertTokenByteLimit`, commits terminal state fenced by `(transition_id, lease_owner, lease_generation)`, and calls `checkJoin()` if `join_key` is present.
+   - `checkJoin(store, runId, joinKey)` & `sweepExpiredTransitions(store)`: once every non-join sibling branch in a `joinKey` reaches a terminal status (`done | failed | timeout | cancelled`), `checkJoin` enqueues exactly one idempotent `join_commit` transition (guarded by unique index `petri_transitions_join_commit_uidx`).
+2. **`<= 16 KiB` Pointer-Only Token Rule (`MAX_TOKEN_BYTES = 16_384`)**:
+   - Every token serialized into `petri_transitions.input_token_json` or `output_token_json` is validated by `assertTokenByteLimit()` in `contracts.ts` (and `store-adapter.js`) **and** enforced by PostgreSQL `CHECK (octet_length(...::text) <= 16384)`.
+   - Large tabular outputs or artifacts stay out-of-band and pass only an `ArtifactPointer` (`{ uri, sha256, rowCount?, schema? }`) inside `BlockPatch.dataRef` / `space_blocks.data_ref_json`.
+3. **3s Connector SLA (`ReadOnlyConnectorRunner` & `data_hydrate`)**:
+   - `fanOutSpaceBuild` sets `data_hydrate` transition expiry to `now + 3000ms`, matching `ReadOnlyConnectorRunner`'s default `slaMs = 3000` `AbortController` deadline. Timeouts, `403` denials, and connector errors never stall the join barrier; they resolve into a `BlockErrorPatch` (`TRANSITION_TIMEOUT`, `CONNECTOR_FORBIDDEN`, `CONNECTOR_FAILED`, `SANDBOX_ERROR`) with calm human copy and `retryable` metadata.
+
+#### B. `L0_Dispatch`, `ContextDiscovery` Gate, 5 Agentic Lanes & Parallel `SPACE_BUILD` Join (`lanes.ts`)
+`dispatchUtterance()` executes a `<1ms` deterministic multi-label classifier (`classifyUtterance` — zero LLM latency), persists the `nebula_requests` run (idempotent via `clientRequestKey`), checks upfront `requestedPaidFeature` entitlements, and fans out across the **5 Agentic Lanes**:
+
+| Agentic Lane | Transition Name & Queue Lane | Behavior & Emitted Events (`space_event_log`) |
+|---|---|---|
+| **`DIRECT_QA`** | `direct_qa` (`interactive`) | Fast conversational reply; appends `AG_UI_TOAST` and marks run `completed`. |
+| **`SPACE_QUERY`** | `space_query` (`interactive`) | Runs `AuthzProvider.authorizeSpaceRead` + `filterBlocksForRecipient`; matches visible blocks by `activeEntityIds` / query terms; emits `SPACE_QUERY_RESULT` + `HIGHLIGHT`. |
+| **`PERMISSION_ADMIN`** | `permission_admin` (`interactive`) | Verifies `authorizeAdminAction` (`owner` only); stages a bound `nebula_confirmations` row and emits `INTERRUPT` (`confirmation_required`) until committed via `confirm_operation`. |
+| **`MEMORY_RETRIEVE`** | `memory_retrieve` (`interactive`) | Queries ReBAC-filtered `asset_catalog` and `board_lineage` visible to the actor; emits `SOURCE_PREVIEW_BLOCK`. |
+| **`SPACE_BUILD`** | `ui_compile` (`build`) + `data_hydrate` (`build` \| `compute_paid`) → `join_commit` (`build`) | **1. `ContextDiscovery` Gate:** Runs `OntologyProvider.resolveContext` before fanning out; if competing asset definitions share `competingGroupKey`, pauses the run as `awaiting_confirmation` and emits `INTERRUPT` (`competing_definitions`) for `confirm_operation` resume.<br>**2. Parallel Fan-Out (`fanOutSpaceBuild`):** Pins block versions and dispatches **Branch A (`ui_compile`)** emitting immediate `LayoutInit` skeleton blocks + `STATE_DELTA` (`layout_init`) concurrently with **Branch B (`data_hydrate`, 1 per target block, 3s SLA)** executing `ComputeRunner.hydrateBlock`.<br>**3. Join Barrier (`join_commit`):** Waits for all branches, persists `LayoutInit` blocks first (even if Branch B finished before Branch A), applies `BlockPatch` updates via CAS (`applyBlockPatchCas` — discarding stale/tombstoned writes with `stale_patch_discarded`), and emits `STATE_DELTA` (`block_patch` / `block_error`). |
 
 ---
 
@@ -887,6 +969,35 @@ export type NebulaStreamFrameV4 =
 | `POST /api/v3/spaces/:spaceId/polls/:pollId/vote` & `/close` | `{ optionIds: string[] }` / `{}` | `{ poll }` (with aggregated counts; strips voter identity if `anonymous`) |
 | `POST /api/v3/spaces/:spaceId/cards/:cardId/widget-action` | `{ requestId, actionKind, title, payload }` | `{ status: "executed" \| "awaiting_approval", result?, task? }` |
 
+### 5.8 Petri Runtime AG-UI SSE Stream, Space Command & Future-Tier Seams Contract (`PK-01`–`PK-03`) `[IMPLEMENTED]`
+
+Mounted by `apps/fluid-workspace/modules/petri-runtime/router-petri.js` whenever `PETRI_KERNEL_V1_ENABLED !== '0'` (also aliased at `/spaces/:spaceId/stream` and `/spaces/:spaceId/command` via `matchPetriPath`):
+
+#### A. `GET /api/v3/spaces/:spaceId/stream` (AG-UI Resumable SSE)
+- **Auth & Initial Snapshot vs. Cursor Replay**:
+  - Calls `AuthzProvider.authorizeSpaceRead(actorId, tenantId, spaceId)`; returns `403 { error: { code: 'FORBIDDEN', message } }` if unauthorized.
+  - **Initial Connect (no `after_seq` query param and no `Last-Event-ID` header):** Emits `event: STATE_SNAPSHOT`, `id: <latestSeq>`, `data: { spaceId, latestSeq, blocks }` with `blocks` filtered through `filterBlocksForRecipient`.
+  - **Reconnect / Replay (`?after_seq=<n>` or `Last-Event-ID` header):** Replays `space_event_log` rows after `cursorSeq` in batches of `200`, filtering each event through `filterEventForRecipient`.
+- **Single-Connection Wakeup, Heartbeat & Mid-Stream Revocation**:
+  - Subscribes to `PgNotifyFanout.subscribe(spaceId, ...)` (1 dedicated `LISTEN space_events` DB connection per Cloud Run instance) and emits `: heartbeat\n\n` every `20_000ms` with `X-Accel-Buffering: no`.
+  - Re-validates `authorizeSpaceRead` on every drain pass and every replayed/new event; if membership or grant is revoked mid-stream, immediately emits `event: ACCESS_REVOKED` (`{ spaceId, message }`) and closes the SSE response.
+- **SSE Event Types**: `STATE_SNAPSHOT`, `STATE_DELTA` (`block_patch` / `block_delete` / `layout_init` / `block_error`), `INTERRUPT`, `UPGRADE_REQUIRED`, `SPACE_QUERY_RESULT`, `HIGHLIGHT`, `SOURCE_PREVIEW_BLOCK`, `PERMISSION_UPDATED`, `AG_UI_TOAST`, `stale_patch_discarded`, `ACCESS_REVOKED`.
+
+#### B. `POST /api/v3/spaces/:spaceId/command` (Discriminated `SpaceCommandPayloadSchema`)
+Validated by Zod `SpaceCommandPayloadSchema` (`400 INVALID_COMMAND` on schema failure); supports header `x-petri-drain-mode: sync | manual` (defaults to background `setImmediate` drain):
+
+| `commandType` | Request Payload | Behavior & Exact HTTP Responses |
+|---|---|---|
+| **`ui_mutation`** | `{ commandType: 'ui_mutation', blockId, cardId?, blockType?, expectedVersion, operation: 'upsert_props' \| 'filter' \| 'move' \| 'delete', propsPatch? }` | Checks write role (`owner` / `editor` / `member` + Card `use`/`shape` access → `403 FORBIDDEN`). Executes atomic `mutateBlockCas` against `space_blocks`; returns `409 VERSION_CONFLICT` on stale `expectedVersion`, or emits `STATE_DELTA` + returns `200 { ok: true, block, eventSeq }`. |
+| **`confirm_operation`** | `{ commandType: 'confirm_operation', operationId, selectedOptionId? }` | Commits or cancels a bound `PERMISSION_ADMIN` confirmation (`nebula_confirmations` → `403 FORBIDDEN` if non-owner, `409 CONFIRMATION_INVALID` if missing/expired/consumed) OR resumes an `awaiting_confirmation` `SPACE_BUILD` run (resolving competing ontology options and fanning out `SPACE_BUILD`); returns `200 { ok: true, applied, status, ... }`. |
+| **`dispatch_utterance`** | `{ commandType: 'dispatch_utterance', clientRequestKey, utterance, activeEntityIds?: string[], requestedPaidFeature?: 'serverless_notebooks' \| 'nvidia_auto_ontology' }` | Verifies `authorizeSpaceRead` (`403 FORBIDDEN`), invokes `dispatchUtterance`, handles `blockedByEntitlement` (`UPGRADE_REQUIRED`) or `interrupted` (`INTERRUPT`), and returns `200` (when `x-petri-drain-mode: sync`) or `202` (`manual`/async) `{ ok: true, runId, dispatched }`. |
+
+#### C. 4 Future-Tier Seams (`packages/petri-kernel/src/interfaces.ts`)
+- **`OntologyProvider.resolveContext(input)`**: Stage 1 `CatalogOntologyProvider` → Stage 3 Paid **NVIDIA Auto Ontology** (`nvidia_auto_ontology` feature / `ontology_paid` lane).
+- **`ComputeRunner.hydrateBlock(input)`**: Stage 1 `ReadOnlyConnectorRunner` (`3s` SLA) → Stage 2 Paid **Serverless Agent Notebooks** via **gVisor + DuckDB/Polars** (`serverless_notebooks` feature / `compute_paid` lane).
+- **`AuthzProvider` (`authorizeSpaceRead`, `filterBlocksForRecipient`, `filterEventForRecipient`, `authorizeAdminAction`)**: Stage 1 `PostgresRebacAuthzProvider` → **OpenFGA** external ReBAC.
+- **`EntitlementGate.checkFeature(tenantId, actorId, feature)`**: Stage 1 `DefaultEntitlementGate` (`tenant_entitlements` table: `free` | `pro` | `enterprise` + `features_json` + `monthly_compute_budget_microcents`).
+
 ---
 
 ## 6. Data Ownership, Security & Pragmatic Scalable Database Architecture
@@ -937,9 +1048,29 @@ V4.0 extends Supabase Postgres 17 non-destructively from **20 → 23 tables** (Z
    - Tier-B `custom-widget` HTML bundles (`<= 98,304` bytes) and `boundEntityIds` live directly inside versioned `space_revisions.document_json` so Draft → Publish → Rollback → Remix version custom widgets atomically with zero separate widget-blob table overhead.
 7. **Four Tier-B Sandbox Security Guarantees**:
    - **Zero Network Exfiltration**: `connect-src 'none'` CSP + static validator banning `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, external `<script src>`, and `<iframe`.
-   - **Opaque Origin Zero-Storage Isolation**: `sandbox="allow-scripts"` omits `allow-same-origin` so the iframe receives a unique opaque origin with no access to Space Mango cookies, `localStorage`, `sessionStorage`, or `indexedDB`.
+- **Opaque Origin Zero-Storage Isolation**: `sandbox="allow-scripts"` omits `allow-same-origin` so the iframe receives a unique opaque origin with no access to Space Mango cookies, `localStorage`, `sessionStorage`, or `indexedDB`.
    - **Scoped `boundEntityIds` + Live RBAC/RLS Ceiling**: Every `MessageChannel` RPC checks `entityId ∈ block.props.boundEntityIds` and routes writes through `/api/v3/spaces/:spaceId/entities/:entityId/records`, enforcing Postgres RLS and `<1ms` Approval AST.
    - **Read-Only Public Share & Zero-Data Remix**: Public `/s/:token` routes clamp widget `capabilities` to `['read']` (`write`/`request_action` refused); `"Make it yours"` clones the sanitized `custom-widget` definition with `0` private records.
+
+### 6.5 V5.0 Schema Drift Reconciliation (`PK-00`) & V5.1 Petri Kernel Tables (`PK-01`) `[IMPLEMENTED]`
+
+Both `src/db/schema.ts` (Drizzle ORM for Cloud SQL PostgreSQL) and `supabase/migrations/` now reconcile cleanly to **51 live `public` tables** with **100% Row-Level Security (RLS)** coverage:
+
+1. **`PK-00` Drift Reconciliation & Dead-Table Cleanup (`supabase/migrations/202612020000_v50_reconcile_drift_and_drop_dead_tables.sql`)**:
+   - **Drops 3 dead tables**: `public.connector_credentials`, `workspace_private.google_connector_tokens`, `workspace_private.google_oauth_states` (`DROP TABLE IF EXISTS ... CASCADE`).
+   - **Reconciles 20 active runtime tables** from `src/db/schema.ts` with idempotent `IF NOT EXISTS` DDL + RLS policies (`26 - 1 + 20 = 45` `public` tables):
+     - **Identity (1)**: `public.users` (`uid`, `actor_uuid`, email/profile).
+     - **V4.2 Space Runtime (10)**: `space_record_links`, `space_record_attachments`, `space_calendar_rules`, `space_reminders`, `space_record_comments`, `space_review_schedules`, `space_review_history`, `space_time_sessions`, `space_runtime_artifacts`, `space_runtime_runs`.
+     - **V5 Nebula Core (9)**: `nebula_requests`, `nebula_jobs`, `nebula_request_events`, `nebula_context_grants`, `nebula_derived_context`, `nebula_confirmations`, `nebula_routines`, `nebula_routine_runs`, `nebula_usage_ledger`.
+2. **`PK-01` Petri Kernel & Paid Enterprise Spine (`supabase/migrations/202612020001_v51_petri_kernel.sql`)**:
+   - **Creates 6 new `public` tables (`45 + 6 = 51` live `public` tables)** with 100% RLS + conditional `service_role` grants:
+     - `public.space_blocks`: `(space_id, block_id)` composite PK, `card_id`, `type`, `props_json`, `data_ref_json` (`ArtifactPointer`), `version >= 1` CAS, `tombstone`, `provenance_json`, Card-scoped RLS (`private.can_access_card`).
+     - `public.petri_transitions`: `transition_id` PK, `run_id` → `nebula_requests`, `lane IN ('interactive', 'build', 'compute_paid', 'ontology_paid')`, `status IN ('pending', 'claimed', 'done', 'failed', 'timeout', 'cancelled')`, `lease_owner`, `lease_generation`, `CHECK (octet_length(input_token_json::text) <= 16384)` & `output_token_json` `<= 16384` byte checks, partial claim (`WHERE status = 'pending'`) & sweep (`WHERE status IN ('pending', 'claimed')`) indexes, and unique `petri_transitions_join_commit_uidx`.
+     - `public.space_event_log`: `event_seq bigserial` PK, `(space_id, event_seq)` index, and `AFTER INSERT` trigger `trg_space_event_log_notify` → `public.notify_space_event()` emitting `pg_notify('space_events', json_build_object('spaceId', NEW.space_id, 'eventSeq', NEW.event_seq)::text)`.
+     - `public.asset_catalog`: `asset_id uuid` PK, `canonical_name`, `competing_group_key`, `definition_json`, `definition_hash`, `provider_source IN ('catalog', 'nvidia_auto_ontology')`, `rebac_scope_json`.
+     - `public.board_lineage`: `lineage_id uuid` PK, unique `(space_id, block_id, asset_id)`, `transform_ref`.
+     - `public.tenant_entitlements`: `tenant_id` PK, `plan_tier IN ('free', 'pro', 'enterprise')`, `features_json` (`{"core_spaces":true,"serverless_notebooks":false,"nvidia_auto_ontology":false}`), `monthly_compute_budget_microcents`.
+   - **Extends `public.nebula_usage_ledger`**: Adds `compute_cpu_ms`, `compute_mem_mb_sec`, `gpu_ms`, and `artifact_uri` for Stage 2/3 compute and GPU metering.
 
 ---
 
@@ -993,6 +1124,10 @@ V4.0 extends Supabase Postgres 17 non-destructively from **20 → 23 tables** (Z
 | `ENABLE_SPACE_AUTOMATIONS` `[V4.2 BUILD TARGET]` | `boolean` | `false` | Enables `$0-LLM` Code Mode saved Space Automations (`V42-05`); stays `false` until `V41-13` fail-closed sandbox & evals pass. |
 | `ENABLE_V42_AGENT_POWERS` `[V4.2 BUILD TARGET]` | `boolean` | `false` | Enables declarative `AppSpec.powers[]` (Web Research, Vision Scan, Custom Skills, external MCP/Webhooks — `V42-08`). |
 | `ENABLE_V42_APP_AI_PANELS` `[V4.2 BUILD TARGET]` | `boolean` | `false` | Enables in-app `ai-panel` block & multimodal row/image-field review triggers (`AppSpec.aiTasks` v2 — `V42-09`). |
+| `PETRI_KERNEL_V1_ENABLED` `[IMPLEMENTED]` | `env string` | enabled (`!== '0'`) | Enables Petri runtime HTTP/SSE endpoints (`GET /api/v3/spaces/:spaceId/stream`, `POST /api/v3/spaces/:spaceId/command` in `router-petri.js`) and `startPetriWorkerLoop` in `apps/fluid-workspace/worker.js`. Set to `'0'` to disable. |
+| `ALLOW_LOCAL_PYTHON_SANDBOX` `[IMPLEMENTED]` | `env string` | unset / `'0'` in prod | In `apps/fluid-workspace/modules/v3/runtime-sandbox.js`, when `NODE_ENV === 'production'` and `ALLOW_LOCAL_PYTHON_SANDBOX !== '1'`, local Python execution fails closed with `503 SANDBOX_ISOLATION_REQUIRED`, requiring an isolated `ComputeRunner` (Stage 2 Paid Serverless Agent Notebooks via gVisor + DuckDB/Polars). |
+| `PETRI_NOTIFY_CHANNEL` `[IMPLEMENTED]` | `env string` | `'space_events'` | PostgreSQL `LISTEN`/`NOTIFY` channel name used by `notify_space_event()` and `createPgNotifyFanout`. |
+| `tenant_entitlements.features_json` (`core_spaces`, `serverless_notebooks`, `nvidia_auto_ontology`) `[IMPLEMENTED]` | `jsonb` flags | `core_spaces: true`, others `false` | Per-tenant feature gates checked by `EntitlementGate.checkFeature` (`DefaultEntitlementGate`) across `compute_paid` (Stage 2 Serverless Agent Notebooks) and `ontology_paid` (Stage 3 NVIDIA Auto Ontology) lanes. |
 
 ### 7.3 Space Mango V4.0 4-Milestone Execution Plan (Phased Build & Hard Gates) `[IMPLEMENTED]`
 
@@ -1855,6 +1990,19 @@ The release test matrix must name each gate's method, environment, owner, eviden
   5. Live Vercel production deployment & HTTP endpoint verification (`https://space-mango-workspace.vercel.app`: `/`, `/api/health`, `/manifest.webmanifest`, `/sw.js`, `/popout/:spaceId/:cardId`).
   6. **Mandatory Live Browser QA + Supabase DB/Logs Audit + Indestructible Log (`AGENTS.md` Zero-Bypass Gate):** Run parallel `browser` subagent (0 console errors, 0 failed asset/network requests, interactive UI & Nebula Chat check, screenshots staged in `docs/assets/qa/`) + `supabase_mcp` DB/Logs audit subagent (migrations, 100% RLS, 0 SQL errors/5xx in 24h logs). Fix & re-verify any live bug before closing, and append a permanent entry with screenshots to `QA_VERIFICATION_LOG.md`.
 
+### 8.1 Cloud Run + Cloud SQL PostgreSQL Deployment Truth & Supabase Migration Parity (`PK-00`–`PK-03`) `[IMPLEMENTED]`
+
+- **Cloud Run Service Manifest (`cloudrun-service.yaml`)**:
+  - Knative Service `space-mango` (`containerPort: 3000`, `NODE_ENV=production`, `HOST=0.0.0.0`, `cpu: "2"`, `memory: 1Gi`, `run.googleapis.com/cpu-throttling: "false"`).
+  - **Long-Lived SSE & High-Density Concurrency**: `timeoutSeconds: 3600` (60-minute SSE stream ceiling) and `containerConcurrency: 500`, with `autoscaling.knative.dev/minScale: "0"` / `maxScale: "10"` and `/api/health` startup (`initialDelaySeconds: 3`, `periodSeconds: 5`, `failureThreshold: 12`) + liveness (`periodSeconds: 30`, `timeoutSeconds: 5`) probes.
+  - **Cloud SQL PostgreSQL Binding**: Connects over Cloud SQL Unix socket (`run.googleapis.com/cloudsql-instances: "project-a0b33490-bcce-4ead-9ac:asia-southeast1:ai-studio-77e10a3d"`, `SQL_HOST=/cloudsql/...`, `SQL_DB_NAME=app_db`, `SQL_USER=app_user`), with `SQL_PASSWORD` (`space-mango-sql-password`) and `OPENROUTER_API_KEY` (`space-mango-openrouter-key`) injected from Secret Manager.
+- **Single-Connection `PgNotifyFanout` (`apps/fluid-workspace/modules/petri-runtime/pg-fanout.js`)**:
+  - Maintains **at most 1 dedicated `pool.connect()` DB client** per Cloud Run instance executing `LISTEN "space_events"`, fanning out wakeups in-process via `EventEmitter` (`space:<spaceId>` and `*`) to up to `500` concurrent SSE subscribers (preventing connection pool exhaustion), with exponential-backoff reconnect (`500ms` base up to `30s`) and immediate `publishLocal` notification.
+- **Standalone Petri & Nebula Worker (`npm run worker` → `apps/fluid-workspace/worker.js`)**:
+  - Runs `startNebulaWorkerLoop` + `startPetriWorkerLoop` against Cloud SQL `petri_transitions` across `['interactive', 'build', 'compute_paid', 'ontology_paid']`, woken by `PgNotifyFanout` plus 1s poll/sweep timers (`PETRI_WORKER_POLL_MS`, `PETRI_WORKER_SWEEP_MS`).
+- **Cloud SQL ↔ Supabase Migration Parity**:
+  - `src/db/schema.ts` (Drizzle ORM) and `supabase/migrations/` (`202611100001_*` .. `202612020001_*`) remain 1:1 synchronized across all 51 `public` tables, `CHECK` constraints, `notify_space_event()` trigger, and RLS policies.
+
 ---
 
 ## 9. Change Log with Version History
@@ -1863,6 +2011,7 @@ The release test matrix must name each gate's method, environment, owner, eviden
 
 | Version | Date | Author / Agent | Changes & Milestones |
 |---|---|---|---|
+| `5.1.0` | 2026-12-02 | Antigravity Agent (`PK-05a`) | **Unified Lite Petri Net Kernel & Paid Enterprise Spine (`PK-00`–`PK-05`):** Reconciled Cloud Run (`cloudrun-service.yaml`: `timeoutSeconds: 3600`, `containerConcurrency: 500`) + Cloud SQL PostgreSQL deployment alongside `supabase/migrations/` parity (§2.6, §8.1); documented `PK-00` 20-table schema reconciliation + 3 dead table drops (`202612020000_v50_reconcile_drift_and_drop_dead_tables.sql`) and `PK-01` 6 new `public` tables (`space_blocks`, `petri_transitions`, `space_event_log` + `notify_space_event()` trigger, `asset_catalog`, `board_lineage`, `tenant_entitlements`, plus `nebula_usage_ledger` compute/GPU columns in `202612020001_v51_petri_kernel.sql`, totaling 51 `public` tables in `src/db/schema.ts`) (§6.5); documented `@space-mango/petri-kernel` (`193`-line `scheduler.ts`, 5 Agentic Lanes, `L0_Dispatch`, `ContextDiscovery` gate, parallel `SPACE_BUILD` join, 3s connector SLA, `<= 16 KiB` pointer-only token rule) (§3, §4.6); documented `GET /api/v3/spaces/:spaceId/stream` (`STATE_SNAPSHOT`, `after_seq`/`Last-Event-ID`, mid-stream `ACCESS_REVOKED`, single-connection `PgNotifyFanout` `LISTEN space_events`), `POST /api/v3/spaces/:spaceId/command` (`ui_mutation` CAS, `confirm_operation`, `dispatch_utterance`), the 4 Future-Tier Seams (`OntologyProvider` → Stage 3 Paid **NVIDIA Auto Ontology**, `ComputeRunner` → Stage 2 Paid **Serverless Agent Notebooks** via gVisor + DuckDB/Polars, `AuthzProvider` → OpenFGA, `EntitlementGate`), and flags (`PETRI_KERNEL_V1_ENABLED`, `ALLOW_LOCAL_PYTHON_SANDBOX`) (§3.1, §5.8, §7.2). |
 | `4.1.1-planning` | 2026-11-30 | Codex | **Consumer Launch P0 & AI Studio Handoff:** Added §7.7/#32 consumer launch gates, captured all 28 currently open GitHub issues and their acceptance criteria in `docs/AI_STUDIO_SCOPE_HANDOFF.md`, and linked the handoff and execution process from README. This is a dated snapshot; GitHub is the live issue-status record. No product runtime behavior changed. |
 | `4.1-card-layout-draft` | 2026-11-28 | Codex | Desk Card grids use the available stage width, including when Chat is open. Card headers, table controls and Living Doc headers wrap in narrow Cards. The Card switcher follows the content in the Card footer. See §1.7.E for the Card and view identity trace. |
 | `4.1.0-final` | 2026-11-28 | Antigravity Agent + Swarm (`dev-e2e`, `architect-w2b2`, Live QA & DB Auditors) | **Space Mango V4.1 Wave 3 Completed, Live Migrated, Multi-Persona Verified & Hotfixed (`V41-10`, `V41-19`, `c0c5806`)**: (1) **`V41-10` (`8780d19`, `313a3f6`)**: Shipped 5 real-browser Playwright V4 specs (`day0-build`, `multiturn-nebula`, `living-doc-blocks`, `tier-b-widget` with live 2-tab Phoenix WS Realtime sync + CSP exfil block, `portability-shortcuts`) passing `10/10` on Chromium + WebKit (`11.6s`, `0` console errors) and wired into `.github/workflows/ci.yml` (`D9` resolved); (2) **Live Supabase Migration & Audit**: Applied `v41_due_at_index` (`20261127202338`) live on `hnhjvqawapvethogmndl` (`34/34` `public` tables `100%` RLS, `0` `42501` denials, `0` 5xx, `0` post-hotfix SQL errors); (3) **`V41-19` Multi-Persona Live Simulation (`34de7f5`)**: Verified `12/12` scenarios & `6/6` active RBAC `403`/redaction probes across 4 isolated synthetic accounts (`Maya`, `Arjun`, `Priya`, `Ravi`, `44` live calls, `p50: 115.98ms`, `p95: 520.60ms`, `0` 5xx); (4) **Gate 5 Live QA Hotfix (`c0c5806`)**: Guarded undefined `TableBlock` `fieldIds` in `blocks/table/index.tsx` and centralized bundled icon resolution (`resolveAppIconSrc` in `desk/desk-helpers.ts`) eliminating unknown-slug `404`s; initial Desk JS verified at `218.88 KB <= 220 KB` gzip. Permanent Entry #2 + screenshot logged in `QA_VERIFICATION_LOG.md`. |
