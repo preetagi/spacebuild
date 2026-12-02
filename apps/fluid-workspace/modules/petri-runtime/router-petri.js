@@ -254,13 +254,82 @@ export function getOrCreatePetriContext({
   return ctx;
 }
 
-async function drainPetriTransitions(ctx) {
+export async function drainPetriTransitions(ctx) {
   const registry = createLaneTransitionHandlers(ctx.petriStore, {
     ontologyProvider: ctx.ontologyProvider,
     authzProvider: ctx.authzProvider,
     computeRunner: ctx.computeRunner,
     entitlementGate: ctx.entitlementGate,
   });
+
+  if (typeof registry.data_hydrate === 'function') {
+    const baseHydrate = registry.data_hydrate;
+    registry.data_hydrate = async (tCtx) => {
+      const startMs = Date.now();
+      const out = await baseHydrate(tCtx);
+      const t = tCtx.transition;
+      if (t.lane === 'compute_paid' || t.inputTokenJson?.requestedPaidFeature === 'serverless_notebooks') {
+        const latencyMs = Math.max(1, Date.now() - startMs);
+        const computeCpuMs =
+          typeof out?.provenance?.computeCpuMs === 'number' ? out.provenance.computeCpuMs : latencyMs;
+        await ctx.petriStore.recordUsageMetrics?.({
+          requestId: t.runId,
+          jobId: t.transitionId,
+          tenantId: t.tenantId,
+          actorUserId: typeof t.inputTokenJson?.actorId === 'string' && t.inputTokenJson.actorId ? t.inputTokenJson.actorId : 'system',
+          spaceId: t.spaceId,
+          intent: 'serverless_notebooks',
+          provider: 'petri_compute_paid',
+          modelId: 'serverless_notebook_runner',
+          latencyMs,
+          outcome: out?.kind === 'block_error_patch' ? 'failed' : 'succeeded',
+          computeCpuMs,
+          artifactUri: out?.dataRef?.uri ?? null,
+        });
+      }
+      return out;
+    };
+  }
+
+  if (!registry.ontology_resolve) {
+    registry.ontology_resolve = async ({ transition }) => {
+      const startMs = Date.now();
+      const inp = transition.inputTokenJson ?? {};
+      const actorId = typeof inp.actorId === 'string' && inp.actorId ? inp.actorId : 'system';
+      const resolved = await ctx.ontologyProvider.resolveContext({
+        envelope: {
+          runId: transition.runId,
+          branchId: transition.branchId,
+          inputRevision: typeof inp.inputRevision === 'number' ? inp.inputRevision : 0,
+          traceId: typeof inp.traceId === 'string' && inp.traceId ? inp.traceId : transition.runId,
+          spaceId: transition.spaceId ?? String(inp.spaceId ?? ''),
+          actorId,
+          tenantId: transition.tenantId,
+        },
+        utterance: String(inp.utterance ?? ''),
+        activeEntityIds: Array.isArray(inp.activeEntityIds) ? inp.activeEntityIds : [],
+        selectedOptionId: typeof inp.selectedOptionId === 'string' ? inp.selectedOptionId : undefined,
+      });
+      const latencyMs = Math.max(1, Date.now() - startMs);
+      if (resolved?.kind === 'context_bundle') {
+        await ctx.petriStore.recordUsageMetrics?.({
+          requestId: transition.runId,
+          jobId: transition.transitionId,
+          tenantId: transition.tenantId,
+          actorUserId: actorId,
+          spaceId: transition.spaceId,
+          intent: 'nvidia_auto_ontology',
+          provider: 'nvidia_auto_ontology',
+          modelId: 'nvidia_auto_ontology',
+          latencyMs,
+          outcome: 'succeeded',
+          gpuMs: typeof inp.gpuMs === 'number' ? inp.gpuMs : latencyMs,
+        });
+      }
+      return resolved;
+    };
+  }
+
   let total = 0;
   total += await drainRunTransitions(ctx.petriStore, registry, {
     entitlementGate: ctx.entitlementGate,
@@ -580,6 +649,8 @@ async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, r
 
     const maybeRun = await petriStore.getRun?.(cmd.operationId);
     if (maybeRun && maybeRun.status === 'awaiting_confirmation' && maybeRun.resultJson?.pendingBuild) {
+      const pendingPaidFeature = maybeRun.resultJson?.pendingBuild?.requestedPaidFeature;
+      const resumeStartMs = Date.now();
       const resumed = await confirmOperation({
         store: petriStore,
         actorId,
@@ -592,6 +663,21 @@ async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, r
         computeRunner,
         autoExecute: false,
       });
+      if (resumed.applied && pendingPaidFeature === 'nvidia_auto_ontology') {
+        const latencyMs = Math.max(1, Date.now() - resumeStartMs);
+        await petriStore.recordUsageMetrics?.({
+          requestId: cmd.operationId,
+          tenantId,
+          actorUserId: actorId,
+          spaceId,
+          intent: 'nvidia_auto_ontology',
+          provider: 'nvidia_auto_ontology',
+          modelId: 'nvidia_auto_ontology',
+          latencyMs,
+          outcome: 'succeeded',
+          gpuMs: latencyMs,
+        });
+      }
       if (drainMode === 'sync') {
         await drainPetriTransitions(ctx);
       } else if (drainMode !== 'manual') {
@@ -653,6 +739,7 @@ async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, r
       return true;
     }
 
+    const dispatchStartMs = Date.now();
     const dispatched = await dispatchUtterance({
       store: petriStore,
       envelope: {
@@ -678,6 +765,26 @@ async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, r
       selectedOptionId: typeof body.selectedOptionId === 'string' ? body.selectedOptionId : undefined,
       autoExecute: false,
     });
+
+    if (
+      cmd.requestedPaidFeature === 'nvidia_auto_ontology' &&
+      !dispatched.blockedByEntitlement &&
+      !dispatched.interrupted
+    ) {
+      const latencyMs = Math.max(1, Date.now() - dispatchStartMs);
+      await petriStore.recordUsageMetrics?.({
+        requestId: dispatched.runId,
+        tenantId,
+        actorUserId: actorId,
+        spaceId,
+        intent: 'nvidia_auto_ontology',
+        provider: 'nvidia_auto_ontology',
+        modelId: 'nvidia_auto_ontology',
+        latencyMs,
+        outcome: 'succeeded',
+        gpuMs: latencyMs,
+      });
+    }
 
     if (dispatched.blockedByEntitlement || dispatched.interrupted) {
       const latestSeq = await getLatestEventSeqSafe(petriStore, spaceId);

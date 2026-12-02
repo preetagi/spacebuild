@@ -5,6 +5,7 @@ import type { DeskAction, DeskUIState } from "./useDeskState"
 import type { NebulaMessageBlock } from "./ui-types"
 
 export type UseJobPollingOptions = {
+  enabled?: boolean
   shareToken: string
   activeSpaceId: string
   reqOpts: (signal?: AbortSignal) => RequestOptions
@@ -15,6 +16,7 @@ export type UseJobPollingOptions = {
 }
 
 export function useJobPolling({
+  enabled = true,
   shareToken,
   activeSpaceId,
   reqOpts,
@@ -33,7 +35,7 @@ export function useJobPolling({
   }, [activeSpaceId, chatRuntime.setMessages])
 
   const pollActiveJobsNow = useCallback(async () => {
-    if (shareToken) return
+    if (!enabled || shareToken) return
     try {
       const { jobs } = await getActiveJobs(reqOpts())
       const nextJobs = jobs || []
@@ -93,9 +95,10 @@ export function useJobPolling({
     } catch {
       // Non-fatal
     }
-  }, [patch, reqOpts, setField, shareToken])
+  }, [enabled, patch, reqOpts, setField, shareToken])
 
   useEffect(() => {
+    if (!enabled || shareToken) return
     let cancelled = false
     void Promise.resolve().then(() => !cancelled && void pollActiveJobsNow())
     const timer = setInterval(() => void pollActiveJobsNow(), 2000)
@@ -103,7 +106,7 @@ export function useJobPolling({
       cancelled = true
       clearInterval(timer)
     }
-  }, [pollActiveJobsNow])
+  }, [enabled, pollActiveJobsNow, shareToken])
 
   const handleJobsDispatched = useCallback(
     (jobs: DeskUIState["activeJobs"], delayMs: number) => {
@@ -114,9 +117,11 @@ export function useJobPolling({
           return [...jobs, ...prev.filter((j) => !ids.has(j.id))]
         },
       })
-      window.setTimeout(() => void pollActiveJobsNow(), delayMs)
+      if (enabled && !shareToken) {
+        window.setTimeout(() => void pollActiveJobsNow(), delayMs)
+      }
     },
-    [dispatch, pollActiveJobsNow],
+    [dispatch, enabled, pollActiveJobsNow, shareToken],
   )
 
   return { pollActiveJobsNow, handleJobsDispatched }
