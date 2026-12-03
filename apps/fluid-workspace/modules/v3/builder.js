@@ -516,6 +516,34 @@ function buildNeutralBlankSlate(title, icon = null, theme = 'cream', prompt = ''
   if (routed.fieldExtensions.includes('attachments')) {
     fields.fld_attachments = { slug: 'attachments', type: 'attachments', label: 'Attachments' };
   }
+  if (routed.fieldExtensions.includes('relation')) {
+    fields.fld_related = { slug: 'related', type: 'string', label: 'Linked Item' };
+  }
+
+  // Domain-bespoke fields for rich capability bundles
+  if (routed.bundleId === 'travel_itinerary' || routed.bundleId === 'finance_budget' || routed.bundleId === 'event_planning') {
+    fields.fld_amount = { slug: 'amount', type: 'currency', label: 'Budget', currencyCode: 'USD' };
+    fields.fld_category = {
+      slug: 'category',
+      type: 'string',
+      label: 'Category',
+      options:
+        routed.bundleId === 'travel_itinerary'
+          ? ['Sightseeing', 'Dining', 'Stay', 'Transit']
+          : routed.bundleId === 'event_planning'
+            ? ['Venue', 'Catering', 'Guests', 'Logistics']
+            : ['Essentials', 'Savings', 'Discretionary', 'Recurring'],
+    };
+  } else if (routed.bundleId === 'wellness_nutrition' || routed.bundleId === 'habit_quick_log') {
+    fields.fld_value = { slug: 'value', type: 'number', label: 'Session Target' };
+    fields.fld_category = { slug: 'category', type: 'string', label: 'Focus', options: ['Strength', 'Cardio', 'Nutrition', 'Recovery'] };
+  } else if (routed.bundleId === 'curation_library' || routed.bundleId === 'visual_catalog') {
+    fields.fld_rating = { slug: 'rating', type: 'rating', label: 'Rating', maxRating: 5 };
+    fields.fld_tags = { slug: 'tags', type: 'tags', label: 'Tags' };
+  } else if (routed.bundleId === 'project_execution' || routed.bundleId === 'pipeline_board') {
+    fields.fld_progress = { slug: 'progress', type: 'progress', label: 'Completion' };
+    fields.fld_owner = { slug: 'owner', type: 'string', label: 'Owner' };
+  }
 
   const entDef = {
     slug: `${slug}_items`,
@@ -524,8 +552,8 @@ function buildNeutralBlankSlate(title, icon = null, theme = 'cream', prompt = ''
   };
   const docs = {
     [docId]: {
-      title: `${shortTitle} Notes`,
-      initialMarkdown: `## ${shortTitle} Guide\n- [ ] Review initial priorities\n- [ ] Customize fields or add entries`,
+      title: `${shortTitle} Playbook`,
+      initialMarkdown: `## ${shortTitle} Playbook\n- [ ] Set top priorities for **${shortTitle}**\n- [ ] Customize views or ask Nebula to evolve this Space`,
     },
   };
   const queries = {};
@@ -534,9 +562,11 @@ function buildNeutralBlankSlate(title, icon = null, theme = 'cream', prompt = ''
     cardTitle: shortTitle,
     ent: entDef,
     queries,
-    attachedDocId: docId,
+    attachedDocId: null,
     docs,
   });
+
+  const secondaryCards = [];
 
   if (routed.primaryBlock === 'dependency-gantt') {
     views.unshift({
@@ -677,7 +707,296 @@ function buildNeutralBlankSlate(title, icon = null, theme = 'cream', prompt = ''
         },
       ],
     });
+  } else if (routed.bundleId === 'travel_itinerary' || routed.primaryBlock === 'timeline') {
+    const sumQry = `qry_${slug}_budget_sum`;
+    if (fields.fld_amount) queries[sumQry] = { entityId: entId, fieldId: 'fld_amount', aggregate: 'sum' };
+    views.unshift({
+      id: 'vw_itinerary',
+      label: 'Itinerary',
+      kind: 'overview',
+      entityId: entId,
+      blocks: [
+        {
+          id: `blk_timeline_${entId}`,
+          schemaVersion: 1,
+          type: 'timeline',
+          props: {
+            title: `${shortTitle} Day-by-Day`,
+            entityId: entId,
+            dateFieldId: 'fld_target_date',
+            titleFieldId: 'fld_title',
+            statusFieldId: 'fld_status',
+          },
+        },
+      ],
+    });
+    secondaryCards.push({
+      id: `crd_${slug}_prep`,
+      title: `${shortTitle} Budget & Packing`,
+      icon: 'compass',
+      surface: 'elevated',
+      schemaVersion: 1,
+      permissions: { owner: 'shape', editor: 'shape', member: 'use', viewer: 'view' },
+      social: { reactionsEnabled: true, celebrateMilestones: true },
+      defaultViewId: 'vw_prep',
+      views: [
+        {
+          id: 'vw_prep',
+          label: 'Budget & Prep',
+          kind: 'overview',
+          entityId: entId,
+          blocks: [
+            ...(fields.fld_amount
+              ? [
+                  {
+                    id: `blk_prog_${entId}`,
+                    schemaVersion: 1,
+                    type: 'progress-bar',
+                    props: { title: 'Trip Budget Used', queryId: sumQry, max: 1500, unit: 'USD' },
+                  },
+                  {
+                    id: `blk_chart_cat_${entId}`,
+                    schemaVersion: 1,
+                    type: 'chart',
+                    props: { chartType: 'bar', title: 'Spend by Category', entityId: entId, xFieldId: 'fld_category', yFieldId: 'fld_amount', aggregate: 'sum' },
+                  },
+                ]
+              : []),
+            {
+              id: `blk_pack_${entId}`,
+              schemaVersion: 1,
+              type: 'checklist',
+              props: {
+                title: 'Essentials Checklist',
+                items: [
+                  { id: 'chk_1', label: 'Confirm reservations & transit passes', checked: true },
+                  { id: 'chk_2', label: 'Pack essentials & chargers', checked: false },
+                  { id: 'chk_3', label: 'Save offline map & emergency contacts', checked: false },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    });
+  } else if (routed.bundleId === 'finance_budget') {
+    const sumQry = `qry_${slug}_spent`;
+    queries[sumQry] = { entityId: entId, fieldId: 'fld_amount', aggregate: 'sum' };
+    views.unshift({
+      id: 'vw_spending',
+      label: 'Breakdown',
+      kind: 'overview',
+      entityId: entId,
+      blocks: [
+        {
+          id: `blk_budget_prog_${entId}`,
+          schemaVersion: 1,
+          type: 'progress-bar',
+          props: { title: 'Monthly Budget Cap', queryId: sumQry, max: 2500, unit: 'USD' },
+        },
+        {
+          id: `blk_spend_chart_${entId}`,
+          schemaVersion: 1,
+          type: 'chart',
+          props: { chartType: 'bar', title: 'Spending by Category', entityId: entId, xFieldId: 'fld_category', yFieldId: 'fld_amount', aggregate: 'sum' },
+        },
+      ],
+    });
+    secondaryCards.push({
+      id: `crd_${slug}_quicklog`,
+      title: 'Quick Expense Log',
+      icon: 'wallet',
+      surface: 'elevated',
+      schemaVersion: 1,
+      permissions: { owner: 'shape', editor: 'shape', member: 'use', viewer: 'view' },
+      social: { reactionsEnabled: true, celebrateMilestones: true },
+      defaultViewId: 'vw_quick',
+      views: [
+        {
+          id: 'vw_quick',
+          label: '1-Tap Log',
+          kind: 'overview',
+          entityId: entId,
+          blocks: [
+            {
+              id: `blk_qlog_${entId}`,
+              schemaVersion: 1,
+              type: 'quick-log',
+              props: {
+                title: 'Log Expense Instantly',
+                entityId: entId,
+                fieldIds: ['fld_title', 'fld_amount', 'fld_category'],
+                buttonLabel: 'Log Expense',
+              },
+            },
+          ],
+        },
+      ],
+    });
+  } else if (routed.bundleId === 'wellness_nutrition' || routed.primaryBlock === 'quick-log') {
+    views.unshift({
+      id: 'vw_daily',
+      label: 'Daily Pulse',
+      kind: 'overview',
+      entityId: entId,
+      blocks: [
+        {
+          id: `blk_streak_${entId}`,
+          schemaVersion: 1,
+          type: 'streak-badge',
+          props: { title: `${shortTitle} Streak`, entityId: entId, dateFieldId: 'fld_target_date', targetDays: 7 },
+        },
+        {
+          id: `blk_qlog_${entId}`,
+          schemaVersion: 1,
+          type: 'quick-log',
+          props: {
+            title: 'One-Tap Check-In',
+            entityId: entId,
+            fieldIds: ['fld_title', ...(fields.fld_value ? ['fld_value'] : []), ...(fields.fld_category ? ['fld_category'] : [])],
+            buttonLabel: 'Log Session',
+          },
+        },
+      ],
+    });
+    secondaryCards.push({
+      id: `crd_${slug}_schedule`,
+      title: `${shortTitle} Schedule`,
+      icon: 'heart',
+      surface: 'elevated',
+      schemaVersion: 1,
+      permissions: { owner: 'shape', editor: 'shape', member: 'use', viewer: 'view' },
+      social: { reactionsEnabled: true, celebrateMilestones: true },
+      defaultViewId: 'vw_cal',
+      views: [
+        {
+          id: 'vw_cal',
+          label: 'Calendar',
+          kind: 'overview',
+          entityId: entId,
+          blocks: [
+            {
+              id: `blk_cal_${entId}`,
+              schemaVersion: 1,
+              type: 'calendar',
+              props: { title: 'Weekly Plan', entityId: entId, dateFieldId: 'fld_target_date', titleFieldId: 'fld_title', statusFieldId: 'fld_status', mode: 'week' },
+            },
+          ],
+        },
+      ],
+    });
+  } else if (routed.bundleId === 'curation_library' || routed.primaryBlock === 'gallery') {
+    views.unshift({
+      id: 'vw_gallery',
+      label: 'Collection',
+      kind: 'overview',
+      entityId: entId,
+      blocks: [
+        {
+          id: `blk_filter_${entId}`,
+          schemaVersion: 1,
+          type: 'filter-bar',
+          props: { entityId: entId, statusFieldId: 'fld_status', ...(fields.fld_tags ? { tagFieldId: 'fld_tags' } : {}), searchable: true },
+        },
+        {
+          id: `blk_gal_${entId}`,
+          schemaVersion: 1,
+          type: 'gallery',
+          props: {
+            title: `${shortTitle} Gallery`,
+            entityId: entId,
+            titleFieldId: 'fld_title',
+            statusFieldId: 'fld_status',
+            ...(fields.fld_rating ? { ratingFieldId: 'fld_rating' } : {}),
+            ...(fields.fld_tags ? { tagFieldId: 'fld_tags' } : {}),
+          },
+        },
+      ],
+    });
+  } else if (routed.bundleId === 'event_planning') {
+    views.unshift({
+      id: 'vw_runofshow',
+      label: 'Run of Show',
+      kind: 'overview',
+      entityId: entId,
+      blocks: [
+        {
+          id: `blk_evt_tl_${entId}`,
+          schemaVersion: 1,
+          type: 'timeline',
+          props: { title: `${shortTitle} Timeline`, entityId: entId, dateFieldId: 'fld_target_date', titleFieldId: 'fld_title', statusFieldId: 'fld_status' },
+        },
+        {
+          id: `blk_evt_chk_${entId}`,
+          schemaVersion: 1,
+          type: 'checklist',
+          props: {
+            title: 'Readiness Checklist',
+            items: [
+              { id: 'chk_1', label: 'Lock date & venue', checked: true },
+              { id: 'chk_2', label: 'Send invites & collect RSVPs', checked: false },
+              { id: 'chk_3', label: 'Finalize menu & schedule', checked: false },
+            ],
+          },
+        },
+      ],
+    });
+    secondaryCards.push({
+      id: `crd_${slug}_vote`,
+      title: 'Group Poll',
+      icon: 'sparkles',
+      surface: 'elevated',
+      schemaVersion: 1,
+      permissions: { owner: 'shape', editor: 'shape', member: 'use', viewer: 'view' },
+      social: { reactionsEnabled: true, celebrateMilestones: true },
+      defaultViewId: 'vw_poll',
+      views: [
+        {
+          id: 'vw_poll',
+          label: 'Vote',
+          kind: 'overview',
+          blocks: [
+            {
+              id: `blk_poll_${entId}`,
+              schemaVersion: 1,
+              type: 'poll',
+              props: { question: `Which option works best for ${shortTitle}?`, options: ['Saturday Evening', 'Sunday Brunch', 'Next Weekend'] },
+            },
+          ],
+        },
+      ],
+    });
+  } else if (routed.bundleId === 'project_execution' || routed.primaryBlock === 'kanban') {
+    views.unshift({
+      id: 'vw_kanban_main',
+      label: 'Board',
+      kind: 'board',
+      entityId: entId,
+      blocks: [
+        {
+          id: `blk_kan_${entId}`,
+          schemaVersion: 1,
+          type: 'kanban',
+          props: { title: `${shortTitle} Board`, entityId: entId, groupFieldId: 'fld_status', labelFieldId: 'fld_title', fieldIds: Object.keys(fields) },
+        },
+      ],
+    });
   }
+
+  secondaryCards.push({
+    id: `crd_${slug}_playbook`,
+    kind: 'doc',
+    docId,
+    title: `${shortTitle} Playbook`,
+    icon: 'book',
+    surface: 'elevated',
+    minimizedTile: { statusText: 'Playbook', accentTone: 'tinted' },
+    schemaVersion: 1,
+    permissions: { owner: 'shape', editor: 'shape', member: 'use', viewer: 'view' },
+    social: { reactionsEnabled: true, celebrateMilestones: false },
+    defaultViewId: 'vw_doc',
+    views: [{ id: 'vw_doc', label: 'Playbook', kind: 'doc', docId, blocks: [] }],
+  });
 
   const defaultViewId = views[0]?.id || 'vw_overview';
 
@@ -716,6 +1035,7 @@ function buildNeutralBlankSlate(title, icon = null, theme = 'cream', prompt = ''
         defaultViewId,
         views,
       },
+      ...secondaryCards,
     ],
     seedRecords: {
       [entId]: buildStarterRowsForEntity(entId, entDef),
@@ -835,7 +1155,25 @@ function normalizeFieldsMap(rawFields) {
   const out = {};
   if (Array.isArray(rawFields)) {
     rawFields.forEach((rawItem, idx) => {
-      const f = typeof rawItem === 'string' ? { label: rawItem, type: 'string' } : rawItem;
+      let f;
+      if (Array.isArray(rawItem)) {
+        const [tupleId, tupleType, third, fourth] = rawItem;
+        const isReqBool = typeof third === 'boolean' || typeof third === 'number';
+        const extra = isReqBool ? fourth : third;
+        f = {
+          id: String(tupleId || ''),
+          slug: String(tupleId || '').replace(/^fld_/, ''),
+          type: tupleType || 'string',
+          ...(isReqBool ? { required: Boolean(third) } : {}),
+          ...(Array.isArray(extra) ? { options: extra.map(String) } : {}),
+          ...(typeof extra === 'string' && /^[A-Z]{3}$/.test(extra.trim()) ? { currencyCode: extra.trim() } : {}),
+          ...(extra && typeof extra === 'object' && !Array.isArray(extra) ? extra : {}),
+        };
+      } else if (typeof rawItem === 'string') {
+        f = { label: rawItem, type: 'string' };
+      } else {
+        f = rawItem;
+      }
       if (!f || typeof f !== 'object') return;
       const rawKey = f.slug || f.name || f.label || (f.id ? String(f.id).replace(/^fld_/, '') : '');
       let slug = String(rawKey || SEMANTIC_FALLBACK_SLUGS[idx] || `detail_${idx + 1}`)
@@ -964,25 +1302,82 @@ export function normalizeSingleBlock(rawBlock, {
   depth = 1,
 }) {
   if (depth > MAX_BLOCK_TREE_DEPTH) return null;
-  if (!isPlainObject(rawBlock)) return null;
-  const type = normalizeBlockType(rawBlock.type);
+  let blockObj = rawBlock;
+  if (Array.isArray(rawBlock)) {
+    const [tupleType, secondArg, thirdArg] = rawBlock;
+    const secondIsChildren = Array.isArray(secondArg);
+    const baseProps = !secondIsChildren && isPlainObject(secondArg) ? { ...secondArg } : {};
+    const propChildren = Array.isArray(baseProps.children) ? baseProps.children : null;
+    delete baseProps.children;
+    const resolvedChildren = Array.isArray(thirdArg)
+      ? thirdArg
+      : secondIsChildren
+        ? secondArg
+        : propChildren;
+    blockObj = {
+      type: tupleType,
+      props: baseProps,
+      ...(Array.isArray(resolvedChildren) ? { children: resolvedChildren } : {}),
+    };
+  } else if (isPlainObject(rawBlock) && isPlainObject(rawBlock.props) && Array.isArray(rawBlock.props.children) && !Array.isArray(rawBlock.children)) {
+    const nextProps = { ...rawBlock.props };
+    const propChildren = nextProps.children;
+    delete nextProps.children;
+    blockObj = { ...rawBlock, props: nextProps, children: propChildren };
+  }
+  if (!isPlainObject(blockObj)) return null;
+  const type = normalizeBlockType(blockObj.type);
   if (!type) return null;
 
-  let blockId = isNonEmptyString(rawBlock.id) ? rawBlock.id.trim() : `blk_${viewId}_${bIdx + 1}`;
+  let blockId = isNonEmptyString(blockObj.id) ? blockObj.id.trim() : `blk_${viewId}_${bIdx + 1}`;
   if (usedBlockIds.has(blockId)) {
     blockId = `${blockId}_${bIdx + 1}`;
   }
   usedBlockIds.add(blockId);
 
   const schemaVersion =
-    Number.isInteger(rawBlock.schemaVersion) && rawBlock.schemaVersion >= 1 ? rawBlock.schemaVersion : 1;
+    Number.isInteger(blockObj.schemaVersion) && blockObj.schemaVersion >= 1 ? blockObj.schemaVersion : 1;
 
-  const props = isPlainObject(rawBlock.props) ? { ...rawBlock.props } : {};
+  const props = isPlainObject(blockObj.props) ? { ...blockObj.props } : {};
   if ('condition' in props && typeof props.condition === 'string') {
     delete props.condition;
   }
+  if (type === 'checklist' && props.doneFieldId && !props.fieldId) {
+    props.fieldId = props.doneFieldId;
+    delete props.doneFieldId;
+  }
+  if (type === 'kanban' && props.groupBy && !props.groupFieldId) {
+    props.groupFieldId = props.groupBy;
+    delete props.groupBy;
+  }
+  if (type === 'chart' && props.groupBy && !props.xFieldId) {
+    props.xFieldId = props.groupBy;
+    delete props.groupBy;
+  }
+  if (type === 'rich-text' && typeof props.text === 'string' && !props.content) {
+    props.content = props.text;
+    delete props.text;
+  }
+  if (type === 'callout' && typeof props.text === 'string' && !props.body && !props.content) {
+    props.body = props.text;
+    delete props.text;
+  }
 
-  // Repair living-doc docId if provided
+  // Repair living-doc docId if provided (auto-create doc if missing)
+  if (type === 'living-doc') {
+    const resolvedDoc =
+      resolveDocId(props.docId, docs) ||
+      (isNonEmptyString(props.docId) ? props.docId.trim() : null) ||
+      Object.keys(docs || {})[0] ||
+      'doc_notes';
+    props.docId = resolvedDoc;
+    if (!docs[resolvedDoc]) {
+      docs[resolvedDoc] = {
+        title: isNonEmptyString(props.title) ? props.title.trim() : 'Notes',
+        initialMarkdown: `## ${isNonEmptyString(props.title) ? props.title.trim() : 'Notes'}\n- [ ] Capture key notes`,
+      };
+    }
+  }
   if (type === 'living-doc') {
     const resolvedDoc = resolveDocId(props.docId, docs) || Object.keys(docs || {})[0] || null;
     if (resolvedDoc) {
@@ -1070,16 +1465,45 @@ export function normalizeSingleBlock(rawBlock, {
     }
   }
 
-  // Chart repair: ensure xFieldId exists when targetEnt is present
-  if (type === 'chart' && targetEnt && !props.xFieldId) {
-    const fieldEntries = Object.entries(targetEnt.fields || {});
-    const bestX =
-      fieldEntries.find(([, f]) => Array.isArray(f.options) && f.options.length > 0) ||
-      fieldEntries.find(([, f]) => f.type === 'date' || f.type === 'datetime') ||
-      fieldEntries[0];
-    if (bestX) {
-      props.xFieldId = bestX[0];
+  // Chart repair: ensure chartType and xFieldId exist when targetEnt is present
+  if (type === 'chart') {
+    if (!['bar', 'line', 'area', 'donut'].includes(String(props.chartType))) {
+      props.chartType = 'bar';
     }
+    if (targetEnt && !props.xFieldId) {
+      const fieldEntries = Object.entries(targetEnt.fields || {});
+      const bestX =
+        fieldEntries.find(([, f]) => Array.isArray(f.options) && f.options.length > 0) ||
+        fieldEntries.find(([, f]) => f.type === 'date' || f.type === 'datetime') ||
+        fieldEntries[0];
+      if (bestX) {
+        props.xFieldId = bestX[0];
+      }
+    }
+  }
+
+  // Checklist repair: ensure items array exists
+  if (type === 'checklist') {
+    if (Array.isArray(props.items)) {
+      props.items = props.items.map((it, idx) =>
+        typeof it === 'string'
+          ? { id: `chk_${idx + 1}`, label: it, checked: false }
+          : isPlainObject(it)
+            ? { id: String(it.id || `chk_${idx + 1}`), label: String(it.label || it.text || `Item ${idx + 1}`), checked: Boolean(it.checked) }
+            : { id: `chk_${idx + 1}`, label: `Item ${idx + 1}`, checked: false }
+      );
+    } else {
+      props.items = [];
+    }
+  }
+
+  // Poll & rich-text defaults
+  if (type === 'poll') {
+    if (!isNonEmptyString(props.question)) props.question = String(props.title || 'Quick Poll');
+    if (!Array.isArray(props.options) || props.options.length < 2) props.options = ['Option A', 'Option B'];
+  }
+  if (type === 'rich-text' && typeof props.content !== 'string') {
+    props.content = String(props.title || '');
   }
 
   // Kanban repair: ensure groupFieldId exists when targetEnt is present
@@ -1171,8 +1595,8 @@ export function normalizeSingleBlock(rawBlock, {
 
   if (CONTAINER_BLOCK_TYPES.has(type)) {
     let normalizedChildren = [];
-    if (Array.isArray(rawBlock.children) && depth < MAX_BLOCK_TREE_DEPTH) {
-      normalizedChildren = rawBlock.children
+    if (Array.isArray(blockObj.children) && depth < MAX_BLOCK_TREE_DEPTH) {
+      normalizedChildren = blockObj.children
         .map((child, childIdx) =>
           normalizeSingleBlock(child, {
             viewId,
@@ -1190,12 +1614,15 @@ export function normalizeSingleBlock(rawBlock, {
         )
         .filter(Boolean);
     }
+    if (normalizedChildren.length === 0 && depth === 1) {
+      return null;
+    }
     return {
       id: blockId,
       schemaVersion,
       type,
       props,
-      ...(normalizedChildren.length > 0 || Array.isArray(rawBlock.children) ? { children: normalizedChildren } : {}),
+      ...(normalizedChildren.length > 0 || Array.isArray(blockObj.children) ? { children: normalizedChildren } : {}),
     };
   }
 
@@ -1442,7 +1869,8 @@ export function normalizeSynthesizedDocument(raw, { title, icon, theme } = {}) {
 
       // Doc-only card without custom non-doc blocks
       const hasCustomBlockViews =
-        Array.isArray(rc.views) && rc.views.some((v) => Array.isArray(v?.blocks) && v.blocks.length > 0);
+        (Array.isArray(rc.views) && rc.views.some((v) => Array.isArray(v?.blocks) && v.blocks.length > 0)) ||
+        (Array.isArray(rc.blocks) && rc.blocks.length > 0);
       if ((rc.kind === 'doc' || (rc.docId && docs[rc.docId])) && !hasCustomBlockViews) {
         const targetDocId = resolveDocId(rc.docId, docs) || docIds[0];
         if (targetDocId) {
@@ -1470,7 +1898,12 @@ export function normalizeSynthesizedDocument(raw, { title, icon, theme } = {}) {
         }
       }
 
-      const rawViews = Array.isArray(rc.views) ? rc.views : [];
+      const rawViews =
+        Array.isArray(rc.views) && rc.views.length > 0
+          ? rc.views
+          : Array.isArray(rc.blocks) && rc.blocks.length > 0
+            ? [{ id: `vw_${cardId}_overview`, label: 'Overview', kind: 'overview', entityId: fallbackEid, blocks: rc.blocks }]
+            : [];
       let cardPrimaryEntityId = fallbackEid;
       for (const rv of rawViews) {
         const resolved = resolveEntityId(rv?.entityId, entities);
@@ -1757,17 +2190,20 @@ function hydrateSeedRecordsDeterministic(entities, { prompt = '', memoryFacts = 
 }
 
 function buildFastStageASystemPrompt({ prompt, routingHint, memoryFacts = [], canonicalBuilderHint = '' }) {
-  const catalog = generatePrunedBlockCatalog(prompt);
+  const catalog = generatePrunedBlockCatalog(prompt, { maxBlocks: 16 });
   const memoryBlock = formatMemoryContextBlock(memoryFacts);
   const parts = [
-    'You are the Space Mango V4.0 Fast Space Architect.',
+    'You are the Space Mango V4.0 Creative Space Architect.',
     'Output ONLY a compact single-line JSON CompactBlueprint (NO seedRecords, NO markdown fences).',
-    'Design 2-3 cohesive Cards tailored to the user goal (workspace Card + companion/Living Doc Card).',
+    'CREATIVE ARCHITECTURE RULES (MANDATORY):',
+    '1. NO COOKIE-CUTTER TABLES: Never output a generic single-card metric-row + table clone. Compose 2-3 distinct Cards where EACH Card leads with a different visual/interactive block tailored to the domain.',
+    '2. PICK EXPRESSIVE BLOCKS: Lead with "timeline" (itineraries/roadmaps), "calendar" (schedules/agendas), "kanban" (stages/boards), "gallery" (places/recipes/books/media), "streak-badge"+"quick-log" (habits/workouts/expenses), "progress-bar"+"chart" (budgets/goals), "checklist" (packing/prep), "poll" (group choices), "spaced-review", "time-tracker", "capture-queue", "columns" (2-pane splits), and "living-doc" (playbooks/guides).',
+    '3. RICH CONCISE FIELDS: Use 2-3 specialized entities (4-6 concise fields each) with typed fields (currency, rating, progress, date, tags, boolean, textarea, formula) — never all plain strings.',
     `Routing: ${routingHint}`,
     'CompactBlueprint JSON:',
     '- name (2-5 words), subtitle, icon, theme ("cream"|"linen"|"studio"|"mono"|"mango"|"paper"|"forest"|"midnight")',
     '- docs?: { "doc_<slug>": { title, initialMarkdown } }',
-    '- entities: { "ent_<slug>": { label?, fields: [ ["fld_<slug>", type, required?, optionsOrCurrencyOrFormula?], ... ] } }',
+    '- entities: { "ent_<slug>": { label, fields: [ ["fld_<slug>", type, requiredBool, optionsArrayOrCurrencyOrFormula?], ... ] } }',
     '  field types: string|textarea|number|currency|rating|progress|boolean|date|datetime|email|url|tags|image|relation|attachments',
     '- queries: { "qry_<slug>": { entityId, aggregate: "count"|"sum"|"avg"|"min"|"max", fieldId?, filter? } }',
     '- cards: [ { id: "crd_<slug>", title, icon?, blocks?: [ [blockType, props, children?], ... ], views?: [ { id, label, kind?, entityId?, docId?, blocks } ] } ]',
@@ -1786,7 +2222,10 @@ function buildFastStageASystemPrompt({ prompt, routingHint, memoryFacts = [], ca
 function looksLikeCompactBlueprint(parsed) {
   if (!parsed || typeof parsed !== 'object' || parsed.format) return false;
   if (!parsed.entities || typeof parsed.entities !== 'object' || !Array.isArray(parsed.cards)) return false;
-  return Object.values(parsed.entities).some((ent) => Array.isArray(ent?.fields));
+  return (
+    Object.values(parsed.entities).some((ent) => Array.isArray(ent?.fields)) ||
+    parsed.cards.some((c) => Array.isArray(c?.blocks) && (!Array.isArray(c?.views) || c.views.length === 0))
+  );
 }
 
 function validateStageACandidate(parsed, { title, icon, theme, prompt }) {
@@ -2000,8 +2439,8 @@ export async function synthesizeSpaceFast({
           content: `Synthesize a Space for: "${prompt || title}". Title: "${title}". Icon: "${selectedIcon}".`,
         },
       ],
-      temperature: 0.2,
-      maxTokens: 1800,
+      temperature: 0.45,
+      maxTokens: 2600,
       responseFormat: { type: 'json_object' },
       timeoutMs: syncAttemptTimeoutMs,
       abortSignal: totalAbortSignal,

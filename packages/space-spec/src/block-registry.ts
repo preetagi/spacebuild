@@ -1623,7 +1623,21 @@ export function selectBlocksForPrompt(prompt: string, maxBlocks = 8): string[] {
   }
 
   if (selected.length < limit) {
-    for (const fallback of ['chart', 'button-row', 'checklist', 'callout']) {
+    for (const fallback of [
+      'chart',
+      'kanban',
+      'calendar',
+      'timeline',
+      'gallery',
+      'checklist',
+      'quick-log',
+      'progress-bar',
+      'streak-badge',
+      'poll',
+      'button-row',
+      'callout',
+      'filter-bar',
+    ]) {
       if (selected.length >= limit) break;
       if (!selected.includes(fallback)) {
         selected.push(fallback);

@@ -356,3 +356,24 @@
   - Visual screenshot verified via `read_file`:
 
 ![v5.3.1 Clean Desk QA](docs/assets/qa/v531_clean_desk_qa.png)
+
+---
+
+## Entry #14 — `v5.3.2` Creative, Domain-Bespoke App Synthesis & Multi-Domain Live QA (`2026-12-03`)
+
+- **Root Cause Fixed:** Previously, quirky LLM `CompactBlueprint` outputs (field/block aliases, 3-item option tuples, extra props violating `z.strictObject`, or 2-argument container tuples `["stack", [...]]`) failed strict expansion and fell back to `normalizeSynthesizedDocument`, which ignored `card.blocks` and replaced cards with `enrichEntityWorkspace` (`metric-row + table + reaction-bar`), while `intent-block-router.js` defaulted most everyday prompts to `compact_records` (`table`).
+- **Automated Verification:**
+  - `npm test`: **103/103 PASS**.
+  - `node --test apps/fluid-workspace/test/v52-fast-builder.test.js apps/fluid-workspace/test/block-routing.test.js`: **12/12 PASS** (including `v5.3.2` regression verifying quirky `CompactBlueprint` auto-healing and 5 distinct block signatures across 5 domains).
+  - `node scripts/run-evals.js --mode=offline`: **97/97 PASS** (`routing_acc: 1`, `jargon_hits: 0`).
+  - `node scripts/check-bundle-budget.js`: **PASS** (`153.09 KB <= 220.00 KB` gzip).
+- **Live Multi-Domain Chromium Verification (`http://127.0.0.1:3000/app`, `1440×900`, `0` console errors):**
+  1. **Travel (`Weekend trip to Kyoto`):** 3 side-by-side Cards — `Day by Day` (`metric-row` + `timeline` + `form`), `Sights & Stays` (`gallery` with star ratings & price tags), `Packing & Cash` (`progress-bar` + `quick-log` + `table`).
+  2. **Fitness (`Strength workout and daily nutrition check-in`):** 2 Cards — `Today's Check-In` (`stack` of `streak-badge` + 1-tap `+ Log today's lift` `quick-log` + `+ Nutrition check-in` `quick-log`, zero spreadsheet clutter) + `Training & Fueling` (`living-doc` playbook).
+  3. **Curation (`Sci-fi book reading club`):** `midnight` theme — `Reading Collection` (`gallery` with 5-star ratings & genre tags + rated `table`).
+
+![v5.3.2 Kyoto Travel Space](docs/assets/qa/v532_kyoto_desk.png)
+
+![v5.3.2 Fitness & Nutrition Space](docs/assets/qa/v532_fitness_desk.png)
+
+![v5.3.2 Sci-Fi Book Club Space](docs/assets/qa/v532_books_desk.png)

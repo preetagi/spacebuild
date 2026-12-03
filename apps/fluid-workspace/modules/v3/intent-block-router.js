@@ -132,6 +132,54 @@ export const CAPABILITY_BUNDLES = Object.freeze({
     fieldHints: ['string'],
     description: 'Shortcut links navigating between Cards and Views inside a Space.',
   },
+  travel_itinerary: {
+    id: 'travel_itinerary',
+    primaryBlock: 'timeline',
+    recommendedBlocks: assertRegistered(['timeline', 'gallery', 'checklist', 'chart', 'living-doc']),
+    calendarMode: null,
+    fieldHints: ['date', 'string', 'currency', 'tags'],
+    description: 'Day-by-day trip itinerary timeline paired with places gallery, packing checklist, and trip budget breakdown.',
+  },
+  finance_budget: {
+    id: 'finance_budget',
+    primaryBlock: 'chart',
+    recommendedBlocks: assertRegistered(['metric-row', 'progress-bar', 'chart', 'quick-log', 'table']),
+    calendarMode: null,
+    fieldHints: ['currency', 'date', 'string'],
+    description: 'Category spending chart, budget cap progress bar, 1-tap expense quick-log, and ledger.',
+  },
+  wellness_nutrition: {
+    id: 'wellness_nutrition',
+    primaryBlock: 'quick-log',
+    recommendedBlocks: assertRegistered(['streak-badge', 'quick-log', 'progress-bar', 'calendar', 'checklist']),
+    calendarMode: null,
+    fieldHints: ['date', 'number', 'tags', 'boolean'],
+    description: 'Streak tracker, 1-tap workout/meal quick-log, weekly goal progress bar, and prep checklist.',
+  },
+  event_planning: {
+    id: 'event_planning',
+    primaryBlock: 'checklist',
+    recommendedBlocks: assertRegistered(['timeline', 'checklist', 'poll', 'kanban', 'living-doc']),
+    calendarMode: null,
+    fieldHints: ['date', 'boolean', 'currency', 'string'],
+    description: 'Run-of-show timeline, interactive readiness checklist, collaborative group poll, and vendor/task board.',
+  },
+  project_execution: {
+    id: 'project_execution',
+    primaryBlock: 'kanban',
+    recommendedBlocks: assertRegistered(['kanban', 'progress-bar', 'chart', 'checklist', 'living-doc']),
+    calendarMode: null,
+    fieldHints: ['string', 'progress', 'date', 'tags'],
+    description: 'Stage-based execution board, milestone progress bar, workload chart, and launch runbook.',
+  },
+  curation_library: {
+    id: 'curation_library',
+    primaryBlock: 'gallery',
+    recommendedBlocks: assertRegistered(['gallery', 'filter-bar', 'quick-log', 'chart']),
+    calendarMode: null,
+    fieldHints: ['string', 'rating', 'tags', 'textarea'],
+    description: 'Rated visual collection gallery with facet filter bar, quick-add capture, and rating/genre breakdown.',
+  },
 });
 
 const ROUTE_RULES = [
@@ -236,6 +284,54 @@ const ROUTE_RULES = [
     test: (t) =>
       /\b(living\s*doc|guide\s*and\s*checklist|handbook|runbook|wiki\s*notes?|meeting\s*notes?\s*doc)\b/i.test(t),
     contrastReason: 'Selected living-doc paired with structured tracking.',
+  },
+  {
+    bundleId: 'travel_itinerary',
+    test: (t) =>
+      /\b(trip|travel|vacation|getaway|itinerary|holiday|road\s*trip|weekend\s+in|flight|hotel|sightseeing|backpacking|city\s*guide)\b/i.test(
+        t
+      ),
+    contrastReason: 'Selected travel_itinerary (timeline + gallery + packing checklist + budget chart) instead of generic table.',
+  },
+  {
+    bundleId: 'finance_budget',
+    test: (t) =>
+      /\b(budget|expense|expenses|spending|finance|financial|savings|subscription|subscriptions|bills?|split\s*cost|invoice|invoices|net\s*worth|cash\s*flow|ledger)\b/i.test(
+        t
+      ) && !/\b(compact|dense\s*(records?|table|scan))\b/i.test(t),
+    contrastReason: 'Selected finance_budget (progress-bar + chart + quick-log + metric-row) instead of plain table.',
+  },
+  {
+    bundleId: 'wellness_nutrition',
+    test: (t) =>
+      /\b(workout|fitness|gym|exercise|training|running|marathon|meal\s*plan|nutrition|macro|macros|calorie|calories|diet|sleep|meditation|wellness|hydration|yoga)\b/i.test(
+        t
+      ),
+    contrastReason: 'Selected wellness_nutrition (streak-badge + quick-log + progress-bar + calendar/checklist) instead of plain table.',
+  },
+  {
+    bundleId: 'event_planning',
+    test: (t) =>
+      /\b(wedding|party|birthday|conference|offsite|retreat|meetup|dinner\s*party|reunion|festival|baby\s*shower|hosting|guest\s*list)\b/i.test(
+        t
+      ),
+    contrastReason: 'Selected event_planning (timeline + checklist + poll + kanban) instead of plain table.',
+  },
+  {
+    bundleId: 'curation_library',
+    test: (t) =>
+      /\b(books?|reading|movies?|films?|watchlist|shows?|restaurants?|cafes?|coffee\s*shops?|recipes?|cookbook|gifts?|wishlist|vinyl|music|albums?|games?|courses?|bookmarks?)\b/i.test(
+        t
+      ) && !/\b(compact|dense\s*(records?|table)|table\s+of)\b/i.test(t),
+    contrastReason: 'Selected curation_library (gallery + filter-bar + rating chart + quick-log) instead of plain table.',
+  },
+  {
+    bundleId: 'project_execution',
+    test: (t) =>
+      /\b(project|launch|roadmap|crm|deals?|sales|pipeline|clients?|hiring|recruiting|candidates?|bugs?|issues?|campaign|content|editorial|okr|startup|sprint)\b/i.test(
+        t
+      ) && !/\b(compact|dense\s*(records?|table))\b/i.test(t),
+    contrastReason: 'Selected project_execution (kanban + progress-bar + chart + checklist) instead of plain table.',
   },
 ];
 

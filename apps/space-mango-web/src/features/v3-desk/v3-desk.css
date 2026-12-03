@@ -980,7 +980,7 @@
 
 .v3-table-controls {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   min-width: 0;
   max-width: 100%;
   align-items: center;
@@ -1013,8 +1013,8 @@
 }
 
 .v3-table-controls .v3-search-box {
-  flex: 1 1 7.5rem;
-  min-width: 0;
+  flex: 1 1 8.5rem;
+  min-width: 8rem;
 }
 
 .v3-table-controls .v3-search-input {

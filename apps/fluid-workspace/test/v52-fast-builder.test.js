@@ -719,3 +719,74 @@ test('v5.3.1 Regression: normalizeSynthesizedDocument eliminates field_1 headers
     `Starter row must not repeat identical text across columns: ${JSON.stringify(seedRows[0])}`,
   );
 });
+
+test('v5.3.2 Regression: Creative CompactBlueprint auto-heals LLM quirks without wiping to metric-row+table, and 5 domains yield 5 distinct block compositions', async () => {
+  const { expandCompactBlueprint } = await import('@space-mango/spec');
+  const { synthesizeSpaceFast } = await import('../modules/v3/builder.js');
+
+  // 1. Real-world quirky LLM CompactBlueprint (type aliases, omitted requiredBool, extra block props, string checklist items)
+  const quirkyBp = {
+    name: 'Kyoto Autumn Escape',
+    theme: 'mango',
+    entities: {
+      ent_stops: {
+        label: 'Itinerary Stops',
+        fields: [
+          ['fld_place', 'text', true],
+          ['fld_day', 'date'],
+          ['fld_status', 'select', ['Planned', 'Booked', 'Visited']],
+          ['fld_cost', 'money', 'USD'],
+        ],
+      },
+    },
+    cards: [
+      {
+        id: 'crd_itinerary',
+        title: 'Day-by-Day Route',
+        blocks: [
+          ['timeline', { entityId: 'stops', dateFieldId: 'day', titleFieldId: 'place', subtitle: 'Ignored extra prop' }],
+          ['board', { entityId: 'stops', groupBy: 'status' }],
+        ],
+      },
+      {
+        id: 'crd_packing',
+        title: 'Budget & Packing',
+        blocks: [
+          ['progress', { title: 'Trip Budget', queryId: 'qry_auto_budget', max: 2000 }],
+          ['chart', { entityId: 'stops', groupBy: 'status', yFieldId: 'cost' }],
+          ['checklist', { title: 'Carry-On', items: ['JR Pass voucher', 'ICOCA card', 'Portable charger'], extraKey: 1 }],
+        ],
+      },
+    ],
+  };
+
+  const expanded = expandCompactBlueprint(quirkyBp, 'Weekend trip to Kyoto');
+  const card1Types = expanded.cards[0].views[0].blocks.map((b) => b.type);
+  const card2Types = expanded.cards[1].views[0].blocks.map((b) => b.type);
+  assert.deepEqual(card1Types, ['timeline', 'kanban']);
+  assert.deepEqual(card2Types, ['progress-bar', 'chart', 'checklist']);
+
+  // 2. Even with zero LLM (env: {}), 5 everyday domains produce 5 distinct primary block signatures + multi-card workspaces
+  const domainPrompts = [
+    'Weekend trip to Kyoto',
+    'Monthly household budget and expense split',
+    'Strength workout and daily nutrition log',
+    'Favorite sci-fi books and reading ratings',
+    'Backyard summer birthday party',
+  ];
+
+  const primarySignatures = new Set();
+  for (const prompt of domainPrompts) {
+    const { document } = await synthesizeSpaceFast({ prompt, env: {} });
+    assert.ok(document.cards.length >= 2, `Expected >=2 cards for "${prompt}", got ${document.cards.length}`);
+    const sig = document.cards
+      .map((c) => `${c.kind || 'data'}:${(c.views?.[0]?.blocks || []).map((b) => b.type).join('+')}`)
+      .join('|');
+    primarySignatures.add(sig);
+  }
+  assert.equal(
+    primarySignatures.size,
+    domainPrompts.length,
+    `Expected 5 distinct app compositions across 5 domains, got ${primarySignatures.size}: ${JSON.stringify([...primarySignatures])}`,
+  );
+});
