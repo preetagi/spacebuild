@@ -16,7 +16,7 @@ spec:
       containerConcurrency: 200
       timeoutSeconds: 3600
       containers:
-        - image: gcr.io/project-a0b33490-bcce-4ead-9ac/space-mango:latest
+        - image: asia-southeast1-docker.pkg.dev/project-a0b33490-bcce-4ead-9ac/space-mango/app:latest
           ports:
             - name: http1
               containerPort: 3000
@@ -35,6 +35,18 @@ spec:
               value: "app_db"
             - name: SQL_USER
               value: "app_user"
+            - name: SQL_POOL_MAX
+              value: "5"
+            - name: DAILY_AI_BUDGET_MICROCENTS
+              value: "500000"
+            - name: ENABLE_NEBULA_ROUTINES
+              value: "0"
+            - name: ENABLE_PYTHON_SANDBOX
+              value: "0"
+            - name: NEBULA_MODEL_CHAIN
+              value: "deepseek/deepseek-chat-v3-0324,qwen/qwen-2.5-72b-instruct"
+            - name: BUILDER_MODEL_CHAIN
+              value: "deepseek/deepseek-chat-v3-0324,qwen/qwen-2.5-72b-instruct"
             - name: SQL_PASSWORD
               valueFrom:
                 secretKeyRef:

@@ -32,7 +32,7 @@ export function getCloudSqlPool(env: NodeJS.ProcessEnv = process.env): pg.Pool |
       user: env.SQL_USER,
       password: env.SQL_PASSWORD,
       database: env.SQL_DB_NAME,
-      max: Number(env.SQL_POOL_MAX) || 20,
+      max: Math.min(20, Math.max(1, Number(env.SQL_POOL_MAX) || (env.NODE_ENV === 'production' ? 5 : 10))),
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 15000,
     });

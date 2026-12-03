@@ -3,7 +3,7 @@ kind: Service
 metadata:
   name: space-mango-worker
   annotations:
-    run.googleapis.com/ingress: all
+    run.googleapis.com/ingress: internal
 spec:
   template:
     metadata:
@@ -18,6 +18,9 @@ spec:
       containers:
         - image: asia-southeast1-docker.pkg.dev/project-a0b33490-bcce-4ead-9ac/space-mango/app:latest
           command: ["node", "apps/fluid-workspace/worker.js"]
+          ports:
+            - name: http1
+              containerPort: 8080
           resources:
             limits:
               cpu: "2"
@@ -31,6 +34,14 @@ spec:
               value: "app_db"
             - name: SQL_USER
               value: "app_user"
+            - name: SQL_POOL_MAX
+              value: "3"
+            - name: DAILY_AI_BUDGET_MICROCENTS
+              value: "500000"
+            - name: NEBULA_MODEL_CHAIN
+              value: "deepseek/deepseek-chat-v3-0324,qwen/qwen-2.5-72b-instruct"
+            - name: BUILDER_MODEL_CHAIN
+              value: "deepseek/deepseek-chat-v3-0324,qwen/qwen-2.5-72b-instruct"
             - name: SQL_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -41,3 +52,16 @@ spec:
                 secretKeyRef:
                   name: space-mango-openrouter-key
                   key: latest
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 5

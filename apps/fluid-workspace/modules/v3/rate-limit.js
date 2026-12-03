@@ -1,3 +1,5 @@
+import { createEphemeralStore } from './ephemeral-store.js';
+
 export const CALM_RATE_LIMIT_MESSAGE =
   'Nebula is taking a short breather — your Cards and notes work normally meanwhile.';
 
@@ -96,5 +98,81 @@ export function createAiRateLimiter({ ephemeralStore, env = process.env } = {}) 
     checkLimit,
     recordSpend,
     getConfig,
+  };
+}
+
+const storeEphemeralCache = new WeakMap();
+
+/**
+ * Resolves or caches an ephemeralStore for routers that do not receive one explicitly.
+ */
+export function resolveAiEphemeralStore({
+  ephemeralStore = null,
+  store = null,
+  pool = null,
+  env = process.env,
+} = {}) {
+  if (ephemeralStore && typeof ephemeralStore.consumeToken === 'function') {
+    return ephemeralStore;
+  }
+  const effectivePool = pool ?? store?.pool ?? null;
+  if (effectivePool && typeof effectivePool.query === 'function') {
+    return createEphemeralStore({ pool: effectivePool, env });
+  }
+  if (store && typeof store === 'object') {
+    const cached = storeEphemeralCache.get(store);
+    if (cached) return cached;
+    const created = createEphemeralStore({ pool: null, env });
+    storeEphemeralCache.set(store, created);
+    return created;
+  }
+  return createEphemeralStore({ pool: null, env });
+}
+
+/**
+ * Shared AI endpoint gate checking token bucket + DAILY_AI_BUDGET_MICROCENTS
+ * and returning calm plain-English 429 JSON (`retryAfterSeconds`, `budgetExceeded`).
+ */
+export async function enforceAiEndpointGate({
+  ephemeralStore = null,
+  actorId = null,
+  bucketKind = 'nebula',
+  env = process.env,
+} = {}) {
+  const activeStore = resolveAiEphemeralStore({ ephemeralStore, env });
+  const limiter = createAiRateLimiter({ ephemeralStore: activeStore, env });
+  const limit = await limiter.checkLimit({
+    actor: actorId ? { id: String(actorId) } : null,
+    bucketKind,
+  });
+
+  if (limit.allowed) {
+    return {
+      allowed: true,
+      status: 200,
+      retryAfterSeconds: 0,
+      remainingTokens: limit.remainingTokens,
+      dailySpendMicrocents: limit.dailySpendMicrocents,
+      budgetExceeded: false,
+      headers: {},
+      body: null,
+    };
+  }
+
+  return {
+    allowed: false,
+    status: 429,
+    retryAfterSeconds: limit.retryAfterSeconds,
+    budgetExceeded: limit.budgetExceeded,
+    code: limit.code,
+    message: limit.message,
+    dailySpendMicrocents: limit.dailySpendMicrocents,
+    headers: { 'Retry-After': String(limit.retryAfterSeconds) },
+    body: {
+      error: limit.code,
+      message: limit.message,
+      retryAfterSeconds: limit.retryAfterSeconds,
+      budgetExceeded: limit.budgetExceeded,
+    },
   };
 }

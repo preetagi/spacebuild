@@ -30,6 +30,8 @@ jobs:
       - run: npm test
       - name: Run v5.1 and v5.2 suites
         run: node --test tests/v52-spec-primitives.test.js apps/fluid-workspace/test/petri-kernel-v0-adversarial.test.js apps/fluid-workspace/test/v52-fast-builder.test.js apps/fluid-workspace/test/v52-connectors-and-remix.test.js
+      - name: Run v5.3 suites
+        run: node --test tests/v53-*.test.js apps/fluid-workspace/test/v53-*.test.js
       - run: node scripts/run-evals.js --mode=offline
       - run: node scripts/check-bundle-budget.js
 
@@ -78,11 +80,12 @@ jobs:
           gcloud run deploy space-mango-worker \
             --image "$IMAGE" --region "$REGION" --project "$PROJECT_ID" \
             --service-account "${{ vars.GCP_SERVICE_ACCOUNT }}" \
+            --ingress internal --no-allow-unauthenticated \
             --command node --args apps/fluid-workspace/worker.js \
             --cpu 2 --memory 2Gi --concurrency 1 --timeout 3600 \
             --min 1 --max 10 --no-cpu-throttling \
             --add-cloudsql-instances "$INSTANCE" \
-            --set-env-vars "NODE_ENV=production,SQL_HOST=/cloudsql/$INSTANCE,SQL_DB_NAME=app_db,SQL_USER=app_user" \
+            --set-env-vars "^@^NODE_ENV=production@SQL_HOST=/cloudsql/$INSTANCE@SQL_DB_NAME=app_db@SQL_USER=app_user@SQL_POOL_MAX=3@DAILY_AI_BUDGET_MICROCENTS=500000@NEBULA_MODEL_CHAIN=deepseek/deepseek-chat-v3-0324,qwen/qwen-2.5-72b-instruct@BUILDER_MODEL_CHAIN=deepseek/deepseek-chat-v3-0324,qwen/qwen-2.5-72b-instruct" \
             --set-secrets "SQL_PASSWORD=space-mango-sql-password:latest,OPENROUTER_API_KEY=space-mango-openrouter-key:latest"
 
           previous="$(gcloud run services describe space-mango --region "$REGION" --project "$PROJECT_ID" --format='value(status.latestReadyRevisionName)' 2>/dev/null || true)"
@@ -91,7 +94,7 @@ jobs:
             --service-account "${{ vars.GCP_SERVICE_ACCOUNT }}" \
             --no-traffic --tag "$tag" --cpu 2 --memory 2Gi --concurrency 200 --timeout 3600 --max 50 \
             --add-cloudsql-instances "$INSTANCE" \
-            --set-env-vars "NODE_ENV=production,HOST=0.0.0.0,SQL_HOST=/cloudsql/$INSTANCE,SQL_DB_NAME=app_db,SQL_USER=app_user" \
+            --set-env-vars "^@^NODE_ENV=production@HOST=0.0.0.0@SQL_HOST=/cloudsql/$INSTANCE@SQL_DB_NAME=app_db@SQL_USER=app_user@SQL_POOL_MAX=5@DAILY_AI_BUDGET_MICROCENTS=500000@ENABLE_NEBULA_ROUTINES=0@ENABLE_PYTHON_SANDBOX=0@NEBULA_MODEL_CHAIN=deepseek/deepseek-chat-v3-0324,qwen/qwen-2.5-72b-instruct@BUILDER_MODEL_CHAIN=deepseek/deepseek-chat-v3-0324,qwen/qwen-2.5-72b-instruct" \
             --set-secrets "SQL_PASSWORD=space-mango-sql-password:latest,OPENROUTER_API_KEY=space-mango-openrouter-key:latest"
           canary_url="$(gcloud run services describe space-mango --region "$REGION" --project "$PROJECT_ID" --format="value(status.traffic[?tag=='${tag}'].url)")"
           healthy=false

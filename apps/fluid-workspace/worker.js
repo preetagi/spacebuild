@@ -9,6 +9,7 @@
  */
 
 import 'dotenv/config';
+import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -163,6 +164,29 @@ export function startPetriWorkerLoop({
   };
 }
 
+/**
+ * Starts the lightweight HTTP health probe server for Cloud Run startup/liveness checks.
+ */
+export function startWorkerHealthServer({
+  port = Number(process.env.PORT || 8080),
+  host = '0.0.0.0',
+  workerId = `worker_${process.pid}`,
+  petriLanes = PETRI_WORKER_LANES,
+} = {}) {
+  const server = createServer((req, res) => {
+    const pathname = new URL(req.url || '/', 'http://localhost').pathname;
+    if (req.method === 'GET' && (pathname === '/healthz' || pathname === '/api/health')) {
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: true, workerId, petriLanes }));
+      return;
+    }
+    res.writeHead(404, { 'content-type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: false, error: 'Not found' }));
+  });
+  server.listen(port, host);
+  return server;
+}
+
 async function main() {
   if (!isCloudSqlConfigured(process.env)) {
     console.error('[NebulaWorker] Google Cloud SQL is not configured (missing SQL_HOST/SQL_DB_NAME/SQL_USER/SQL_PASSWORD).');
@@ -192,8 +216,15 @@ async function main() {
           env: process.env,
         });
 
+  const port = Number(process.env.PORT || 8080);
+  const healthServer = startWorkerHealthServer({
+    port,
+    workerId: worker.workerId,
+    petriLanes: petriWorker ? petriWorker.lanes : [],
+  });
+
   console.log(
-    `[NebulaWorker] Started (${worker.workerId}) — totalSlots=${worker.capacity.totalSlots}, interactiveReserved=${worker.capacity.interactiveReservedSlots}, backgroundSlots=${worker.capacity.backgroundSlots}${petriWorker ? `, petriLanes=${petriWorker.lanes.join(',')}` : ''}`,
+    `[NebulaWorker] Started (${worker.workerId}) — port=${port}, totalSlots=${worker.capacity.totalSlots}, interactiveReserved=${worker.capacity.interactiveReservedSlots}, backgroundSlots=${worker.capacity.backgroundSlots}${petriWorker ? `, petriLanes=${petriWorker.lanes.join(',')}` : ''}`,
   );
 
   let shuttingDown = false;
@@ -205,6 +236,10 @@ async function main() {
     if (petriWorker) {
       await petriWorker.stop().catch(() => {});
     }
+    await new Promise((resolveClose) => {
+      healthServer.close(() => resolveClose());
+      healthServer.closeIdleConnections?.();
+    });
     process.exit(0);
   };
   process.on('SIGINT', () => {

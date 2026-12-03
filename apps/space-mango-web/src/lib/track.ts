@@ -76,6 +76,8 @@ export interface QueuedTelemetryEvent {
 const TELEMETRY_ENDPOINT = '/api/v3/telemetry/events';
 const FLUSH_INTERVAL_MS = 5_000;
 const MAX_BATCH_SIZE = 20;
+const RETENTION_STORAGE_PREFIX = 'space_mango_retention_v1:';
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 let queue: QueuedTelemetryEvent[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -198,4 +200,118 @@ export function track(
       void flushTelemetry();
     }, FLUSH_INTERVAL_MS);
   }
+}
+
+interface RetentionCohortRecord {
+  firstSeenAt: number;
+  d1Sent?: boolean;
+  d7Sent?: boolean;
+}
+
+export interface RetentionStorageLike {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => void;
+}
+
+/**
+ * Emits `returned_d1` and `returned_d7` idempotently once per cohort window
+ * using a localStorage first-seen timestamp for the given actorId.
+ */
+export function trackReturnRetention(
+  actorId?: string | null,
+  options: { nowMs?: number; storage?: RetentionStorageLike } = {}
+): { d1Emitted: boolean; d7Emitted: boolean } {
+  const result = { d1Emitted: false, d7Emitted: false };
+  if (!telemetryEnabled || typeof actorId !== 'string') return result;
+
+  const trimmedActorId = actorId.trim();
+  if (!trimmedActorId) return result;
+
+  const storage =
+    options.storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
+  if (!storage) return result;
+
+  const nowMs = Number.isFinite(options.nowMs) ? Number(options.nowMs) : Date.now();
+  const storageKey = `${RETENTION_STORAGE_PREFIX}${trimmedActorId}`;
+
+  let record: RetentionCohortRecord | null = null;
+  try {
+    const raw = storage.getItem(storageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<RetentionCohortRecord>;
+      if (parsed && typeof parsed.firstSeenAt === 'number' && Number.isFinite(parsed.firstSeenAt)) {
+        record = {
+          firstSeenAt: parsed.firstSeenAt,
+          d1Sent: Boolean(parsed.d1Sent),
+          d7Sent: Boolean(parsed.d7Sent),
+        };
+      }
+    }
+  } catch {
+    record = null;
+  }
+
+  if (!record) {
+    try {
+      storage.setItem(
+        storageKey,
+        JSON.stringify({ firstSeenAt: nowMs, d1Sent: false, d7Sent: false })
+      );
+    } catch {
+      // Ignore storage quota/private-mode errors
+    }
+    return result;
+  }
+
+  const elapsedMs = nowMs - record.firstSeenAt;
+  let updated = false;
+
+  if (elapsedMs >= DAY_MS && elapsedMs < 7 * DAY_MS && !record.d1Sent) {
+    record.d1Sent = true;
+    updated = true;
+    result.d1Emitted = true;
+    track('returned_d1', { source: 'retention_cohort' });
+  }
+
+  if (elapsedMs >= 7 * DAY_MS && !record.d7Sent) {
+    record.d7Sent = true;
+    updated = true;
+    result.d7Emitted = true;
+    track('returned_d7', { source: 'retention_cohort' });
+  }
+
+  if (updated) {
+    try {
+      storage.setItem(storageKey, JSON.stringify(record));
+    } catch {
+      // Ignore storage quota/private-mode errors
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Typed bridge for emitting allow-listed Space Mango product actions.
+ */
+export function trackSpaceAction(
+  eventName: ProductEventName,
+  props?: AllowedTelemetryProps,
+  options?: { spaceId?: string; immediate?: boolean }
+): void {
+  track(eventName, props, options);
+}
+
+/**
+ * Emits `first_record_added` on the first row and `record_saved` on subsequent rows,
+ * stripping non-allowlisted helper flags before queueing.
+ */
+export function trackRecordSaved(
+  props?: AllowedTelemetryProps & { existingRowCount?: number; isFirstRecord?: boolean },
+  options?: { spaceId?: string; immediate?: boolean }
+): 'first_record_added' | 'record_saved' {
+  const isFirst = Boolean(props?.isFirstRecord) || props?.existingRowCount === 0;
+  const eventName = isFirst ? 'first_record_added' : 'record_saved';
+  track(eventName, props, options);
+  return eventName;
 }

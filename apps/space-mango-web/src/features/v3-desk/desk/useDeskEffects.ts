@@ -1,10 +1,101 @@
-import { useEffect, type RefObject } from "react"
+import { useEffect, useMemo, type RefObject } from "react"
 import type { SpaceCardDefinition as CardSpec, SpaceRole } from "@space-mango/spec"
+import {
+  flushTelemetry,
+  trackRecordSaved,
+  trackReturnRetention,
+  trackSpaceAction,
+  type AllowedTelemetryProps,
+} from "@/lib/track"
 import { listConnectors, listMemoryPrinciples, type RequestOptions } from "../api"
 import { canShapeRole } from "./desk-helpers"
 import { useKeyboardShortcuts } from "./useKeyboardShortcuts"
 import type { DeskUIState } from "./useDeskState"
 import type { HomePinItem } from "./ui-types"
+
+export const DESK_TELEMETRY_EVENTS = [
+  "prompt_submitted",
+  "space_build_dispatched",
+  "space_ready",
+  "first_record_added",
+  "record_saved",
+  "doc_saved",
+  "poll_voted",
+  "widget_action_run",
+  "share_link_created",
+  "remix_completed",
+  "build_failed",
+  "diff_draft_discarded",
+] as const
+
+export type DeskTelemetryEventName = (typeof DESK_TELEMETRY_EVENTS)[number]
+
+export interface DeskTelemetryEmitters {
+  trackAction: (
+    eventName: DeskTelemetryEventName,
+    props?: AllowedTelemetryProps,
+    options?: { spaceId?: string; immediate?: boolean },
+  ) => void
+  emitPromptSubmitted: (props?: AllowedTelemetryProps) => void
+  emitSpaceBuildDispatched: (props?: AllowedTelemetryProps) => void
+  emitSpaceReady: (props?: AllowedTelemetryProps) => void
+  emitFirstRecordAdded: (props?: AllowedTelemetryProps) => void
+  emitRecordSaved: (
+    props?: AllowedTelemetryProps & { existingRowCount?: number; isFirstRecord?: boolean },
+  ) => "first_record_added" | "record_saved"
+  emitDocSaved: (props?: AllowedTelemetryProps) => void
+  emitPollVoted: (props?: AllowedTelemetryProps) => void
+  emitWidgetActionRun: (props?: AllowedTelemetryProps) => void
+  emitShareLinkCreated: (props?: AllowedTelemetryProps) => void
+  emitRemixCompleted: (props?: AllowedTelemetryProps) => void
+  emitBuildFailed: (props?: AllowedTelemetryProps) => void
+  emitDiffDraftDiscarded: (props?: AllowedTelemetryProps) => void
+  flush: (options?: { useBeacon?: boolean }) => Promise<void>
+}
+
+/**
+ * Creates typed telemetry emitters for v3-desk actions that flush to /api/v3/telemetry/events.
+ */
+export function createDeskTelemetryEmitters(defaultSpaceId?: string): DeskTelemetryEmitters {
+  const withDefaultSpace = (props?: AllowedTelemetryProps): AllowedTelemetryProps =>
+    defaultSpaceId && !props?.spaceId ? { ...props, spaceId: defaultSpaceId } : (props ?? {})
+
+  const emit = (
+    eventName: DeskTelemetryEventName,
+    props?: AllowedTelemetryProps,
+    options?: { spaceId?: string; immediate?: boolean },
+  ) => {
+    trackSpaceAction(eventName, withDefaultSpace(props), {
+      spaceId: options?.spaceId ?? defaultSpaceId,
+      immediate: options?.immediate,
+    })
+  }
+
+  return {
+    trackAction: emit,
+    emitPromptSubmitted: (props) => emit("prompt_submitted", props),
+    emitSpaceBuildDispatched: (props) => emit("space_build_dispatched", props),
+    emitSpaceReady: (props) => emit("space_ready", props),
+    emitFirstRecordAdded: (props) => emit("first_record_added", props),
+    emitRecordSaved: (props) =>
+      trackRecordSaved(
+        defaultSpaceId && !props?.spaceId ? { ...props, spaceId: defaultSpaceId } : props,
+        { spaceId: props?.spaceId ?? defaultSpaceId },
+      ),
+    emitDocSaved: (props) => emit("doc_saved", props),
+    emitPollVoted: (props) => emit("poll_voted", props),
+    emitWidgetActionRun: (props) => emit("widget_action_run", props),
+    emitShareLinkCreated: (props) => emit("share_link_created", props),
+    emitRemixCompleted: (props) => emit("remix_completed", props),
+    emitBuildFailed: (props) => emit("build_failed", props),
+    emitDiffDraftDiscarded: (props) => emit("diff_draft_discarded", props),
+    flush: flushTelemetry,
+  }
+}
+
+export function useDeskTelemetry(spaceId?: string): DeskTelemetryEmitters {
+  return useMemo(() => createDeskTelemetryEmitters(spaceId), [spaceId])
+}
 
 export type UseDeskEffectsOptions = {
   state: DeskUIState
@@ -62,6 +153,12 @@ export function useDeskEffects({
   persistDesk,
 }: UseDeskEffectsOptions) {
   const { spaceDetail, shareToken } = state
+  const telemetry = useDeskTelemetry(spaceDetail?.space.id ?? initialSpaceId)
+
+  useEffect(() => {
+    if (!actorId) return
+    trackReturnRetention(actorId)
+  }, [actorId])
 
   useEffect(() => {
     let cancelled = false
@@ -208,4 +305,6 @@ export function useDeskEffects({
       return false
     },
   })
+
+  return { telemetry }
 }

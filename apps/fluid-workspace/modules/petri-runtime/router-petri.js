@@ -16,6 +16,7 @@ import { createPetriStoreAdapter } from './store-adapter.js';
 import { createPgNotifyFanout } from './pg-fanout.js';
 import { execQueryConnector } from '../v3/tools/query-connector.js';
 import { getOrCreateAutoOntology } from '../ontology-runtime/auto-ontology.js';
+import { enforceAiEndpointGate, resolveAiEphemeralStore } from '../v3/rate-limit.js';
 
 const contextByStore = new WeakMap();
 let fallbackContext = null;
@@ -741,7 +742,19 @@ async function checkWritePermission({ petriStore, authzProvider, actorId, tenant
   return { allowed: true };
 }
 
-async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, readJsonBody, sendJson }) {
+async function handleCommandRoute({
+  req,
+  res,
+  spaceId,
+  actorId,
+  tenantId,
+  ctx,
+  store = null,
+  ephemeralStore = null,
+  env = process.env,
+  readJsonBody,
+  sendJson,
+}) {
   const { petriStore, authzProvider, entitlementGate, ontologyProvider, computeRunner, fanout } = ctx;
   const body = await readJsonBody(req);
 
@@ -903,8 +916,25 @@ async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, r
       return true;
     }
     const auth = await authzProvider.authorizeSpaceRead(actorId, tenantId, spaceId);
-    if (!auth.allowed) {
+    if (!auth.allowed || auth.role === 'viewer' || auth.role === 'grant_viewer' || auth.role === 'none') {
       formatErrorJson(res, sendJson, 403, 'FORBIDDEN', 'You do not have access to this Space.');
+      return true;
+    }
+
+    const activeEphemeralStore = resolveAiEphemeralStore({
+      ephemeralStore,
+      store,
+      pool: ctx.pool,
+      env,
+    });
+    const gate = await enforceAiEndpointGate({
+      ephemeralStore: activeEphemeralStore,
+      actorId,
+      bucketKind: 'nebula',
+      env,
+    });
+    if (!gate.allowed) {
+      sendJson(res, gate.status, gate.body, gate.headers);
       return true;
     }
 
@@ -952,6 +982,13 @@ async function handleCommandRoute({ req, res, spaceId, actorId, tenantId, ctx, r
         latencyMs,
         outcome: 'succeeded',
         gpuMs: latencyMs,
+      });
+    }
+
+    if (!dispatched.blockedByEntitlement && actorId) {
+      await activeEphemeralStore.incrementDailySpend({
+        userId: String(actorId),
+        deltaMicrocents: 15,
       });
     }
 
@@ -1006,6 +1043,7 @@ export async function handlePetriRoutes({
   url,
   actor,
   store,
+  ephemeralStore = null,
   pool = null,
   connectorPool = null,
   principal = null,
@@ -1069,6 +1107,9 @@ export async function handlePetriRoutes({
       actorId,
       tenantId,
       ctx,
+      store,
+      ephemeralStore,
+      env,
       readJsonBody,
       sendJson,
     });

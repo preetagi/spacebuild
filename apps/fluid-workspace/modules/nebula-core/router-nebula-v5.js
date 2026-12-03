@@ -9,6 +9,7 @@ import {
 import { executeClaimedNebulaJob } from './worker-loop.js';
 import { V3StoreError } from '../v3/store/shared.js';
 import { normalizeUserUuid } from '../v3/ephemeral-store.js';
+import { enforceAiEndpointGate, resolveAiEphemeralStore } from '../v3/rate-limit.js';
 
 /**
  * Modular Host API routes for Personal Nebula Assistant (T2–T21).
@@ -23,6 +24,7 @@ export async function handleNebulaV5Routes({
   actor,
   store,
   nebulaStore,
+  ephemeralStore = null,
   matchPath,
   readJsonBody,
   sendJson,
@@ -45,6 +47,23 @@ export async function handleNebulaV5Routes({
   }
 
   if (pathname === '/api/v3/nebula/requests' && method === 'POST') {
+    const activeEphemeralStore = resolveAiEphemeralStore({
+      ephemeralStore,
+      store,
+      pool: store?.pool || nebulaStore?.pool || null,
+      env,
+    });
+    const gate = await enforceAiEndpointGate({
+      ephemeralStore: activeEphemeralStore,
+      actorId: actor?.id,
+      bucketKind: 'nebula',
+      env,
+    });
+    if (!gate.allowed) {
+      sendJson(res, gate.status, gate.body, gate.headers);
+      return true;
+    }
+
     const body = await readJsonBody(req);
     const out = await coordinator.handleUserRequest(actor, {
       clientRequestKey: body.clientRequestKey || req.headers['idempotency-key'],
@@ -59,9 +78,21 @@ export async function handleNebulaV5Routes({
       if (claimed) {
         await executeClaimedNebulaJob({ job: claimed, spaceStore: store, nebulaStore, env });
         const snap = await nebulaStore.getRequestSnapshot(actor, out.request.id);
+        if (actor?.id) {
+          await activeEphemeralStore.incrementDailySpend({
+            userId: String(actor.id),
+            deltaMicrocents: 15,
+          });
+        }
         sendJson(res, 200, { ...out, request: snap.request, job: snap.job, events: snap.events, latestSeq: snap.latestSeq });
         return true;
       }
+    }
+    if (!out.deduplicated && actor?.id) {
+      await activeEphemeralStore.incrementDailySpend({
+        userId: String(actor.id),
+        deltaMicrocents: 15,
+      });
     }
     sendJson(res, out.deduplicated ? 200 : out.job ? 202 : 200, out);
     return true;
