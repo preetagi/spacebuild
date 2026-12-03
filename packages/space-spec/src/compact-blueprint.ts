@@ -670,8 +670,31 @@ function collectBlockEntityUsage(
   }
 }
 
-function inferDefaultTheme(promptContext?: string): string {
+export type SpacePersona = 'consumer' | 'enterprise' | 'prosumer';
+
+export const CONSUMER_WARM_THEMES = ['warm-cream', 'terracotta', 'sage', 'sunset'] as const;
+export const ENTERPRISE_CRISP_THEMES = ['slate', 'nordic'] as const;
+
+const CONSUMER_TACTILE_BLOCK_TYPES = new Set([
+  'quick-log',
+  'streak-badge',
+  'gallery',
+  'timeline',
+  'checklist',
+  'poll',
+]);
+
+export function inferDefaultTheme(promptContext?: string, persona?: SpacePersona): string {
   const lower = (promptContext || '').toLowerCase();
+  if (persona === 'enterprise') {
+    return /audit|compliance|finance|p&l|sla|board|legal/.test(lower) ? 'nordic' : 'slate';
+  }
+  if (persona === 'consumer') {
+    if (/health|wellness|habit|forest|garden|plant|sage|tea|yoga|workout/.test(lower)) return 'sage';
+    if (/trip|travel|sunset|beach|vacation|summer|party|wedding|baby\s*shower/.test(lower)) return 'sunset';
+    if (/cook|recipe|meal|home|craft|ceramic|terracotta|pottery|dinner/.test(lower)) return 'terracotta';
+    return 'warm-cream';
+  }
   if (/sleep|night|dark|midnight|code|sprint/.test(lower)) return 'midnight';
   if (/health|wellness|habit|forest|garden|plant/.test(lower)) return 'forest';
   if (/study|note|book|journal|paper/.test(lower)) return 'paper';
@@ -688,15 +711,60 @@ function inferDefaultIcon(promptContext?: string): string {
   return 'sparkles';
 }
 
+function enforceBlockTreePersona(
+  blocks: SpaceBlock[],
+  persona: SpacePersona,
+  options: { explicitTableOrKpi: boolean; reactionsRequested: boolean }
+): SpaceBlock[] {
+  const hasTactile = blocks.some((b) => CONSUMER_TACTILE_BLOCK_TYPES.has(b.type));
+  const out: SpaceBlock[] = [];
+  for (const block of blocks) {
+    if (persona === 'consumer' && hasTactile && !options.explicitTableOrKpi) {
+      if (block.type === 'metric-row' || block.type === 'table') {
+        continue;
+      }
+    }
+    if (persona === 'enterprise' && !options.reactionsRequested && block.type === 'reaction-bar') {
+      continue;
+    }
+
+    const nextProps = { ...(block.props as Record<string, unknown>) };
+    if (block.type === 'table') {
+      if (persona === 'consumer') {
+        nextProps.density = 'comfortable';
+      } else if (persona === 'enterprise' && nextProps.density === undefined) {
+        nextProps.density = 'compact';
+      }
+    }
+
+    const nextBlock: SpaceBlock = {
+      ...block,
+      props: nextProps,
+    } as SpaceBlock;
+
+    if (Array.isArray((block as { children?: SpaceBlock[] }).children)) {
+      (nextBlock as { children?: SpaceBlock[] }).children = enforceBlockTreePersona(
+        (block as { children?: SpaceBlock[] }).children!,
+        persona,
+        options
+      );
+    }
+    out.push(nextBlock);
+  }
+  return out;
+}
+
 /**
  * Deterministically expands a compact tuple-based LLM blueprint (<650 tokens)
  * into a fully validated SpaceDocumentV3 (version '4.0').
  */
 export function expandCompactBlueprint(
   rawBlueprint: unknown,
-  promptContext?: string
+  promptContext?: string,
+  options?: { persona?: SpacePersona }
 ): SpaceDocumentV3 {
   const bp = CompactBlueprintSchema.parse(rawBlueprint);
+  const persona = options?.persona;
 
   const entities: Record<string, SpaceEntityDefinition> = {};
   for (const [entityId, rawEntity] of Object.entries(bp.entities)) {
@@ -851,18 +919,58 @@ export function expandCompactBlueprint(
       ...(rawCard.minimized ? { minimizedTile: { statusText: rawCard.title } } : {}),
       schemaVersion: 1,
       permissions: { owner: 'shape', editor: 'shape', member: 'use', viewer: 'view' },
-      social: { reactionsEnabled: true, celebrateMilestones: true },
+      social:
+        persona === 'enterprise' &&
+        !/\b(reaction|reactions|emoji|kudos|celebrate)\b/i.test(promptContext || '')
+          ? { reactionsEnabled: false, celebrateMilestones: false }
+          : { reactionsEnabled: true, celebrateMilestones: true },
       defaultViewId: views[0].id,
       views,
     };
     return card;
   });
 
+  if (persona === 'consumer' || persona === 'enterprise') {
+    const explicitTableOrKpi = /\b(table|spreadsheet|kpi|metrics?\s*row|dense\s*records?|csv)\b/i.test(
+      promptContext || ''
+    );
+    const reactionsRequested = /\b(reaction|reactions|emoji|kudos|celebrate)\b/i.test(
+      promptContext || ''
+    );
+    for (const card of cards) {
+      for (const view of card.views) {
+        if (Array.isArray(view.blocks) && view.blocks.length > 0) {
+          const filtered = enforceBlockTreePersona(view.blocks, persona, {
+            explicitTableOrKpi,
+            reactionsRequested,
+          });
+          if (filtered.length > 0) {
+            view.blocks = filtered;
+          }
+        }
+      }
+    }
+  }
+
   const spaceId =
     bp.spaceId?.trim() || `spc_${toSnakeSlug(bp.name).slice(0, 32)}`;
 
   const docs: Record<string, SpaceDocSpec> | undefined =
     Object.keys(docsMap).length > 0 ? docsMap : undefined;
+
+  let resolvedTheme: string | SpaceThemeConfig =
+    (bp.theme as string | SpaceThemeConfig | undefined) ?? inferDefaultTheme(promptContext, persona);
+  if (persona === 'consumer') {
+    const tStr = typeof resolvedTheme === 'string' ? resolvedTheme : resolvedTheme.preset;
+    if (!tStr || tStr === 'cream' || (ENTERPRISE_CRISP_THEMES as readonly string[]).includes(tStr)) {
+      resolvedTheme = inferDefaultTheme(promptContext, 'consumer');
+    }
+  } else if (persona === 'enterprise') {
+    const tStr = typeof resolvedTheme === 'string' ? resolvedTheme : resolvedTheme.preset;
+    if (!tStr || tStr === 'cream' || (CONSUMER_WARM_THEMES as readonly string[]).includes(tStr)) {
+      resolvedTheme = inferDefaultTheme(promptContext, 'enterprise');
+    }
+  }
 
   const doc: SpaceDocumentV3 = {
     format: 'space-mango-document',
@@ -872,7 +980,7 @@ export function expandCompactBlueprint(
     ...(bp.subtitle ? { subtitle: bp.subtitle } : {}),
     ...(bp.headline ? { headline: bp.headline } : {}),
     icon: bp.icon?.trim() || inferDefaultIcon(promptContext),
-    theme: (bp.theme as string | SpaceThemeConfig | undefined) ?? inferDefaultTheme(promptContext),
+    theme: resolvedTheme,
     ...(bp.companion ? { companion: structuredClone(bp.companion) as SpaceCompanionSpec } : {}),
     remixable: bp.remixable ?? true,
     ...(bp.outcomes ? { outcomes: [...bp.outcomes] } : {}),

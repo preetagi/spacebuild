@@ -355,12 +355,237 @@ export function detectFieldExtensions(prompt) {
   return extensions;
 }
 
-export function routePromptToBlockBundle(prompt) {
+const CONSUMER_PROMPT_CUES = [
+  /\b(trip|travel|itinerary|vacation|holiday|flight|hotel|road\s*trip|sightseeing)\b/gi,
+  /\b(workout|workouts|gym|fitness|run|running|yoga|exercise|cardio|strength|hydration|water\s*intake)\b/gi,
+  /\b(meal|meals|recipe|recipes|cookbook|grocery|groceries|dinner|lunch|breakfast|cooking|baking)\b/gi,
+  /\b(wedding|baby\s*shower|birthday|party|reunion|anniversary|guest\s*list|bachelorette)\b/gi,
+  /\b(reading|books?|movies?|films?|watchlist|shows?|albums?|vinyl|wishlist|hobbies|hobby)\b/gi,
+  /\b(family|kids?|parenting|baby|pet|pets|home|chores?|cleaning|garden|plants?)\b/gi,
+  /\b(habit|habits|streak|journal|diary|gratitude|mood|sleep|meditation|self[\s-]*care|personal)\b/gi,
+];
+
+const ENTERPRISE_PROMPT_CUES = [
+  /\b(okr|okrs|kpi|kpis|sla|slas|roi|arr|mrr|b2b|saas|erp)\b/gi,
+  /\b(vendor|vendors|procurement|supplier|suppliers|rfp|contract|contracts)\b/gi,
+  /\b(pipeline|crm|deal\s*stages?|sales\s*ops|revops|leads?|accounts?|quota)\b/gi,
+  /\b(audit|audits|compliance|soc2|gdpr|hipaa|governance|risk\s*register)\b/gi,
+  /\b(sprint|sprints|backlog|jira|release\s*train|engineering\s*roadmap|incident|on[\s-]*call|triage|helpdesk|support\s*tickets?)\b/gi,
+  /\b(inventory|warehouse|sku|skus|supply\s*chain|shipment|fulfillment|stock\s*level)\b/gi,
+  /\b(p&l|pnl|profit\s*and\s*loss|departmental\s*budget|payroll|headcount|hiring\s*pipeline|recruiting|quarterly\s*review|q[1-4]\b|board\s*deck|stakeholder)\b/gi,
+];
+
+const PROSUMER_PROMPT_CUES = [
+  /\b(prosumer|freelance|freelancer|solopreneur|indie|creator|side\s*hustle|consulting|client\s*work|power\s*user)\b/gi,
+];
+
+const NOISY_ONTOLOGY_COLUMNS = new Set([
+  'id',
+  'title',
+  'name',
+  'label',
+  'date',
+  'due_date',
+  'created_at',
+  'updated_at',
+  'status',
+  'amount',
+  'value',
+  'count',
+  'total',
+  'notes',
+  'description',
+  'category',
+  'tags',
+  'owner',
+  'priority',
+  'type',
+  'item',
+  'items',
+]);
+
+const ENTERPRISE_ONTOLOGY_CONCEPTS = new Set([
+  'okr', 'okrs', 'sla', 'slas', 'kpi', 'kpis', 'vendor', 'vendors', 'procurement',
+  'pipeline', 'crm', 'audit', 'compliance', 'sprint', 'backlog', 'inventory',
+  'sku', 'warehouse', 'pnl', 'p&l', 'invoice', 'contract', 'incident', 'ticket',
+  'headcount', 'payroll', 'revops', 'erp',
+]);
+
+const CONSUMER_ONTOLOGY_CONCEPTS = new Set([
+  'trip', 'travel', 'itinerary', 'workout', 'fitness', 'meal', 'recipe',
+  'wedding', 'baby_shower', 'reading', 'book', 'family', 'habit', 'journal',
+  'wishlist', 'grocery',
+]);
+
+function countCueMatches(text, patterns) {
+  let count = 0;
+  for (const rx of patterns) {
+    rx.lastIndex = 0;
+    const matches = text.match(rx);
+    if (matches) count += matches.length;
+  }
+  return count;
+}
+
+/**
+ * Deterministic persona resolver:
+ * 1. Explicit prompt cues win first (never overridden by workspaceType or tenant ontology).
+ * 2. Mixed consumer + enterprise cues or explicit power-user cues resolve to 'prosumer'.
+ * 3. workspaceType / planTier / domain ontologyConcepts are used strictly as tie-breakers on ambiguous prompts.
+ */
+export function resolveSpacePersona({
+  prompt = '',
+  workspaceType = null,
+  planTier = null,
+  ontologyConcepts = [],
+} = {}) {
+  const text = String(prompt || '').trim();
+  const consumerScore = countCueMatches(text, CONSUMER_PROMPT_CUES);
+  const enterpriseScore = countCueMatches(text, ENTERPRISE_PROMPT_CUES);
+  const prosumerScore = countCueMatches(text, PROSUMER_PROMPT_CUES);
+
+  // 1. Prompt cues win first
+  if (consumerScore > 0 && enterpriseScore > 0) {
+    return {
+      persona: 'prosumer',
+      source: 'prompt',
+      reason: 'Mixed consumer and enterprise prompt cues resolved to prosumer.',
+      consumerScore,
+      enterpriseScore,
+    };
+  }
+  if (prosumerScore > 0 && consumerScore === 0 && enterpriseScore === 0) {
+    return {
+      persona: 'prosumer',
+      source: 'prompt',
+      reason: 'Explicit power-user/prosumer prompt cues resolved to prosumer.',
+      consumerScore,
+      enterpriseScore,
+    };
+  }
+  if (consumerScore > 0) {
+    return {
+      persona: 'consumer',
+      source: 'prompt',
+      reason: 'Consumer prompt cues won over workspace/ontology context.',
+      consumerScore,
+      enterpriseScore,
+    };
+  }
+  if (enterpriseScore > 0) {
+    return {
+      persona: 'enterprise',
+      source: 'prompt',
+      reason: 'Enterprise prompt cues won over workspace/ontology context.',
+      consumerScore,
+      enterpriseScore,
+    };
+  }
+
+  // 2. Ambiguous prompt: tie-break via workspaceType, planTier, then non-noisy domain ontologyConcepts
+  const ws = String(workspaceType || '').trim().toLowerCase();
+  if (ws) {
+    if (['enterprise', 'company', 'team', 'business', 'org', 'work'].includes(ws)) {
+      return {
+        persona: 'enterprise',
+        source: 'tiebreaker',
+        reason: `Ambiguous prompt tie-broken by workspaceType="${ws}".`,
+        consumerScore,
+        enterpriseScore,
+      };
+    }
+    if (['prosumer', 'creator', 'freelance', 'studio'].includes(ws)) {
+      return {
+        persona: 'prosumer',
+        source: 'tiebreaker',
+        reason: `Ambiguous prompt tie-broken by workspaceType="${ws}".`,
+        consumerScore,
+        enterpriseScore,
+      };
+    }
+    if (['personal', 'consumer', 'home', 'family'].includes(ws)) {
+      return {
+        persona: 'consumer',
+        source: 'tiebreaker',
+        reason: `Ambiguous prompt tie-broken by workspaceType="${ws}".`,
+        consumerScore,
+        enterpriseScore,
+      };
+    }
+  }
+
+  const tier = String(planTier || '').trim().toLowerCase();
+  if (tier) {
+    if (['enterprise', 'business', 'team'].includes(tier)) {
+      return {
+        persona: 'enterprise',
+        source: 'tiebreaker',
+        reason: `Ambiguous prompt tie-broken by planTier="${tier}".`,
+        consumerScore,
+        enterpriseScore,
+      };
+    }
+    if (['pro', 'plus', 'prosumer'].includes(tier)) {
+      return {
+        persona: 'prosumer',
+        source: 'tiebreaker',
+        reason: `Ambiguous prompt tie-broken by planTier="${tier}".`,
+        consumerScore,
+        enterpriseScore,
+      };
+    }
+  }
+
+  const concepts = Array.isArray(ontologyConcepts) ? ontologyConcepts : [];
+  let ontEnterprise = 0;
+  let ontConsumer = 0;
+  for (const raw of concepts) {
+    const token = String(raw || '').trim().toLowerCase().replace(/\s+/g, '_');
+    if (!token || NOISY_ONTOLOGY_COLUMNS.has(token)) continue;
+    if (ENTERPRISE_ONTOLOGY_CONCEPTS.has(token)) ontEnterprise += 1;
+    else if (CONSUMER_ONTOLOGY_CONCEPTS.has(token)) ontConsumer += 1;
+  }
+
+  if (ontEnterprise > ontConsumer) {
+    return {
+      persona: 'enterprise',
+      source: 'tiebreaker',
+      reason: 'Ambiguous prompt tie-broken by domain enterprise ontology concepts.',
+      consumerScore,
+      enterpriseScore,
+    };
+  }
+  if (ontConsumer > ontEnterprise) {
+    return {
+      persona: 'consumer',
+      source: 'tiebreaker',
+      reason: 'Ambiguous prompt tie-broken by domain consumer ontology concepts.',
+      consumerScore,
+      enterpriseScore,
+    };
+  }
+
+  return {
+    persona: 'consumer',
+    source: 'default',
+    reason: 'No enterprise signals on ambiguous prompt; defaulted to consumer.',
+    consumerScore,
+    enterpriseScore,
+  };
+}
+
+export function routePromptToBlockBundle(prompt, options = {}) {
   const text = String(prompt || '').trim();
   const fieldExtensions = detectFieldExtensions(text);
   const compactRequested = /\b(compact|dense\s*(records?|table|scan)|narrow\s*screen|320px|quick\s*scan\s*list|record\s*detail)\b/i.test(
     text
   );
+  const personaResolution = resolveSpacePersona({
+    prompt: text,
+    workspaceType: options?.workspaceType ?? null,
+    planTier: options?.planTier ?? null,
+    ontologyConcepts: options?.ontologyConcepts ?? [],
+  });
 
   for (const rule of ROUTE_RULES) {
     if (rule.test(text)) {
@@ -370,7 +595,10 @@ export function routePromptToBlockBundle(prompt) {
         primaryBlock: bundle.primaryBlock,
         recommendedBlocks: [...bundle.recommendedBlocks],
         calendarMode: bundle.calendarMode,
-        tableDensity: compactRequested ? 'compact' : 'comfortable',
+        tableDensity:
+          compactRequested || personaResolution.persona === 'enterprise' ? 'compact' : 'comfortable',
+        persona: personaResolution.persona,
+        personaSource: personaResolution.source,
         fieldExtensions,
         contrastReason: rule.contrastReason,
       };
@@ -383,15 +611,19 @@ export function routePromptToBlockBundle(prompt) {
     primaryBlock: fallback.primaryBlock,
     recommendedBlocks: [...fallback.recommendedBlocks],
     calendarMode: null,
-    tableDensity: compactRequested ? 'compact' : 'comfortable',
+    tableDensity:
+      compactRequested || personaResolution.persona === 'enterprise' ? 'compact' : 'comfortable',
+    persona: personaResolution.persona,
+    personaSource: personaResolution.source,
     fieldExtensions,
     contrastReason: 'Selected compact_records default (metric-row + filter-bar + table with shared detail).',
   };
 }
 
-export function formatRoutingHintForPrompt(prompt) {
-  const route = routePromptToBlockBundle(prompt);
+export function formatRoutingHintForPrompt(prompt, options = {}) {
+  const route = routePromptToBlockBundle(prompt, options);
   const parts = [
+    `Persona: "${route.persona}" (${route.personaSource})`,
     `Pre-routed capability bundle: "${route.bundleId}"`,
     `Primary block: "${route.primaryBlock}"`,
     `Recommended block set: [${route.recommendedBlocks.map((b) => `"${b}"`).join(', ')}]`,

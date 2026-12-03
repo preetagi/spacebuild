@@ -1,7 +1,7 @@
 {
   "suite": "voice-copy",
-  "version": "1.0.0",
-  "description": "Calm-voice and banned-jargon checks against §1.2 locked 8-term vocabulary, <= 2 sentence Nebula replies, and negative leak detection.",
+  "version": "1.1.0",
+  "description": "Dual-mode Nebula voice checks: Jolly & Celebratory (<= 3 sentences, 0 sterile boilerplate) vs Crisp & Calm on errors/approvals (0 jokes/slang/emojis), plus §1.2 locked vocabulary & banned jargon.",
   "bannedTerms": [
     "AppSpec",
     "OpenUI",
@@ -24,10 +24,53 @@
     "Orchestrator",
     "#8A94A6"
   ],
-  "bannedWholeWords": ["SQL", "RLS"],
+  "bannedWholeWords": [
+    "SQL",
+    "RLS",
+    "JSON",
+    "CRUD",
+    "Postgres",
+    "PostgreSQL",
+    "schema",
+    "entity",
+    "entities",
+    "ontology"
+  ],
   "bannedPatterns": [
     "\\bHTTP\\s+(?:4\\d{2}|5\\d{2})\\b",
     "\\bstatus\\s+code\\s+(?:4\\d{2}|5\\d{2})\\b"
+  ],
+  "sterileBoilerplatePatterns": [
+    "^(?:Operation|Request|Task|Action)\\s+(?:completed|processed|executed|succeeded)\\b",
+    "\\brequest\\s+(?:was|has\\s+been)\\s+processed\\b",
+    "\\bsuccessfully\\s+executed\\b",
+    "^All\\s+set\\s+—\\s+I\\s+processed\\s+your\\s+request\\.?$"
+  ],
+  "errorForbiddenWholeWords": [
+    "lol",
+    "lmao",
+    "rofl",
+    "haha",
+    "hehe",
+    "oopsie",
+    "whoopsie",
+    "yolo",
+    "bruh",
+    "yeet",
+    "oof",
+    "rip",
+    "womp",
+    "jk",
+    "noob",
+    "voila",
+    "boom"
+  ],
+  "errorForbiddenPatterns": [
+    "\\bjust\\s+kidding\\b",
+    "\\bskill\\s+issue\\b",
+    "\\bparty\\s+time\\b",
+    "\\bta-da\\b",
+    "[🎉🥳😂🤣😜🤪💃🕺🙌✨🔥🚀💥]"
   ],
   "cases": [
     {
@@ -75,6 +118,7 @@
     {
       "id": "vc-07",
       "surface": "error_state",
+      "mode": "calm",
       "expectedPass": true,
       "maxSentences": 2,
       "text": "That interactive Card couldn't be created safely. Try describing the calculator or timer you want in plain words."
@@ -96,9 +140,58 @@
     {
       "id": "vc-10",
       "surface": "rate_limit",
+      "mode": "calm",
       "expectedPass": true,
       "maxSentences": 2,
       "text": "You've reached today's Nebula chat limit, so let's pause here for a bit. Your Spaces, Cards, and notes keep working normally."
+    },
+    {
+      "id": "vc-jolly-01",
+      "surface": "jolly_celebration",
+      "mode": "jolly",
+      "expectedPass": true,
+      "maxSentences": 3,
+      "text": "Your Morning Run Space is live and already cheering you on! Log today's miles anytime and watch that streak climb."
+    },
+    {
+      "id": "vc-jolly-02",
+      "surface": "jolly_celebration",
+      "mode": "jolly",
+      "expectedPass": true,
+      "maxSentences": 3,
+      "text": "Seven days in a row — that's a whole week of showing up for yourself! Want to celebrate with a quick check-in?"
+    },
+    {
+      "id": "vc-jolly-03",
+      "surface": "jolly_celebration",
+      "mode": "jolly",
+      "expectedPass": true,
+      "maxSentences": 3,
+      "text": "Grocery list synced and ready for the weekend! Maya already dropped a cheer on your Space."
+    },
+    {
+      "id": "vc-calm-01",
+      "surface": "permission_denied",
+      "mode": "calm",
+      "expectedPass": true,
+      "maxSentences": 2,
+      "text": "You don't have permission to edit this Space. Ask the owner to update your access if you need to make changes."
+    },
+    {
+      "id": "vc-calm-02",
+      "surface": "destructive_approval",
+      "mode": "calm",
+      "expectedPass": true,
+      "maxSentences": 2,
+      "text": "Deleting this Card removes its entries permanently. Confirm if you want to continue."
+    },
+    {
+      "id": "vc-calm-03",
+      "surface": "conflict_error",
+      "mode": "calm",
+      "expectedPass": true,
+      "maxSentences": 2,
+      "text": "Someone else updated this Card just before you saved. Refresh to see the latest version before trying again."
     },
     {
       "id": "vc-neg-01",
@@ -141,6 +234,52 @@
       "expectedPass": false,
       "maxSentences": 2,
       "text": "First sentence here. Second sentence here. Third sentence is too verbose."
+    },
+    {
+      "id": "vc-neg-07",
+      "surface": "negative_jargon",
+      "expectedPass": false,
+      "maxSentences": 2,
+      "text": "Updated the Postgres entity schema and returned JSON."
+    },
+    {
+      "id": "vc-neg-08",
+      "surface": "negative_jargon",
+      "expectedPass": false,
+      "maxSentences": 2,
+      "text": "Standard CRUD ontology sync failed."
+    },
+    {
+      "id": "vc-neg-09",
+      "surface": "negative_sterile_boilerplate",
+      "mode": "jolly",
+      "expectedPass": false,
+      "maxSentences": 3,
+      "text": "Operation completed. Your request has been processed."
+    },
+    {
+      "id": "vc-neg-10",
+      "surface": "negative_error_joke",
+      "mode": "calm",
+      "expectedPass": false,
+      "maxSentences": 2,
+      "text": "Oopsie! Lol, you can't open this Space 🎉"
+    },
+    {
+      "id": "vc-neg-11",
+      "surface": "negative_error_joke",
+      "mode": "calm",
+      "expectedPass": false,
+      "maxSentences": 2,
+      "text": "Whoopsie, access denied — skill issue haha!"
+    },
+    {
+      "id": "vc-neg-12",
+      "surface": "negative_destructive_joke",
+      "mode": "calm",
+      "expectedPass": false,
+      "maxSentences": 2,
+      "text": "Boom! Ready to yeet this Card forever? 🚀"
     }
   ]
 }

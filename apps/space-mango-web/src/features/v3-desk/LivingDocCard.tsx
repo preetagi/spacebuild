@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from "lucide-react"
 import { getDoc, saveDoc } from "./api"
+import { track } from "../../lib/track"
 import { BlockNode } from "./blocks/BlockNode"
 import {
   buildDefaultEmbedBlock,
@@ -71,6 +72,42 @@ export type LivingDocCardProps = {
 }
 
 const LivingDocContext = createContext<LivingDocCardProps | null>(null)
+
+/** Returns true when the current ProseMirror cursor block is a paragraph containing only `/`. */
+export function isSlashTriggerAtSelection(
+  state: { selection?: { $from?: { parent?: { type?: { name?: string }; textContent?: string } } } } | null | undefined,
+): boolean {
+  const parent = state?.selection?.$from?.parent
+  if (!parent) return false
+  if (parent.type?.name && parent.type.name !== "paragraph") return false
+  return (parent.textContent ?? "").trim() === "/"
+}
+
+/** Detects 409 VERSION_CONFLICT errors returned by saveDoc. */
+export function isVersionConflictError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false
+  const e = err as {
+    status?: unknown
+    code?: unknown
+    payload?: { code?: unknown; error?: unknown }
+    message?: unknown
+  }
+  if (e.status === 409) return true
+  if (e.code === "VERSION_CONFLICT") return true
+  if (e.payload?.code === "VERSION_CONFLICT" || e.payload?.error === "VERSION_CONFLICT") return true
+  if (typeof e.message === "string" && /VERSION_CONFLICT/i.test(e.message)) return true
+  return false
+}
+
+/** Prevents background re-renders or hydration from overwriting dirty local edits or an active conflict. */
+export function shouldApplyRemoteDocContent(params: {
+  hasUnsavedLocalChanges: boolean
+  hasConflict: boolean
+  forceReload?: boolean
+}): boolean {
+  if (params.forceReload) return true
+  return !params.hasUnsavedLocalChanges && !params.hasConflict
+}
 
 function SpaceEmbedNodeView({ node }: { node: { attrs: Record<string, unknown> } }) {
   const ctx = useContext(LivingDocContext)
@@ -330,12 +367,16 @@ export function LivingDocCard(props: LivingDocCardProps) {
   const [title, setTitle] = useState(initialDoc?.title || initialTitle)
   const [docVersion, setDocVersion] = useState(initialDoc?.recordVersion || 1)
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "unsaved">("saved")
+  const [conflictState, setConflictState] = useState<{ message: string; copied?: boolean } | null>(null)
   const [slashOpen, setSlashOpen] = useState(false)
   const [insertMenuOpen, setInsertMenuOpen] = useState(false)
 
   const docVersionRef = useRef(docVersion)
   const titleRef = useRef(title)
   const initialDocRef = useRef(initialDoc)
+  const conflictStateRef = useRef(conflictState)
+  const hasUnsavedChangesRef = useRef(false)
+  const loadedDocKeyRef = useRef<string | null>(null)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const hydratingRef = useRef(false)
 
@@ -343,7 +384,8 @@ export function LivingDocCard(props: LivingDocCardProps) {
     docVersionRef.current = docVersion
     titleRef.current = title
     initialDocRef.current = initialDoc
-  }, [docVersion, title, initialDoc])
+    conflictStateRef.current = conflictState
+  }, [docVersion, title, initialDoc, conflictState])
 
   const initialContent = useMemo(
     () =>
@@ -361,6 +403,7 @@ export function LivingDocCard(props: LivingDocCardProps) {
 
   const scheduleSave = (json: Record<string, unknown>, markdownText: string) => {
     if (!isEditable || hydratingRef.current) return
+    hasUnsavedChangesRef.current = true
     setSaveStatus("unsaved")
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
     saveTimerRef.current = setTimeout(async () => {
@@ -371,12 +414,20 @@ export function LivingDocCard(props: LivingDocCardProps) {
           markdownCache: markdownText,
           expectedVersion: docVersionRef.current,
         })
+        hasUnsavedChangesRef.current = false
+        setConflictState(null)
         setDocVersion(res.doc.recordVersion)
         docVersionRef.current = res.doc.recordVersion
         setSaveStatus("saved")
+        track("doc_saved", { spaceId })
         onDocSaved?.(res.doc)
-      } catch {
+      } catch (err) {
         setSaveStatus("unsaved")
+        if (isVersionConflictError(err)) {
+          setConflictState({
+            message: "A teammate updated these notes — Reload latest or Copy your changes",
+          })
+        }
       }
     }, 700)
   }
@@ -395,10 +446,12 @@ export function LivingDocCard(props: LivingDocCardProps) {
     content: initialContent,
     onUpdate: ({ editor: ed }) => {
       if (!isEditable || hydratingRef.current) return
-      const text = ed.getText()
-      const lastLine = text.split("\n").pop()?.trim() ?? ""
-      setSlashOpen(lastLine === "/")
-      scheduleSave(ed.getJSON() as Record<string, unknown>, text)
+      setSlashOpen(isSlashTriggerAtSelection(ed.state))
+      scheduleSave(ed.getJSON() as Record<string, unknown>, ed.getText())
+    },
+    onSelectionUpdate: ({ editor: ed }) => {
+      if (!isEditable || hydratingRef.current) return
+      setSlashOpen(isSlashTriggerAtSelection(ed.state))
     },
   })
 
@@ -423,8 +476,20 @@ export function LivingDocCard(props: LivingDocCardProps) {
   useEffect(() => {
     let active = true
     if (!docId || !isEditorReady(editor)) return
+    const docKey = `${spaceId}:${docId}`
+    if (loadedDocKeyRef.current !== docKey) {
+      loadedDocKeyRef.current = docKey
+      hasUnsavedChangesRef.current = false
+      setConflictState(null)
+    }
     const cached = initialDocRef.current
-    if (cached) {
+    if (
+      cached &&
+      shouldApplyRemoteDocContent({
+        hasUnsavedLocalChanges: hasUnsavedChangesRef.current,
+        hasConflict: Boolean(conflictStateRef.current),
+      })
+    ) {
       setTitle(cached.title || initialTitle)
       setDocVersion(cached.recordVersion || 1)
       docVersionRef.current = cached.recordVersion || 1
@@ -445,6 +510,14 @@ export function LivingDocCard(props: LivingDocCardProps) {
     void getDoc(spaceId, docId)
       .then(({ doc }) => {
         if (!active || !doc || !isEditorReady(editor)) return
+        if (
+          !shouldApplyRemoteDocContent({
+            hasUnsavedLocalChanges: hasUnsavedChangesRef.current,
+            hasConflict: Boolean(conflictStateRef.current),
+          })
+        ) {
+          return
+        }
         setTitle(doc.title || initialTitle)
         setDocVersion(doc.recordVersion || 1)
         docVersionRef.current = doc.recordVersion || 1
@@ -467,14 +540,70 @@ export function LivingDocCard(props: LivingDocCardProps) {
     }
   }, [spaceId, docId, initialTitle, readOnly, editor])
 
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const handleInsertDocBlock = (event: Event) => {
+      if (!isEditorReady(editor) || !isEditable) return
+      const detail = (event as CustomEvent<{ block?: SpaceBlock }>).detail
+      const block = detail?.block
+      if (!block || typeof block !== "object" || typeof block.type !== "string") return
+      editor
+        .chain()
+        .focus()
+        .insertContent([
+          { type: "spaceEmbed", attrs: { block } },
+          { type: "paragraph" },
+        ])
+        .run()
+    }
+    window.addEventListener("spacemango:insert-doc-block", handleInsertDocBlock)
+    return () => {
+      window.removeEventListener("spacemango:insert-doc-block", handleInsertDocBlock)
+    }
+  }, [editor, isEditable])
+
+  const handleReloadLatest = async () => {
+    if (!docId || !isEditorReady(editor)) return
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
+    try {
+      const { doc } = await getDoc(spaceId, docId)
+      if (!doc || !isEditorReady(editor)) return
+      setTitle(doc.title || initialTitle)
+      setDocVersion(doc.recordVersion || 1)
+      docVersionRef.current = doc.recordVersion || 1
+      hydratingRef.current = true
+      try {
+        const pmDoc = normalizeDocJsonForTiptap(doc.docJson, doc.markdownCache, doc.title || initialTitle)
+        editor.commands.setContent(pmDoc, { emitUpdate: false })
+        hasUnsavedChangesRef.current = false
+        setSaveStatus("saved")
+        setConflictState(null)
+      } finally {
+        hydratingRef.current = false
+      }
+    } catch {
+      hydratingRef.current = false
+    }
+  }
+
+  const handleCopyChanges = async () => {
+    if (!isEditorReady(editor)) return
+    try {
+      await navigator?.clipboard?.writeText?.(editor.getText())
+      setConflictState((prev) => (prev ? { ...prev, copied: true } : prev))
+    } catch {
+      // Clipboard may be unavailable in restricted contexts
+    }
+  }
+
   const insertEmbed = (blockType: BlockType) => {
     if (!isEditorReady(editor) || !isEditable) return
 
-    // Clear trailing "/" if triggered via slash command
+    // Clear "/" paragraph if triggered via slash command
     if (slashOpen) {
-      const { from } = editor.state.selection
-      if (from > 1) {
-        editor.chain().focus().deleteRange({ from: from - 1, to: from }).run()
+      const { $from } = editor.state.selection
+      if ($from.parent.textContent.trim() === "/") {
+        editor.chain().focus().deleteRange({ from: $from.start(), to: $from.end() }).run()
       }
       setSlashOpen(false)
     }
@@ -583,6 +712,44 @@ export function LivingDocCard(props: LivingDocCardProps) {
             )}
           </div>
         </div>
+
+        {conflictState && (
+          <div
+            className="v3-doc-conflict-banner"
+            role="alert"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "8px",
+              flexWrap: "wrap",
+              padding: "8px 12px",
+              borderRadius: "10px",
+              marginBottom: "8px",
+              background: "var(--v3-warn-bg, #FEF3C7)",
+              color: "var(--v3-warn-ink, #92400E)",
+              fontSize: "0.84rem",
+            }}
+          >
+            <span>{conflictState.message}</span>
+            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <button
+                type="button"
+                className="v3-btn v3-btn--soft-xs"
+                onClick={() => void handleReloadLatest()}
+              >
+                Reload latest
+              </button>
+              <button
+                type="button"
+                className="v3-btn v3-btn--ghost-xs"
+                onClick={() => void handleCopyChanges()}
+              >
+                {conflictState.copied ? "Copied" : "Copy your changes"}
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="v3-doc-content-flow v3-tiptap-wrap">
           <EditorContent editor={editor} className="v3-tiptap-editor" />

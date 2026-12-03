@@ -63,6 +63,8 @@ export interface BlockRefValidationContext {
   errors: string[];
 }
 
+export type PersonaAffinity = 'consumer' | 'enterprise' | 'universal';
+
 export interface BlockDefinition<
   TType extends string = string,
   TSchema extends z.ZodTypeAny = z.ZodTypeAny,
@@ -70,6 +72,7 @@ export interface BlockDefinition<
 > {
   type: TType;
   category: BlockCategory;
+  personaAffinity: PersonaAffinity;
   description: string;
   embeddableInDoc: boolean;
   isContainer?: TIsContainer;
@@ -266,6 +269,7 @@ export const blockRegistry = {
   stack: defineBlock({
     type: 'stack',
     category: 'layout',
+    personaAffinity: 'universal',
     description: 'Vertical stack container arranging child blocks with consistent spacing.',
     embeddableInDoc: false,
     isContainer: true,
@@ -279,6 +283,7 @@ export const blockRegistry = {
   columns: defineBlock({
     type: 'columns',
     category: 'layout',
+    personaAffinity: 'universal',
     description: 'Multi-column side-by-side layout container (e.g. Living Doc next to live table/chart).',
     embeddableInDoc: false,
     isContainer: true,
@@ -293,6 +298,7 @@ export const blockRegistry = {
   section: defineBlock({
     type: 'section',
     category: 'layout',
+    personaAffinity: 'universal',
     description: 'Titled, optionally collapsible section grouping child blocks.',
     embeddableInDoc: false,
     isContainer: true,
@@ -309,6 +315,7 @@ export const blockRegistry = {
   'living-doc': defineBlock({
     type: 'living-doc',
     category: 'prose',
+    personaAffinity: 'universal',
     description: 'Interactive Living Document block referencing a Space doc by docId.',
     embeddableInDoc: false,
     propsSchema: z.strictObject({
@@ -327,6 +334,7 @@ export const blockRegistry = {
   callout: defineBlock({
     type: 'callout',
     category: 'prose',
+    personaAffinity: 'universal',
     description: 'Highlighted callout banner for guidance, warnings, or status.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -340,6 +348,7 @@ export const blockRegistry = {
   'rich-text': defineBlock({
     type: 'rich-text',
     category: 'prose',
+    personaAffinity: 'universal',
     description: 'Markdown/prose text block for notes, summaries, and instructions.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -352,6 +361,7 @@ export const blockRegistry = {
   divider: defineBlock({
     type: 'divider',
     category: 'prose',
+    personaAffinity: 'universal',
     description: 'Visual horizontal separator with optional label.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -364,6 +374,7 @@ export const blockRegistry = {
   table: defineBlock({
     type: 'table',
     category: 'live-data',
+    personaAffinity: 'enterprise',
     description: 'Interactive data table bound to an entityId with row actions, compact density, 320px list fallback, and shared RowDetailDrawer.',
     embeddableInDoc: true,
     intentAliases: ['table', 'spreadsheet', 'ledger', 'compact list', 'dense records', 'inventory'],
@@ -395,6 +406,7 @@ export const blockRegistry = {
   kanban: defineBlock({
     type: 'kanban',
     category: 'live-data',
+    personaAffinity: 'enterprise',
     description: 'Kanban board grouping entity records into columns by a status/stage field.',
     embeddableInDoc: true,
     propsSchema: z
@@ -429,6 +441,7 @@ export const blockRegistry = {
   calendar: defineBlock({
     type: 'calendar',
     category: 'live-data',
+    personaAffinity: 'universal',
     description: 'Calendar view displaying entity records by date/range with month, week, and agenda modes, recurrence, and opt-in reminders.',
     embeddableInDoc: true,
     intentAliases: ['calendar', 'agenda', 'schedule', 'appointments', 'recurring events', 'reminders'],
@@ -470,6 +483,7 @@ export const blockRegistry = {
   gallery: defineBlock({
     type: 'gallery',
     category: 'live-data',
+    personaAffinity: 'consumer',
     description: 'Visual card gallery displaying entity records with optional image field.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -506,6 +520,7 @@ export const blockRegistry = {
   timeline: defineBlock({
     type: 'timeline',
     category: 'live-data',
+    personaAffinity: 'consumer',
     description: 'Chronological timeline of entity milestones or date-ranged records.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -540,6 +555,7 @@ export const blockRegistry = {
   chart: defineBlock({
     type: 'chart',
     category: 'live-data',
+    personaAffinity: 'enterprise',
     description: 'Data visualization chart (bar, line, area, or donut) bound to an entity.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -561,6 +577,7 @@ export const blockRegistry = {
   'metric-row': defineBlock({
     type: 'metric-row',
     category: 'live-data',
+    personaAffinity: 'enterprise',
     description: 'Horizontal row of KPI metric tiles backed by Space queries or static values.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -576,6 +593,7 @@ export const blockRegistry = {
   form: defineBlock({
     type: 'form',
     category: 'live-data',
+    personaAffinity: 'universal',
     description: 'Create or edit form for an entity with optional AI task autofill.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -598,6 +616,7 @@ export const blockRegistry = {
   'quick-log': defineBlock({
     type: 'quick-log',
     category: 'live-data',
+    personaAffinity: 'consumer',
     description: 'One-tap quick logging button/widget that appends a record to an entity.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -622,6 +641,7 @@ export const blockRegistry = {
   checklist: defineBlock({
     type: 'checklist',
     category: 'live-data',
+    personaAffinity: 'consumer',
     description: 'Interactive checklist bound to an entity boolean field or static items.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -641,6 +661,7 @@ export const blockRegistry = {
   'progress-bar': defineBlock({
     type: 'progress-bar',
     category: 'live-data',
+    personaAffinity: 'universal',
     description: 'Goal or budget progress bar backed by queryId/targetValue or entity field.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -669,6 +690,7 @@ export const blockRegistry = {
   'streak-badge': defineBlock({
     type: 'streak-badge',
     category: 'live-data',
+    personaAffinity: 'consumer',
     description: 'Habit/activity streak counter computed from an entity date field.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -689,6 +711,7 @@ export const blockRegistry = {
   'filter-bar': defineBlock({
     type: 'filter-bar',
     category: 'live-data',
+    personaAffinity: 'enterprise',
     description: 'Interactive search and facet filter bar for an entity.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -714,6 +737,7 @@ export const blockRegistry = {
   poll: defineBlock({
     type: 'poll',
     category: 'live-data',
+    personaAffinity: 'consumer',
     description: 'Interactive Space poll for collaborative voting.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -729,6 +753,7 @@ export const blockRegistry = {
   'card-link': defineBlock({
     type: 'card-link',
     category: 'live-data',
+    personaAffinity: 'universal',
     description: 'Navigation link to another Card or View within the Space.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -745,6 +770,7 @@ export const blockRegistry = {
   'button-row': defineBlock({
     type: 'button-row',
     category: 'live-data',
+    personaAffinity: 'universal',
     description: 'Row of action buttons triggering deterministic actions, AI tasks, or Card navigation.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -773,6 +799,7 @@ export const blockRegistry = {
   'reaction-bar': defineBlock({
     type: 'reaction-bar',
     category: 'live-data',
+    personaAffinity: 'consumer',
     description: 'Social emoji reaction bar for celebrating progress on a Card.',
     embeddableInDoc: true,
     propsSchema: z.strictObject({
@@ -785,6 +812,7 @@ export const blockRegistry = {
   'dependency-gantt': defineBlock({
     type: 'dependency-gantt',
     category: 'live-data',
+    personaAffinity: 'enterprise',
     description: 'Acyclic task dependency Gantt chart with start/end date bars, milestones, and keyboard-accessible list fallback.',
     embeddableInDoc: true,
     intentAliases: ['gantt', 'dependency timeline', 'predecessors', 'blocked by', 'project schedule dependencies'],
@@ -816,9 +844,10 @@ export const blockRegistry = {
   map: defineBlock({
     type: 'map',
     category: 'live-data',
+    personaAffinity: 'universal',
     description: 'Privacy-preserving coordinate-only Map plotting explicit latitude/longitude fields with zero default network or geocoding calls.',
     embeddableInDoc: true,
-    intentAliases: ['map', 'coordinates', 'latitude longitude', 'pins', 'field stops', 'locations'],
+    intentAliases: ['coordinates', 'latitude longitude', 'lat/lng', 'gps pins'],
     contrastNotes: 'Use map ONLY when records store explicit numeric latitude/longitude coordinates; use gallery or table for places with only street addresses or photos.',
     fallbackBehavior: 'Interactive coordinate list fallback works with zero external tiles or network calls.',
     propsSchema: z.strictObject({
@@ -846,6 +875,7 @@ export const blockRegistry = {
   'capture-queue': defineBlock({
     type: 'capture-queue',
     category: 'live-data',
+    personaAffinity: 'enterprise',
     description: 'Intake & triage queue for rapid capture, classification, assignment, conversion, deferral, and resolution over normal records.',
     embeddableInDoc: true,
     intentAliases: ['inbox', 'triage', 'capture queue', 'intake', 'review queue', 'classify requests'],
@@ -878,6 +908,7 @@ export const blockRegistry = {
   'spaced-review': defineBlock({
     type: 'spaced-review',
     category: 'live-data',
+    personaAffinity: 'consumer',
     description: 'Deterministic UTC spaced-repetition review deck with immutable rating history and paginated due queue.',
     embeddableInDoc: true,
     intentAliases: ['flashcards', 'spaced repetition', 'spaced review', 'study deck', 'memorize', 'anki'],
@@ -906,6 +937,7 @@ export const blockRegistry = {
   'time-tracker': defineBlock({
     type: 'time-tracker',
     category: 'live-data',
+    personaAffinity: 'enterprise',
     description: 'Durable start/stop time tracker bound to entity records with server-calculated elapsed duration and auditable corrections.',
     embeddableInDoc: true,
     intentAliases: ['time tracker', 'stopwatch', 'billable hours', 'session timer', 'work log', 'clock in'],
@@ -931,6 +963,7 @@ export const blockRegistry = {
   'custom-widget': defineBlock({
     type: 'custom-widget',
     category: 'escape-hatch',
+    personaAffinity: 'universal',
     description: 'Sandboxed Tier-B interactive HTML/JS widget with strict capability & byte limits.',
     embeddableInDoc: true,
     propsSchema: z
@@ -999,6 +1032,7 @@ export const blockRegistry = {
   'view-tabs': defineBlock({
     type: 'view-tabs',
     category: 'layout',
+    personaAffinity: 'universal',
     description: 'Legacy view tabs switcher.',
     embeddableInDoc: false,
     legacy: true,
@@ -1011,6 +1045,7 @@ export const blockRegistry = {
   'remix-banner': defineBlock({
     type: 'remix-banner',
     category: 'prose',
+    personaAffinity: 'universal',
     description: 'Legacy remix attribution banner.',
     embeddableInDoc: false,
     legacy: true,
@@ -1024,6 +1059,7 @@ export const blockRegistry = {
   'space-embed': defineBlock({
     type: 'space-embed',
     category: 'live-data',
+    personaAffinity: 'enterprise',
     description: 'Legacy Space embed shim.',
     embeddableInDoc: false,
     legacy: true,
@@ -1180,29 +1216,37 @@ function extractSchemaPropSummary(schema: z.ZodTypeAny): {
 export interface BlockCatalogEntry {
   type: BlockType;
   category: BlockCategory;
+  personaAffinity: PersonaAffinity;
   description: string;
   requiredProps: string[];
   optionalProps: string[];
   embeddableInDoc: boolean;
   isContainer: boolean;
+  legacy: boolean;
   intentAliases: readonly string[];
   contrastNotes?: string;
   fallbackBehavior?: string;
 }
 
-export function getBuilderBlockCatalogEntries(): BlockCatalogEntry[] {
+export function getBuilderBlockCatalogEntries(
+  options?: { includeLegacy?: boolean }
+): BlockCatalogEntry[] {
+  const includeLegacy = Boolean(options?.includeLegacy);
   const entries: BlockCatalogEntry[] = [];
   for (const def of Object.values(blockRegistry)) {
-    if ('legacy' in def && def.legacy) continue;
+    const isLegacy = Boolean('legacy' in def && def.legacy);
+    if (isLegacy && !includeLegacy) continue;
     const { required, optional } = extractSchemaPropSummary(def.propsSchema);
     entries.push({
       type: def.type as BlockType,
       category: def.category,
+      personaAffinity: def.personaAffinity,
       description: def.description,
       requiredProps: required,
       optionalProps: optional,
       embeddableInDoc: def.embeddableInDoc,
       isContainer: Boolean('isContainer' in def && def.isContainer),
+      legacy: isLegacy,
       intentAliases: 'intentAliases' in def && Array.isArray(def.intentAliases) ? def.intentAliases : [],
       contrastNotes: 'contrastNotes' in def ? def.contrastNotes : undefined,
       fallbackBehavior: 'fallbackBehavior' in def ? def.fallbackBehavior : undefined,
@@ -1491,19 +1535,15 @@ const BLOCK_INTENT_KEYWORDS: ReadonlyArray<{ type: BlockType; keywords: readonly
   {
     type: 'map',
     keywords: [
-      'location',
-      'locations',
-      'travel',
-      'trip',
       'map',
-      'route',
       'coordinates',
       'latitude',
       'longitude',
-      'place',
-      'places',
-      'spot',
-      'spots',
+      'lat/lng',
+      'lat lng',
+      'gps coordinates',
+      'plot coordinates',
+      'geocoordinates',
     ],
   },
   {
@@ -1596,9 +1636,15 @@ export function selectBlocksForPrompt(prompt: string, maxBlocks = 8): string[] {
   const tokens = new Set(normalized.split(/[^a-z0-9-]+/).filter(Boolean));
   const coreSet = new Set(core);
 
+  const explicitCoordinateRequest =
+    /\b(map|lat(itude)?|lon(g|gitude)?|lat\s*\/\s*lng|gps\s*(coordinates?|pins?)|plot\s*coordinates?|geocoordinates?|explicit\s*coordinates?)\b/i.test(
+      normalized
+    );
+
   const scored: Array<{ type: string; score: number; order: number }> = [];
   BLOCK_INTENT_KEYWORDS.forEach((entry, idx) => {
     if (coreSet.has(entry.type)) return;
+    if (entry.type === 'map' && !explicitCoordinateRequest) return;
     let score = 0;
     for (const kw of entry.keywords) {
       if (kw.includes(' ') || kw.includes('-')) {
@@ -1678,4 +1724,36 @@ export function generatePrunedBlockCatalog(
     return output;
   }
   return output.slice(0, PRUNED_CATALOG_MAX_CHARS);
+}
+
+const PERSONA_GROUP_LABELS: Record<PersonaAffinity, string> = {
+  consumer: 'Consumer-Native',
+  enterprise: 'Enterprise-Native',
+  universal: 'Universal',
+};
+
+/**
+ * Generates a static, deterministic compact catalog of all 33 registered blocks
+ * grouped by Consumer-Native / Enterprise-Native / Universal for prefix-cached system prompts.
+ */
+export function generateGroupedCompactBlockCatalog(): string {
+  const entries = getBuilderBlockCatalogEntries({ includeLegacy: true });
+  const grouped: Record<PersonaAffinity, string[]> = {
+    consumer: [],
+    enterprise: [],
+    universal: [],
+  };
+
+  for (const entry of entries) {
+    const req = entry.requiredProps.join(',');
+    const opt = entry.optionalProps.slice(0, 4).join(',');
+    const childTag = entry.isContainer ? '[children]' : '';
+    const legacyTag = entry.legacy ? '[legacy]' : '';
+    const sig = `- "${entry.type}"${childTag}${legacyTag}(${req}${opt ? `; opt:${opt}` : ''})`;
+    grouped[entry.personaAffinity].push(sig);
+  }
+
+  return (['consumer', 'enterprise', 'universal'] as const)
+    .map((affinity) => `${PERSONA_GROUP_LABELS[affinity]}:\n${grouped[affinity].join('\n')}`)
+    .join('\n');
 }

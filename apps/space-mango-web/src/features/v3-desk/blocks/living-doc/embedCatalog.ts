@@ -32,6 +32,11 @@ const EMBED_LABELS: Partial<Record<BlockType, { label: string; subtitle: string 
   "card-link": { label: "Card Link", subtitle: "Jump to another Card in this Space" },
   "button-row": { label: "Action Buttons", subtitle: "Quick navigation or helper buttons" },
   "reaction-bar": { label: "Reactions & Cheer", subtitle: "Team encouragement bar" },
+  "dependency-gantt": { label: "Dependency Gantt", subtitle: "Tasks with start/end dates & dependencies" },
+  map: { label: "Map", subtitle: "Plot latitude & longitude coordinates" },
+  "capture-queue": { label: "Capture Queue", subtitle: "Triage, classify, and resolve incoming items" },
+  "spaced-review": { label: "Spaced Review", subtitle: "Active recall flashcards & due queue" },
+  "time-tracker": { label: "Time Tracker", subtitle: "Start/stop session timer & duration log" },
   "custom-widget": { label: "Interactive Widget", subtitle: "Custom interactive Space tool" },
 }
 
@@ -81,6 +86,10 @@ export function buildDefaultEmbedBlock(
       const t = entity?.fields[f]?.type
       return t === "date" || t === "datetime"
     }) || fieldIds[0]
+  const latField =
+    fieldIds.find((f) => /lat/i.test(f)) || numericField || "latitude"
+  const lngField =
+    fieldIds.find((f) => /lon|lng/i.test(f)) || numericField || "longitude"
 
   switch (type) {
     case "metric-row":
@@ -242,6 +251,66 @@ export function buildDefaultEmbedBlock(
         schemaVersion: 1,
         type: "reaction-bar",
         props: { title: "Celebrations", emojis: ["🥭", "✨", "🎉", "🔥", "🙌"] },
+      }
+    case "dependency-gantt":
+      return {
+        id,
+        schemaVersion: 1,
+        type: "dependency-gantt",
+        props: {
+          title: "Dependency Gantt",
+          entityId: firstEntityId,
+          startDateFieldId: dateField || "startDate",
+          endDateFieldId: dateField || "endDate",
+          titleFieldId: labelField,
+        },
+      }
+    case "map":
+      return {
+        id,
+        schemaVersion: 1,
+        type: "map",
+        props: {
+          title: "Map",
+          entityId: firstEntityId,
+          latitudeFieldId: latField,
+          longitudeFieldId: lngField,
+          titleFieldId: labelField,
+        },
+      }
+    case "capture-queue":
+      return {
+        id,
+        schemaVersion: 1,
+        type: "capture-queue",
+        props: {
+          title: "Capture Queue",
+          entityId: firstEntityId,
+          statusFieldId: groupField,
+          titleFieldId: labelField,
+        },
+      }
+    case "spaced-review":
+      return {
+        id,
+        schemaVersion: 1,
+        type: "spaced-review",
+        props: {
+          title: "Spaced Review",
+          entityId: firstEntityId,
+          promptFieldId: labelField,
+        },
+      }
+    case "time-tracker":
+      return {
+        id,
+        schemaVersion: 1,
+        type: "time-tracker",
+        props: {
+          title: "Time Tracker",
+          entityId: firstEntityId,
+          titleFieldId: labelField,
+        },
       }
     case "custom-widget":
       return {

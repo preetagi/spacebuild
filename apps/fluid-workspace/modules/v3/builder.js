@@ -1,8 +1,12 @@
 import {
   applyAppSpecDiff,
   CompactBlueprintSchema,
+  CONSUMER_WARM_THEMES,
+  ENTERPRISE_CRISP_THEMES,
   expandCompactBlueprint,
+  generateGroupedCompactBlockCatalog,
   generatePrunedBlockCatalog,
+  inferDefaultTheme,
   MAX_BLOCK_TREE_DEPTH,
   summarizeSpaceOutline,
   VALID_BLOCK_TYPES,
@@ -18,6 +22,7 @@ import {
 import { callGeminiTextIfConfigured } from '../nebula-core/contracts.js';
 import {
   formatRoutingHintForPrompt,
+  resolveSpacePersona,
   routePromptToBlockBundle,
 } from './intent-block-router.js';
 
@@ -27,7 +32,30 @@ const CONTAINER_BLOCK_TYPES = new Set(['stack', 'columns', 'section']);
 const MEMORY_CONTEXT_MAX_CHARS = 800;
 
 const VALID_VERSIONS = new Set(['3.1', '3.5', '3.6', '4.0']);
-const VALID_THEMES = new Set(['cream', 'linen', 'studio', 'mono', 'mango', 'paper', 'forest', 'midnight', 'sage']);
+const VALID_THEMES = new Set([
+  'cream',
+  'warm-cream',
+  'terracotta',
+  'sunset',
+  'linen',
+  'studio',
+  'mono',
+  'mango',
+  'paper',
+  'forest',
+  'midnight',
+  'sage',
+  'slate',
+  'nordic',
+]);
+const CONSUMER_TACTILE_BLOCKS = new Set([
+  'quick-log',
+  'streak-badge',
+  'gallery',
+  'timeline',
+  'checklist',
+  'poll',
+]);
 const VALID_ACCESS_LEVELS = new Set(['none', 'view', 'use', 'shape']);
 const VALID_ROW_ACTIONS = new Set(['edit', 'delete', 'open_detail']);
 const VALID_WIDGET_CAPS = new Set(['read', 'write', 'request_action']);
@@ -169,7 +197,112 @@ function deriveShortCardTitle(text, fallback = 'Tracker') {
   return joined.charAt(0).toUpperCase() + joined.slice(1);
 }
 
-function enrichEntityWorkspace({ eid, cardTitle, ent, queries, attachedDocId = null, docs = {}, firstAiTaskId = null }) {
+function resolveDefaultThemeForPersona(persona, prompt = '') {
+  return inferDefaultTheme(prompt, persona);
+}
+
+function filterBlocksForPersona(blocks, persona, { explicitTableOrKpi, reactionsRequested }) {
+  if (!Array.isArray(blocks)) return [];
+  const hasTactile = blocks.some((b) => CONSUMER_TACTILE_BLOCKS.has(b?.type));
+  const next = [];
+  for (const block of blocks) {
+    if (!block || typeof block !== 'object') continue;
+    if (persona === 'consumer' && hasTactile && !explicitTableOrKpi) {
+      if (block.type === 'metric-row' || block.type === 'table') continue;
+    }
+    if (persona === 'enterprise' && !reactionsRequested && block.type === 'reaction-bar') {
+      continue;
+    }
+    const props = block.props && typeof block.props === 'object' ? { ...block.props } : {};
+    if (block.type === 'table') {
+      if (persona === 'consumer') props.density = 'comfortable';
+      else if (persona === 'enterprise' && props.density === undefined) props.density = 'compact';
+    }
+    const copy = { ...block, props };
+    if (Array.isArray(block.children)) {
+      copy.children = filterBlocksForPersona(block.children, persona, {
+        explicitTableOrKpi,
+        reactionsRequested,
+      });
+    }
+    next.push(copy);
+  }
+  return next;
+}
+
+export function applyPersonaGuardrails(doc, { persona = null, prompt = '' } = {}) {
+  if (!doc || typeof doc !== 'object') return doc;
+  const resolvedPersona =
+    persona || resolveSpacePersona({ prompt: prompt || doc.name || '' }).persona;
+  const lowerPrompt = String(prompt || '').toLowerCase();
+  const explicitTableOrKpi = /\b(table|spreadsheet|kpi|metrics?\s*row|dense\s*records?|csv)\b/i.test(
+    lowerPrompt
+  );
+  const reactionsRequested = /\b(reaction|reactions|emoji|kudos|celebrate)\b/i.test(lowerPrompt);
+
+  // Enforce persona default theme when unset or mismatched with opposite persona palette
+  const currentTheme = typeof doc.theme === 'string' ? doc.theme : doc.theme?.preset;
+  if (resolvedPersona === 'consumer') {
+    if (!currentTheme || currentTheme === 'cream' || ENTERPRISE_CRISP_THEMES.includes(currentTheme)) {
+      doc.theme = resolveDefaultThemeForPersona('consumer', prompt);
+    }
+  } else if (resolvedPersona === 'enterprise') {
+    if (!currentTheme || currentTheme === 'cream' || CONSUMER_WARM_THEMES.includes(currentTheme)) {
+      doc.theme = resolveDefaultThemeForPersona('enterprise', prompt);
+    }
+  }
+
+  if (Array.isArray(doc.cards)) {
+    doc.cards.forEach((card, cardIdx) => {
+      if (!card || typeof card !== 'object') return;
+      if (resolvedPersona === 'consumer') {
+        card.social = { reactionsEnabled: true, celebrateMilestones: true };
+      } else if (resolvedPersona === 'enterprise' && !reactionsRequested) {
+        card.social = { reactionsEnabled: false, celebrateMilestones: false };
+      }
+
+      if (Array.isArray(card.views)) {
+        for (const view of card.views) {
+          if (!view || !Array.isArray(view.blocks) || view.blocks.length === 0) continue;
+          const filtered = filterBlocksForPersona(view.blocks, resolvedPersona, {
+            explicitTableOrKpi,
+            reactionsRequested,
+          });
+          if (filtered.length > 0) {
+            view.blocks = filtered;
+          }
+          if (
+            resolvedPersona === 'consumer' &&
+            cardIdx === 0 &&
+            view.id === card.defaultViewId &&
+            !view.blocks.some((b) => b.type === 'reaction-bar')
+          ) {
+            view.blocks.push({
+              id: `blk_rxn_${card.id || 'main'}`,
+              schemaVersion: 1,
+              type: 'reaction-bar',
+              props: { title: 'Vibe check', emojis: ['🥭', '🎉', '🔥', '👏'] },
+            });
+          }
+        }
+      }
+    });
+  }
+
+  return doc;
+}
+
+function enrichEntityWorkspace({
+  eid,
+  cardTitle,
+  ent,
+  queries,
+  attachedDocId = null,
+  docs = {},
+  firstAiTaskId = null,
+  persona = 'consumer',
+  reactionsRequested = false,
+}) {
   const fieldIds = Object.keys(ent.fields || {});
   const entries = Object.entries(ent.fields || {});
   const groupFieldEntry = entries.find(([, f]) => Array.isArray(f.options) && f.options.length > 0) || null;
@@ -225,6 +358,19 @@ function enrichEntityWorkspace({ eid, cardTitle, ent, queries, attachedDocId = n
     },
   ];
 
+  if (persona === 'enterprise') {
+    overviewBlocks.push({
+      id: `blk_filter_${eid}`,
+      schemaVersion: 1,
+      type: 'filter-bar',
+      props: {
+        entityId: eid,
+        ...(groupFieldEntry ? { statusFieldId: groupFieldEntry[0] } : {}),
+        searchable: true,
+      },
+    });
+  }
+
   if (groupFieldEntry) {
     overviewBlocks.push({
       id: `blk_chart_${eid}`,
@@ -240,27 +386,29 @@ function enrichEntityWorkspace({ eid, cardTitle, ent, queries, attachedDocId = n
     });
   }
 
-  overviewBlocks.push(
-    {
-      id: `blk_table_${eid}`,
-      schemaVersion: 1,
-      type: 'table',
-      props: {
-        title: ent.label,
-        entityId: eid,
-        fieldIds,
-        rowActions: ['edit', 'delete', 'open_detail'],
-        showAttribution: true,
-        searchable: true,
-      },
+  overviewBlocks.push({
+    id: `blk_table_${eid}`,
+    schemaVersion: 1,
+    type: 'table',
+    props: {
+      title: ent.label,
+      entityId: eid,
+      fieldIds,
+      density: persona === 'enterprise' ? 'compact' : 'comfortable',
+      rowActions: ['edit', 'delete', 'open_detail'],
+      showAttribution: true,
+      searchable: true,
     },
-    {
+  });
+
+  if (persona !== 'enterprise' || reactionsRequested) {
+    overviewBlocks.push({
       id: `blk_rxn_${eid}`,
       schemaVersion: 1,
       type: 'reaction-bar',
       props: { title: 'Team pulse', emojis: ['🥭', '🎉', '🔥', '👏'] },
-    },
-  );
+    });
+  }
 
   const views = [
     {
@@ -476,13 +624,18 @@ function normalizeSeedRecords(rawSeed, entities) {
   return result;
 }
 
-function buildNeutralBlankSlate(title, icon = null, theme = 'cream', prompt = '') {
+function buildNeutralBlankSlate(title, icon = null, theme = null, prompt = '', personaContext = null) {
   const shortTitle = deriveShortCardTitle(title, 'Tracker');
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 24) || 'workspace';
   const entId = `ent_${slug}_items`;
   const docId = `doc_${slug}_notes`;
   const cardId = `crd_${slug}_main`;
-  const routed = routePromptToBlockBundle(prompt || title);
+  const routed = routePromptToBlockBundle(prompt || title, personaContext || {});
+  const persona = routed.persona || 'consumer';
+  const reactionsRequested = /\b(reaction|reactions|emoji|kudos|celebrate)\b/i.test(prompt || title);
+  const explicitTableOrKpi = /\b(table|spreadsheet|kpi|metrics?\s*row|dense\s*records?|csv)\b/i.test(
+    prompt || title
+  );
 
   const fields = {
     fld_title: { slug: 'title', type: 'string', label: 'Item', required: true },
@@ -564,6 +717,8 @@ function buildNeutralBlankSlate(title, icon = null, theme = 'cream', prompt = ''
     queries,
     attachedDocId: null,
     docs,
+    persona,
+    reactionsRequested,
   });
 
   const secondaryCards = [];
@@ -998,16 +1153,64 @@ function buildNeutralBlankSlate(title, icon = null, theme = 'cream', prompt = ''
     views: [{ id: 'vw_doc', label: 'Playbook', kind: 'doc', docId, blocks: [] }],
   });
 
-  const defaultViewId = views[0]?.id || 'vw_overview';
+  if (persona === 'consumer' && !explicitTableOrKpi) {
+    const hasTactileView = views.some(
+      (v) => v.id !== 'vw_overview' && Array.isArray(v.blocks) && v.blocks.some((b) => CONSUMER_TACTILE_BLOCKS.has(b.type))
+    );
+    if (hasTactileView) {
+      const ovIdx = views.findIndex((v) => v.id === 'vw_overview');
+      if (ovIdx !== -1) views.splice(ovIdx, 1);
+    } else {
+      views.unshift({
+        id: 'vw_tactile',
+        label: 'Overview',
+        kind: 'overview',
+        entityId: entId,
+        blocks: [
+          {
+            id: `blk_chk_${entId}`,
+            schemaVersion: 1,
+            type: 'checklist',
+            props: {
+              title: `${shortTitle} Checklist`,
+              items: [
+                { id: 'chk_1', label: `Kick off ${shortTitle}`, checked: true },
+                { id: 'chk_2', label: 'Add your first items', checked: false },
+              ],
+            },
+          },
+          {
+            id: `blk_qlog_${entId}`,
+            schemaVersion: 1,
+            type: 'quick-log',
+            props: {
+              title: `Quick Log`,
+              entityId: entId,
+              fieldIds: ['fld_title', ...(fields.fld_status ? ['fld_status'] : [])],
+              buttonLabel: 'Add Item',
+            },
+          },
+        ],
+      });
+      const ovIdx = views.findIndex((v) => v.id === 'vw_overview');
+      if (ovIdx !== -1) views.splice(ovIdx, 1);
+    }
+  }
 
-  return {
+  const defaultViewId = views[0]?.id || 'vw_overview';
+  const resolvedTheme =
+    typeof theme === 'string' && VALID_THEMES.has(theme) && theme !== 'cream'
+      ? theme
+      : resolveDefaultThemeForPersona(persona, prompt || title);
+
+  const doc = {
     format: 'space-mango-document',
     version: '4.0',
     name: title,
     subtitle: 'Living Agentic Space',
     headline: 'Your personalized workspace',
     icon: icon || selectAppIcon(title),
-    theme: typeof theme === 'string' && VALID_THEMES.has(theme) ? theme : 'cream',
+    theme: resolvedTheme,
     remixable: true,
     outcomes: [`Organize and track ${shortTitle}`, 'Capture living documentation and checklists'],
     entities: { [entId]: entDef },
@@ -1031,7 +1234,10 @@ function buildNeutralBlankSlate(title, icon = null, theme = 'cream', prompt = ''
         },
         schemaVersion: 1,
         permissions: { owner: 'shape', editor: 'shape', member: 'use', viewer: 'view' },
-        social: { reactionsEnabled: true, celebrateMilestones: true },
+        social:
+          persona === 'enterprise' && !reactionsRequested
+            ? { reactionsEnabled: false, celebrateMilestones: false }
+            : { reactionsEnabled: true, celebrateMilestones: true },
         defaultViewId,
         views,
       },
@@ -1041,6 +1247,8 @@ function buildNeutralBlankSlate(title, icon = null, theme = 'cream', prompt = ''
       [entId]: buildStarterRowsForEntity(entId, entDef),
     },
   };
+
+  return applyPersonaGuardrails(doc, { persona, prompt: prompt || title });
 }
 
 function extractJsonFromModelText(rawText) {
@@ -2189,33 +2397,81 @@ function hydrateSeedRecordsDeterministic(entities, { prompt = '', memoryFacts = 
   return result;
 }
 
-function buildFastStageASystemPrompt({ prompt, routingHint, memoryFacts = [], canonicalBuilderHint = '' }) {
-  const catalog = generatePrunedBlockCatalog(prompt, { maxBlocks: 16 });
-  const memoryBlock = formatMemoryContextBlock(memoryFacts);
-  const parts = [
+let cachedStaticSystemPrompt = null;
+let cachedStaticCatalogChars = 0;
+
+/**
+ * Returns a 100% byte-identical static system prompt across all prompts and users
+ * for provider prefix cache hits (~1.2-1.4k tokens), containing all 33 compact
+ * block signatures grouped by Consumer-Native / Enterprise-Native / Universal.
+ */
+export function buildStaticBuilderSystemPrompt() {
+  if (cachedStaticSystemPrompt !== null) {
+    return cachedStaticSystemPrompt;
+  }
+  const catalog = generateGroupedCompactBlockCatalog();
+  cachedStaticCatalogChars = catalog.length;
+  cachedStaticSystemPrompt = [
     'You are the Space Mango V4.0 Creative Space Architect.',
     'Output ONLY a compact single-line JSON CompactBlueprint (NO seedRecords, NO markdown fences).',
     'CREATIVE ARCHITECTURE RULES (MANDATORY):',
-    '1. NO COOKIE-CUTTER TABLES: Never output a generic single-card metric-row + table clone. Compose 2-3 distinct Cards where EACH Card leads with a different visual/interactive block tailored to the domain.',
-    '2. PICK EXPRESSIVE BLOCKS: Lead with "timeline" (itineraries/roadmaps), "calendar" (schedules/agendas), "kanban" (stages/boards), "gallery" (places/recipes/books/media), "streak-badge"+"quick-log" (habits/workouts/expenses), "progress-bar"+"chart" (budgets/goals), "checklist" (packing/prep), "poll" (group choices), "spaced-review", "time-tracker", "capture-queue", "columns" (2-pane splits), and "living-doc" (playbooks/guides).',
-    '3. RICH CONCISE FIELDS: Use 2-3 specialized entities (4-6 concise fields each) with typed fields (currency, rating, progress, date, tags, boolean, textarea, formula) — never all plain strings.',
-    `Routing: ${routingHint}`,
+    '1. NO COOKIE-CUTTER TABLES: Compose 2-3 distinct Cards tailored to the user persona and domain.',
+    '2. PERSONA FIT: For consumer prompts, pick warm themes (warm-cream|terracotta|sage|sunset), comfortable spacing, reactions enabled, and tactile blocks (quick-log, streak-badge, gallery, timeline, checklist, poll) without unsolicited KPI tables. For enterprise prompts, pick crisp themes (slate|nordic), compact tables, metric-row, filter-bar, kanban/dependency-gantt/capture-queue, with reactions off unless requested. For prosumer, blend visual and structured views.',
+    '3. RICH CONCISE FIELDS: Use 2-3 specialized entities (4-6 typed fields each: currency, rating, progress, date, tags, boolean, textarea, formula).',
+    '4. DISAMBIGUATION: timeline (milestones) vs dependency-gantt (start/end + dependencies); calendar mode "agenda" for recurring appointments; card-link (card nav) vs relation field (entity link); quick-log (personal log) vs capture-queue (triage); map ONLY when explicit lat/lng coordinates are requested.',
     'CompactBlueprint JSON:',
-    '- name (2-5 words), subtitle, icon, theme ("cream"|"linen"|"studio"|"mono"|"mango"|"paper"|"forest"|"midnight")',
+    '- name (2-5 words), subtitle, icon, theme ("warm-cream"|"terracotta"|"sage"|"sunset"|"slate"|"nordic"|"cream"|"linen"|"studio"|"mono"|"mango"|"paper"|"forest"|"midnight")',
     '- docs?: { "doc_<slug>": { title, initialMarkdown } }',
-    '- entities: { "ent_<slug>": { label, fields: [ ["fld_<slug>", type, requiredBool, optionsArrayOrCurrencyOrFormula?], ... ] } }',
-    '  field types: string|textarea|number|currency|rating|progress|boolean|date|datetime|email|url|tags|image|relation|attachments',
+    '- entities: { "ent_<slug>": { label, fields: [ ["fld_<slug>", type, requiredBool, optionsOrCurrencyOrFormula?], ... ] } }',
+    '  types: string|textarea|number|currency|rating|progress|boolean|date|datetime|email|url|tags|image|relation|attachments',
     '- queries: { "qry_<slug>": { entityId, aggregate: "count"|"sum"|"avg"|"min"|"max", fieldId?, filter? } }',
     '- cards: [ { id: "crd_<slug>", title, icon?, blocks?: [ [blockType, props, children?], ... ], views?: [ { id, label, kind?, entityId?, docId?, blocks } ] } ]',
     catalog,
-    ...(canonicalBuilderHint ? [`Reuse these established field names where relevant: ${String(canonicalBuilderHint).slice(0, 600)}`] : []),
+  ].join('\n');
+  return cachedStaticSystemPrompt;
+}
+
+export function buildFastStageAUserPrompt({
+  prompt,
+  title,
+  icon,
+  persona = 'consumer',
+  routingHint = '',
+  canonicalBuilderHint = '',
+  memoryFacts = [],
+}) {
+  const memoryBlock = formatMemoryContextBlock(memoryFacts);
+  const parts = [
+    `Synthesize a Space for: "${prompt || title}". Title: "${title}". Icon: "${icon}".`,
+    `Persona: ${persona}`,
   ];
+  if (routingHint) {
+    parts.push(`Routing: ${routingHint}`);
+  }
+  if (canonicalBuilderHint) {
+    parts.push(`Reuse these established field names where relevant: ${String(canonicalBuilderHint).slice(0, 600)}`);
+  }
   if (memoryBlock) {
     parts.push(memoryBlock);
   }
+  return parts.join('\n');
+}
+
+function buildFastStageASystemPrompt({ prompt, routingHint, memoryFacts = [], canonicalBuilderHint = '', title = '', icon = '', persona = 'consumer' }) {
+  const systemPrompt = buildStaticBuilderSystemPrompt();
+  const userPrompt = buildFastStageAUserPrompt({
+    prompt,
+    title,
+    icon,
+    persona,
+    routingHint,
+    canonicalBuilderHint,
+    memoryFacts,
+  });
   return {
-    systemPrompt: parts.join('\n'),
-    catalogChars: catalog.length,
+    systemPrompt,
+    userPrompt,
+    catalogChars: cachedStaticCatalogChars,
   };
 }
 
@@ -2228,7 +2484,7 @@ function looksLikeCompactBlueprint(parsed) {
   );
 }
 
-function validateStageACandidate(parsed, { title, icon, theme, prompt }) {
+function validateStageACandidate(parsed, { title, icon, theme, prompt, persona = null }) {
   if (!parsed || typeof parsed !== 'object') {
     return { valid: false, errors: ['Model output was not a valid JSON object.'], doc: null };
   }
@@ -2243,10 +2499,10 @@ function validateStageACandidate(parsed, { title, icon, theme, prompt }) {
       };
     }
     try {
-      const expanded = expandCompactBlueprint(parsed, prompt || title);
+      const expanded = expandCompactBlueprint(parsed, prompt || title, { persona: persona || undefined });
       if (theme && VALID_THEMES.has(theme)) expanded.theme = theme;
       if (icon) expanded.icon = icon;
-      return { valid: true, errors: [], doc: expanded };
+      return { valid: true, errors: [], doc: applyPersonaGuardrails(expanded, { persona, prompt: prompt || title }) };
     } catch (err) {
       return {
         valid: false,
@@ -2361,6 +2617,9 @@ export async function synthesizeSpaceFast({
   theme = null,
   memoryFacts = [],
   canonicalBuilderHint = '',
+  workspaceType = null,
+  planTier = null,
+  ontologyConcepts = [],
   env = process.env,
   fetchImpl = globalThis.fetch,
   geminiClientImpl = null,
@@ -2369,9 +2628,14 @@ export async function synthesizeSpaceFast({
   const config = resolveV3LlmConfig(env);
   const title = deriveTitle(prompt, name);
   const selectedIcon = icon || selectAppIcon(prompt || title);
-  const routingHint = formatRoutingHintForPrompt(prompt || title);
-  const { systemPrompt, catalogChars } = buildFastStageASystemPrompt({
+  const personaContext = { workspaceType, planTier, ontologyConcepts };
+  const personaResolution = resolveSpacePersona({ prompt: prompt || title, ...personaContext });
+  const routingHint = formatRoutingHintForPrompt(prompt || title, personaContext);
+  const { systemPrompt, userPrompt, catalogChars } = buildFastStageASystemPrompt({
     prompt: prompt || title,
+    title,
+    icon: selectedIcon,
+    persona: personaResolution.persona,
     routingHint,
     memoryFacts,
     canonicalBuilderHint,
@@ -2379,7 +2643,7 @@ export async function synthesizeSpaceFast({
 
   if (!config.configured && !geminiClientImpl) {
     const stageAStart = Date.now();
-    const doc = buildNeutralBlankSlate(title, selectedIcon, theme || 'cream', prompt || title);
+    const doc = buildNeutralBlankSlate(title, selectedIcon, theme, prompt || title, personaContext);
     if (!doc.spaceId) {
       doc.spaceId = `spc_${title.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 24) || 'space'}`;
     }
@@ -2436,7 +2700,7 @@ export async function synthesizeSpaceFast({
         { role: 'system', content: systemPrompt },
         {
           role: 'user',
-          content: `Synthesize a Space for: "${prompt || title}". Title: "${title}". Icon: "${selectedIcon}".`,
+          content: userPrompt,
         },
       ],
       temperature: 0.45,
@@ -2459,11 +2723,17 @@ export async function synthesizeSpaceFast({
       if (env?.NODE_ENV !== 'test') {
         console.warn('[builder] synthesizeSpaceDocument LLM failed; falling back to neutral slate:', JSON.stringify(res.attempts || []));
       }
-      stageADoc = buildNeutralBlankSlate(title, selectedIcon, theme || 'cream', prompt || title);
+      stageADoc = buildNeutralBlankSlate(title, selectedIcon, theme, prompt || title, personaContext);
     } else {
       const parsed = extractJsonFromModelText(res.content);
       rawStageASeed = parsed?.seedRecords || null;
-      const stageACheck = validateStageACandidate(parsed, { title, icon: selectedIcon, theme, prompt: prompt || title });
+      const stageACheck = validateStageACandidate(parsed, {
+        title,
+        icon: selectedIcon,
+        theme,
+        prompt: prompt || title,
+        persona: personaResolution.persona,
+      });
 
       if (stageACheck.valid && stageACheck.doc) {
         stageADoc = stageACheck.doc;
@@ -2508,18 +2778,25 @@ export async function synthesizeSpaceFast({
             icon: selectedIcon,
             theme,
             prompt: prompt || title,
+            persona: personaResolution.persona,
           });
           if (repairedCheck.valid && repairedCheck.doc) {
             stageADoc = repairedCheck.doc;
           } else {
-            stageADoc = normalizeSynthesizedDocument(repairedParsed || parsed, {
-              title,
-              icon: selectedIcon,
-              theme,
-            });
+            stageADoc = applyPersonaGuardrails(
+              normalizeSynthesizedDocument(repairedParsed || parsed, {
+                title,
+                icon: selectedIcon,
+                theme,
+              }),
+              { persona: personaResolution.persona, prompt: prompt || title }
+            );
           }
         } else {
-          stageADoc = normalizeSynthesizedDocument(parsed, { title, icon: selectedIcon, theme });
+          stageADoc = applyPersonaGuardrails(
+            normalizeSynthesizedDocument(parsed, { title, icon: selectedIcon, theme }),
+            { persona: personaResolution.persona, prompt: prompt || title }
+          );
         }
       }
     }
@@ -2527,7 +2804,7 @@ export async function synthesizeSpaceFast({
     if (env?.NODE_ENV !== 'test') {
       console.warn('[builder] synthesizeSpaceDocument exception; falling back to neutral slate:', err?.message || String(err));
     }
-    stageADoc = buildNeutralBlankSlate(title, selectedIcon, theme || 'cream', prompt || title);
+    stageADoc = buildNeutralBlankSlate(title, selectedIcon, theme, prompt || title, personaContext);
   }
 
   if (!stageADoc.spaceId) {

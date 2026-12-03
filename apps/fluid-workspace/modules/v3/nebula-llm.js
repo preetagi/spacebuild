@@ -40,6 +40,116 @@ export const CALM_ALL_MODELS_FAILED_MESSAGE =
   'Nebula is taking a short breather right now — your Spaces and Cards work normally meanwhile. Please try again in a moment.';
 
 /**
+ * Dual-mode Nebula voice contract (PI2-S3-03):
+ * - jolly: warm, upbeat, lightly witty human companion energy (1-3 sentences) on wins/completions/check-ins.
+ * - calm: crisp, direct, reassuring, zero forced cheerfulness or jokes on errors/approvals/urgent fixes.
+ */
+export const NEBULA_VOICE_POLICY = Object.freeze({
+  version: '1.0.0',
+  modes: Object.freeze({
+    jolly: Object.freeze({
+      id: 'jolly',
+      label: 'Jolly & Celebratory',
+      when: Object.freeze(['wins', 'completions', 'check-ins', 'milestones', 'space-created']),
+      tone: 'warm, upbeat, lightly witty human companion energy',
+      minSentences: 1,
+      maxSentences: 3,
+      allowLightWit: true,
+      allowCelebrationEmoji: true,
+      forbidJokesAndSlang: false,
+    }),
+    calm: Object.freeze({
+      id: 'calm',
+      label: 'Crisp & Calm',
+      when: Object.freeze(['errors', 'approvals', 'urgent-fixes', '403', '409', '429', 'destructive-prompts']),
+      tone: 'direct, reassuring, zero forced cheerfulness',
+      minSentences: 1,
+      maxSentences: 2,
+      allowLightWit: false,
+      allowCelebrationEmoji: false,
+      forbidJokesAndSlang: true,
+    }),
+  }),
+  guardrails: Object.freeze({
+    zeroDeveloperJargon: true,
+    noJokesOrEmojisOnErrorsOrApprovals: true,
+    protectedStatuses: Object.freeze([403, 409, 429]),
+  }),
+  userVocabulary: Object.freeze([
+    'Space',
+    'Card',
+    'Nebula',
+    'Chat',
+    'Open/Hide',
+    'Share',
+    'View together',
+  ]),
+  bannedJargon: Object.freeze([
+    'schema',
+    'JSON',
+    'entity',
+    'entities',
+    'CRUD',
+    'Postgres',
+    'PostgreSQL',
+    'RLS',
+    'ontology',
+    'SQL',
+    'AppSpec',
+    'OpenUI',
+    'Code Mode',
+    'Sub-Agent',
+    'Tiptap',
+    'Smart Stage',
+    'Holo-Table',
+    'Gear 1',
+    'Gear 2',
+    'Whisper',
+    'Production Node',
+    'AI Action Node',
+    'Operator View',
+    '$0 AI cost',
+    'Python Notebook',
+    'Graphiti',
+    'J.A.R.V.I.S',
+    'Copilot',
+    'Orchestrator',
+  ]),
+});
+
+const CALM_VOICE_TRIGGERS = new Set([
+  'error',
+  'errors',
+  'approval',
+  'approvals',
+  'destructive',
+  'destructive-prompt',
+  'urgent',
+  'urgent-fix',
+  'permission-denied',
+  'rate-limit',
+  'conflict',
+]);
+
+/**
+ * Resolves the active Nebula voice mode ('jolly' vs 'calm') for a given turn context.
+ * Defaults to 'calm' whenever an error, status code (403/409/429), approval, or urgent fix is present.
+ */
+export function resolveNebulaVoiceMode({ kind = '', statusCode = null, isError = false, isApproval = false, isDestructive = false } = {}) {
+  const normalizedKind = String(kind || '').trim().toLowerCase();
+  if (
+    isError ||
+    isApproval ||
+    isDestructive ||
+    NEBULA_VOICE_POLICY.guardrails.protectedStatuses.includes(Number(statusCode)) ||
+    CALM_VOICE_TRIGGERS.has(normalizedKind)
+  ) {
+    return NEBULA_VOICE_POLICY.modes.calm;
+  }
+  return NEBULA_VOICE_POLICY.modes.jolly;
+}
+
+/**
  * Parses a comma-separated string or array of model IDs, deduplicating while
  * preserving the exact configured priority order (so free-tier models like
  * NVIDIA Nemotron can be pinned at #1 during pre-production development, and
@@ -504,9 +614,11 @@ export async function callOpenRouterWithFallback({
 
 export const STATIC_CHAT_SYSTEM_PREFIX = [
   'You are Nebula, the central AI assistant inside Space Mango — a personal, social, and team agentic workspace OS.',
-  'Brand voice: warm, concise, plain English. Never use developer jargon (no SQL, Python, Notebook, Code Mode, Smart Stage, Holo-Table, Gear 1/2, Operator, or third-party trademarks like J.A.R.V.I.S. or Copilot).',
+  'Brand voice (dual-mode):',
+  '- On wins, completions, and check-ins: warm, upbeat, lightly witty human companion energy (1-3 crisp sentences).',
+  '- On errors, approvals, and urgent fixes: crisp, calm, direct, and reassuring — zero jokes, emojis, or forced cheerfulness.',
+  'Never use developer jargon (no schema, JSON, entity, CRUD, Postgres, RLS, ontology, SQL, Python, Notebook, Code Mode, Smart Stage, Holo-Table, Gear 1/2, Operator, or third-party trademarks like J.A.R.V.I.S. or Copilot).',
   'User vocabulary: Space, Card, Nebula, Chat, Open/Hide, Share, View together.',
-  'Respond concisely in plain text (2-4 sentences).',
 ].join('\n');
 
 export function buildChatSystemPrompt({ spaceName, cardTitles = [], runningJobs = [], recalledMemory = [], timestamp = null } = {}) {

@@ -528,9 +528,9 @@ test('FB-02 Test 5: Memory-Personalized Fast Build + Dual-Grant Safety + Petri L
     },
   });
 
-  const sysUsed = capturedBuildPrompts[0].messages.find((m) => m.role === 'system')?.content || '';
-  assert.ok(sysUsed.includes('USER PREFERENCES & CONTEXT:'), 'Memory block must be injected into builder prompt');
-  assert.ok(sysUsed.includes('We are vegetarian and peanut-free'), 'Active fact must appear in builder prompt');
+  const userUsed = capturedBuildPrompts[0].messages.find((m) => m.role === 'user')?.content || '';
+  assert.ok(userUsed.includes('USER PREFERENCES & CONTEXT:'), 'Memory block must be injected into builder user prompt');
+  assert.ok(userUsed.includes('We are vegetarian and peanut-free'), 'Active fact must appear in builder user prompt');
   assert.ok(mealFast.seedRecords.ent_meals.length >= 3, 'Stage B must hydrate >=3 starter rows');
   const starterJson = JSON.stringify(mealFast.seedRecords.ent_meals).toLowerCase();
   assert.ok(starterJson.includes('vegetarian') || starterJson.includes('chickpea') || starterJson.includes('lentil'));

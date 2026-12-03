@@ -13,6 +13,15 @@ import {
 } from "lucide-react"
 import type { SpaceBlock } from "@space-mango/spec"
 
+export const INSERT_DOC_BLOCK_EVENT = "spacemango:insert-doc-block"
+
+/** Dispatches a window event so an open LivingDocCard can insert a generated block without prop-drilling. */
+export function dispatchInsertDocBlock(block: SpaceBlock): boolean {
+  if (typeof window === "undefined" || typeof CustomEvent === "undefined") return false
+  window.dispatchEvent(new CustomEvent(INSERT_DOC_BLOCK_EVENT, { detail: { block } }))
+  return true
+}
+
 export type NebulaActionDecision = {
   outcome: "confirmed" | "cancelled"
   userId: string
@@ -408,7 +417,6 @@ export function NebulaMessageBlocks({
   }
 
   const renderBlockTransferActions = (blockToTransfer: SpaceBlock, keyPrefix: string) => {
-    if (!onPinToCard && !onInsertIntoDoc) return null
     const pinKey = `pin:${keyPrefix}`
     const docKey = `doc:${keyPrefix}`
     return (
@@ -424,17 +432,20 @@ export function NebulaMessageBlocks({
             <span>{localBusy[pinKey] ? "Pinning…" : "Pin to Card"}</span>
           </button>
         )}
-        {onInsertIntoDoc && (
-          <button
-            type="button"
-            className="v3-btn v3-btn--ghost-xs"
-            disabled={Boolean(localBusy[docKey])}
-            onClick={() => void handleBuildAction(docKey, () => onInsertIntoDoc(blockToTransfer))}
-          >
-            <FilePlus2 size={12} aria-hidden="true" />
-            <span>{localBusy[docKey] ? "Inserting…" : "Insert into Doc"}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          className="v3-btn v3-btn--ghost-xs"
+          disabled={Boolean(localBusy[docKey])}
+          onClick={() =>
+            void handleBuildAction(docKey, () => {
+              if (onInsertIntoDoc) return onInsertIntoDoc(blockToTransfer)
+              dispatchInsertDocBlock(blockToTransfer)
+            })
+          }
+        >
+          <FilePlus2 size={12} aria-hidden="true" />
+          <span>{localBusy[docKey] ? "Inserting…" : "Insert into Doc"}</span>
+        </button>
       </div>
     )
   }
@@ -837,7 +848,7 @@ export function NebulaMessageBlocks({
                   </p>
                 )}
 
-                {(canOpen || canCancel || canRetry || (block.status === "ready" && Boolean(block.cardId) && (onPinToCard || onInsertIntoDoc))) && (
+                {(canOpen || canCancel || canRetry || (block.status === "ready" && Boolean(block.cardId))) && (
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                     {canOpen && block.spaceId && (
                       <button

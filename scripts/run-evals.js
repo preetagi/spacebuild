@@ -14,7 +14,7 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { createV3SpaceStore } from '../apps/fluid-workspace/modules/v3/store.js';
 import { runOfflineMultiTurnFallback } from '../apps/fluid-workspace/modules/v3/nebula-tools.js';
@@ -634,19 +634,33 @@ async function runPersonalAssistantSuite(suite, { mode = 'offline' } = {}) {
   };
 }
 
-function runVoiceCopySuite(suite, extraReplies = []) {
+export function runVoiceCopySuite(suite, extraReplies = []) {
   const failures = [];
   let jargonHits = 0;
   let passed = 0;
   let negativeTotal = 0;
   let negativeCaught = 0;
+  let jollyTotal = 0;
+  let jollyPassed = 0;
+  let calmTotal = 0;
+  let calmPassed = 0;
+
+  const calmSurfaces = new Set([
+    'error_state',
+    'rate_limit',
+    'permission_denied',
+    'destructive_approval',
+    'conflict_error',
+    'negative_error_joke',
+    'negative_destructive_joke',
+  ]);
 
   const allItems = [
     ...suite.cases.map((c) => ({ ...c, source: 'golden', expectedPass: c.expectedPass !== false })),
     ...extraReplies.map((r) => ({
       id: `reply-${r.id}`,
       surface: 'generated_reply',
-      maxSentences: 2,
+      maxSentences: 3,
       text: r.text,
       source: 'generated',
       expectedPass: true,
@@ -660,20 +674,50 @@ function runVoiceCopySuite(suite, extraReplies = []) {
       suite.bannedWholeWords || [],
       suite.bannedPatterns || []
     );
+    const isJolly = item.mode === 'jolly' || item.surface === 'jolly_celebration';
+    const isCalm = item.mode === 'calm' || calmSurfaces.has(item.surface);
+
+    const boilerplateHits = isJolly
+      ? scanBannedJargon(item.text, [], [], suite.sterileBoilerplatePatterns || [])
+      : [];
+    const calmToneHits = isCalm
+      ? scanBannedJargon(
+          item.text,
+          [],
+          suite.errorForbiddenWholeWords || [],
+          suite.errorForbiddenPatterns || []
+        )
+      : [];
+
     const sentences = countSentences(item.text);
     const violations = [];
 
     if (hits.length > 0) {
       violations.push(`banned jargon found: [${hits.join(', ')}]`);
     }
+    if (boilerplateHits.length > 0) {
+      violations.push(`sterile boilerplate found: [${boilerplateHits.join(', ')}]`);
+    }
+    if (calmToneHits.length > 0) {
+      violations.push(`inappropriate humor/slang on calm/error surface: [${calmToneHits.join(', ')}]`);
+    }
     if (item.maxSentences && sentences > item.maxSentences) {
       violations.push(`exceeded ${item.maxSentences} sentences (got ${sentences})`);
+    }
+
+    if (item.source === 'golden' && item.expectedPass) {
+      if (isJolly) jollyTotal++;
+      if (isCalm) calmTotal++;
     }
 
     if (item.expectedPass) {
       if (hits.length > 0) jargonHits += hits.length;
       if (violations.length === 0) {
-        if (item.source === 'golden') passed++;
+        if (item.source === 'golden') {
+          passed++;
+          if (isJolly) jollyPassed++;
+          if (isCalm) calmPassed++;
+        }
       } else {
         failures.push({ id: item.id, source: item.source, errors: violations });
       }
@@ -695,6 +739,10 @@ function runVoiceCopySuite(suite, extraReplies = []) {
     jargon_hits: jargonHits,
     negative_total: negativeTotal,
     negative_caught: negativeCaught,
+    jolly_total: jollyTotal,
+    jolly_passed: jollyPassed,
+    calm_total: calmTotal,
+    calm_passed: calmPassed,
     failures,
   };
 }
@@ -865,7 +913,11 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err?.stack || err?.message || String(err));
-  process.exit(1);
-});
+export { countSentences, loadSuite, scanBannedJargon };
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main().catch((err) => {
+    console.error(err?.stack || err?.message || String(err));
+    process.exit(1);
+  });
+}

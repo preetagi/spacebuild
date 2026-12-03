@@ -1,15 +1,56 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Sparkles, Heart, Flame, ThumbsUp } from "lucide-react"
 import type { SpaceCompanionSpec } from "@space-mango/spec"
+import type { ReactionSummary } from "./desk/ui-types"
+
+export type CompanionCelebrationType = "cheer" | "dance" | "high-five"
+
+export const COMPANION_CELEBRATION_META: Record<
+  CompanionCelebrationType,
+  { emoji: string; actionLabel: string; buttonLabel: string }
+> = {
+  cheer: { emoji: "🎉", actionLabel: "You cheered", buttonLabel: "Cheer" },
+  dance: { emoji: "🔥", actionLabel: "Dancing celebration", buttonLabel: "Dance" },
+  "high-five": { emoji: "🙌", actionLabel: "High five sent", buttonLabel: "High five" },
+}
+
+export function resolveCompanionCelebrationCount({
+  reactions,
+  reactionCount,
+  companion,
+}: {
+  reactions?: ReactionSummary
+  reactionCount?: number
+  companion?: SpaceCompanionSpec
+}): number {
+  if (reactions) {
+    if (typeof reactions.totalCheers === "number") return reactions.totalCheers
+    if (reactions.counts) {
+      return Object.values(reactions.counts).reduce((sum, n) => sum + (Number(n) || 0), 0)
+    }
+  }
+  if (typeof reactionCount === "number") return reactionCount
+  return companion?.cheersCount ?? 0
+}
 
 export type CompanionCardProps = {
   spaceId: string
+  cardId?: string
   companion?: SpaceCompanionSpec
-  onCelebrate?: (type: "cheer" | "dance" | "high-five") => void
+  reactions?: ReactionSummary
+  reactionCount?: number
+  readOnly?: boolean
+  onToggleReaction?: (cardId: string, emoji: string, cheer?: boolean) => Promise<void> | void
+  onCelebrate?: (type: CompanionCelebrationType) => void
 }
 
 export function CompanionCard({
+  cardId,
   companion,
+  reactions,
+  reactionCount,
+  readOnly = false,
+  onToggleReaction,
   onCelebrate,
 }: CompanionCardProps) {
   const name = companion?.name || "Sol"
@@ -17,15 +58,45 @@ export function CompanionCard({
   const prompt = companion?.prompt || "Ready for today? Take a breath, check your space, and celebrate small wins."
   const disclosure = companion?.disclosure || "Virtual companion · not a clinician or advisor"
 
-  const [cheerCount, setCheerCount] = useState(companion?.cheersCount ?? 12)
+  const resolvedCardId = cardId || reactions?.cardId || "companion"
+  const persistedCount = resolveCompanionCelebrationCount({ reactions, reactionCount, companion })
+
+  const [cheerCount, setCheerCount] = useState(persistedCount)
   const [lastAction, setLastAction] = useState<string | null>(null)
   const [animating, setAnimating] = useState(false)
+  const [busyType, setBusyType] = useState<CompanionCelebrationType | null>(null)
 
-  const handleAction = (type: "cheer" | "dance" | "high-five", label: string) => {
-    setCheerCount((c) => c + 1)
-    setLastAction(label)
+  useEffect(() => {
+    setCheerCount(persistedCount)
+  }, [persistedCount])
+
+  const handleAction = async (type: CompanionCelebrationType) => {
+    if (busyType) return
+    const meta = COMPANION_CELEBRATION_META[type]
+    const bannerLabel = type === "cheer" ? `${meta.actionLabel} ${name}` : meta.actionLabel
+    setLastAction(bannerLabel)
     setAnimating(true)
     setTimeout(() => setAnimating(false), 1200)
+
+    if (readOnly) {
+      onCelebrate?.(type)
+      return
+    }
+
+    const previousCount = cheerCount
+    setCheerCount((c) => c + 1)
+
+    if (onToggleReaction) {
+      setBusyType(type)
+      try {
+        await onToggleReaction(resolvedCardId, meta.emoji, true)
+      } catch {
+        setCheerCount(previousCount)
+      } finally {
+        setBusyType(null)
+      }
+    }
+
     onCelebrate?.(type)
   }
 
@@ -69,29 +140,46 @@ export function CompanionCard({
           <button
             type="button"
             className="v3-companion-btn cheer-btn"
-            onClick={() => handleAction("cheer", "You cheered Sol")}
+            disabled={busyType !== null}
+            aria-pressed={reactions?.viewerEmojis?.includes(COMPANION_CELEBRATION_META.cheer.emoji) ?? false}
+            onClick={() => handleAction("cheer")}
             aria-label="Send cheer"
           >
             <Sparkles className="v3-btn-icon" aria-hidden="true" />
             <span>Cheer</span>
+            {(reactions?.counts?.[COMPANION_CELEBRATION_META.cheer.emoji] ?? 0) > 0 && (
+              <span className="v3-companion-btn-count">{reactions?.counts?.[COMPANION_CELEBRATION_META.cheer.emoji]}</span>
+            )}
           </button>
           <button
             type="button"
             className="v3-companion-btn dance-btn"
-            onClick={() => handleAction("dance", "Dancing celebration")}
+            disabled={busyType !== null}
+            aria-pressed={reactions?.viewerEmojis?.includes(COMPANION_CELEBRATION_META.dance.emoji) ?? false}
+            onClick={() => handleAction("dance")}
             aria-label="Dance celebration"
           >
             <Flame className="v3-btn-icon" aria-hidden="true" />
             <span>Dance</span>
+            {(reactions?.counts?.[COMPANION_CELEBRATION_META.dance.emoji] ?? 0) > 0 && (
+              <span className="v3-companion-btn-count">{reactions?.counts?.[COMPANION_CELEBRATION_META.dance.emoji]}</span>
+            )}
           </button>
           <button
             type="button"
             className="v3-companion-btn highfive-btn"
-            onClick={() => handleAction("high-five", "High five sent")}
+            disabled={busyType !== null}
+            aria-pressed={reactions?.viewerEmojis?.includes(COMPANION_CELEBRATION_META["high-five"].emoji) ?? false}
+            onClick={() => handleAction("high-five")}
             aria-label="High five"
           >
             <ThumbsUp className="v3-btn-icon" aria-hidden="true" />
             <span>High five</span>
+            {(reactions?.counts?.[COMPANION_CELEBRATION_META["high-five"].emoji] ?? 0) > 0 && (
+              <span className="v3-companion-btn-count">
+                {reactions?.counts?.[COMPANION_CELEBRATION_META["high-five"].emoji]}
+              </span>
+            )}
           </button>
         </div>
 
