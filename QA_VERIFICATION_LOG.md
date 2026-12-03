@@ -377,3 +377,15 @@
 ![v5.3.2 Fitness & Nutrition Space](docs/assets/qa/v532_fitness_desk.png)
 
 ![v5.3.2 Sci-Fi Book Club Space](docs/assets/qa/v532_books_desk.png)
+
+---
+
+## Entry #15 — `v5.3.3` Live Zero-Touch Auto-Ontology Verification & Precision Hardening (`2026-12-03`)
+
+- **Scope:** Audited live zero-touch Auto-Ontology (`@space-mango/lite-ontology` + `modules/ontology-runtime/auto-ontology.js`), stripped `fld_`/`ent_` structural prefixes in `profiler.ts` (preventing false `"fld"` token matches across unrelated columns), expanded entity concepts to field concepts in `engine.ts` (`findJoinPaths`), and wired V5 `nebula-core/{worker-loop,coordinator}.js` into `getOrCreateAutoOntology`.
+- **Automated Verification:**
+  - `npm test`: **103/103 PASS** (`engine.ts` `176 <= 200` lines, all lines `<= 130` chars).
+  - `node --test apps/fluid-workspace/test/nebula-assistant-t1-t22.test.js apps/fluid-workspace/test/v53-ontology-e2e.test.js apps/fluid-workspace/test/v52-fast-builder.test.js`: **20/20 PASS**.
+- **Live HTTP 2-Space Zero-Touch Join Proof (`http://127.0.0.1:3000`):**
+  - Created `spc_meals` (`fld_aisle`: `"produce"`, `"dairy"`, `"bakery"`) and `spc_groceries` (`fld_dept`: `"produce"`, `"dairy"`, `"bakery"`, zero shared column names, zero manual relations).
+  - `POST /api/v3/spaces/spc_meals/semantic/check-answerable` (`"How do our Meals connect to Grocery Receipts Spend?"`) returned `verdict: "answerable"`, `inferred_value_join` (`spc_groceries.fld_dept -> spc_meals.fld_aisle`, **`confidence: 0.96`**), and `missing_data` on ungrounded queries (`"What are our airline flight miles?"`).

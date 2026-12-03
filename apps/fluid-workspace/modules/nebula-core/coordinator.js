@@ -1,4 +1,5 @@
 import { synthesizeSpaceDocument } from '../v3/builder.js';
+import { getOrCreateAutoOntology } from '../ontology-runtime/auto-ontology.js';
 import { V3StoreError, normalizeActor, shortId } from '../v3/store/shared.js';
 import {
   CONNECTOR_CONTRACT_V1,
@@ -1204,6 +1205,20 @@ export function createPersonalNebulaCoordinator({
         ? ` Remembered user context: ${recalledMemories.map((m) => m.summaryText).join('; ')}.`
         : '';
 
+    const permittedSet = new Set(accessibleSpaceIds);
+    const ontologyCtx = await getOrCreateAutoOntology({ store: spaceStore, pool: spaceStore.pool || null, env })
+      .discoverTurnContext({ tenantId: actor.tenantId || 'default', actorId: actor.id, question: promptText })
+      .catch(() => null);
+    const ontologyAuthorized =
+      ontologyCtx?.answerability?.verdict === 'answerable' &&
+      (ontologyCtx.answerability.matchedConcepts || []).every((c) =>
+        (c.bindings || []).some((b) => permittedSet.has(b.spaceId))
+      );
+    const ontologyLine =
+      ontologyAuthorized && ontologyCtx?.compactSubgraphPrompt
+        ? ` Auto-Ontology semantic graph: ${String(ontologyCtx.compactSubgraphPrompt).replace(/\s+/g, ' ').slice(0, 600)}.`
+        : '';
+
     let reply = autoSavedMemory
       ? `Got it — I noted that "${autoSavedMemory.summaryText}"${autoSavedMemory.supersededEpisodeId || autoSavedMemory.supersededContextId ? ' (replacing your earlier preference)' : ''}. I also have your ${accessible.length} active Space(s) ready whenever you want to act on them.`
       : recalledMemories.length > 0
@@ -1221,7 +1236,7 @@ export function createPersonalNebulaCoordinator({
 
     const modelOutcome = await callNebulaModelWithBackup({
       prompt: promptText,
-      systemInstruction: `You are Nebula, a calm personal assistant in Space Mango. Available Spaces: ${accessible.map((s) => s.title).join(', ') || 'none yet'}.${memoryContextLine} Respond clearly in 2-3 sentences.`,
+      systemInstruction: `You are Nebula, a calm personal assistant in Space Mango. Available Spaces: ${accessible.map((s) => s.title).join(', ') || 'none yet'}.${memoryContextLine}${ontologyLine} Respond clearly in 2-3 sentences.`,
       env,
       geminiClientImpl,
       fetchImpl,

@@ -565,10 +565,12 @@ export function createV3Router({
           if (usesLlmBuild) {
             await recordBuildSpend(actor, 25);
           }
+          const seedSnapshot = spaceDoc?.seedRecords;
           const space = await store.createSpace(actor, spaceDoc);
-          autoOntology.onSpaceCreatedOrUpdated({ ...identity(actor), spaceId: space.spaceId, document: spaceDoc,
-            recordsByEntity: spaceDoc.seedRecords });
-          const detail = store.getSpaceDetail ? await store.getSpaceDetail(actor, space.spaceId) : {};
+          const createdDetail = store.getSpaceDetail ? await store.getSpaceDetail(actor, space.spaceId) : {};
+          autoOntology.onSpaceCreatedOrUpdated({ ...identity(actor), spaceId: space.spaceId, document: createdDetail.document || spaceDoc,
+            recordsByEntity: createdDetail.recordsByEntity || seedSnapshot });
+          const detail = createdDetail;
           sendJson(res, 201, { ...detail, space: detail.space || space });
           return true;
         }

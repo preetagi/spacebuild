@@ -73,7 +73,18 @@ export function createLiteOntologyEngine(store: LiteOntologyStore) {
   ): Promise<OntologyJoinPath[]> {
     const visible = await graph(tenantId, allowedSpaceIds);
     const found = new Map<string, OntologyJoinPath>();
-    let frontier = new Set(conceptIds);
+    const seedSet = new Set(conceptIds);
+    const entityKeys = new Set(
+      visible.concepts
+        .filter(c => seedSet.has(c.conceptId))
+        .flatMap(c => c.bindings.map(b => `${b.spaceId}:${b.entityId}`)),
+    );
+    let frontier = new Set([
+      ...conceptIds,
+      ...visible.concepts
+        .filter(c => c.bindings.some(b => entityKeys.has(`${b.spaceId}:${b.entityId}`)))
+        .map(c => c.conceptId),
+    ]);
     const ordered = [...visible.joinPaths].sort((a, b) =>
       rank[b.status] - rank[a.status] || a.linkId.localeCompare(b.linkId));
 
@@ -145,10 +156,13 @@ export function createLiteOntologyEngine(store: LiteOntologyStore) {
     const joinPaths = await findJoinPaths(
       concepts.map(concept => concept.conceptId), input.allowedSpaceIds, 2, input.tenantId,
     );
+    const linkStr = joinPaths
+      .map(p => `${p.fromSpaceId}.${p.fromFieldId}->${p.toSpaceId}.${p.toFieldId}(${p.relationName})`)
+      .join(', ');
     const compactSubgraphPrompt = [
       `Concepts: ${concepts.map(concept => concept.canonicalName).join(', ')}`,
       `Measures: ${metrics.map(metric => `${metric.canonicalName}=${metric.formula}`).join('; ')}`,
-      `Links: ${joinPaths.map(path => path.relationName).join(', ')}`,
+      `Links: ${linkStr}`,
     ].join('. ').slice(0, 800);
     return { verdict: 'answerable', matchedConcepts: concepts, joinPaths, metrics, compactSubgraphPrompt };
   }

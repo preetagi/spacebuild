@@ -1,5 +1,6 @@
 import { applyAppSpecDiff, validateSpaceDocumentV3 } from '@space-mango/spec';
 import { synthesizeAppSpecDiff, synthesizeSpaceDocument } from '../v3/builder.js';
+import { getOrCreateAutoOntology } from '../ontology-runtime/auto-ontology.js';
 import { V3StoreError } from '../v3/store/shared.js';
 import { buildScopedUpgradeDocument } from './coordinator.js';
 import { estimateWorkerCapacity } from './contracts.js';
@@ -61,8 +62,16 @@ export async function executeClaimedNebulaJob({
         previewPayload: { stage: 'planning', message: 'Designing your Space structure and fields…' },
       });
 
-      // Synthesize Space document via existing vetted builder + intent-block-router (#23/#24)
-      const synthesized = await synthesizeSpaceDocument({ prompt: promptText, env });
+      // Synthesize Space document via existing vetted builder + Auto-Ontology canonical field hints
+      const autoOntology = getOrCreateAutoOntology({ store: spaceStore, pool: spaceStore.pool || null, env });
+      const ontologyCtx = await autoOntology
+        .discoverTurnContext({ tenantId: actor.tenantId || 'default', actorId: actor.id, question: promptText })
+        .catch(() => ({ canonicalBuilderHint: '' }));
+      const synthesized = await synthesizeSpaceDocument({
+        prompt: promptText,
+        canonicalBuilderHint: ontologyCtx.canonicalBuilderHint || '',
+        env,
+      });
       const doc = synthesized?.document || synthesized;
       if (!doc || !doc.entities || !doc.cards) {
         throw new V3StoreError(500, 'SYNTHESIS_INVALID', 'Builder produced an invalid Space proposal.');
@@ -95,10 +104,18 @@ export async function executeClaimedNebulaJob({
         throw new V3StoreError(409, 'REQUEST_CANCELLED', 'Build cancelled before commit.');
       }
 
-      // Commit validated Space via host store
+      // Commit validated Space via host store + trigger zero-touch Auto-Ontology profiling
+      const seedSnapshot = doc.seedRecords;
       const created = await spaceStore.createSpace(actor, doc);
       const spaceId = created.spaceId || created.space?.spaceId;
       const revisionId = created.publishedRevisionId || created.space?.publishedRevisionId || 'rev_1';
+      autoOntology.onSpaceCreatedOrUpdated({
+        tenantId: actor.tenantId || 'default',
+        actorId: actor.id,
+        spaceId,
+        document: doc,
+        recordsByEntity: seedSnapshot,
+      });
 
       const result = {
         spaceId,
@@ -229,6 +246,13 @@ export async function executeClaimedNebulaJob({
       await spaceStore.saveDraft(actor, spaceId, nextDoc);
       const pub = await spaceStore.publishDraft(actor, spaceId);
       const committedRevisionId = pub?.revision?.id || pub?.space?.publishedRevisionId || pub?.publishedRevisionId || null;
+      const upgradeAutoOntology = getOrCreateAutoOntology({ store: spaceStore, pool: spaceStore.pool || null, env });
+      upgradeAutoOntology.onSpaceCreatedOrUpdated({
+        tenantId: actor.tenantId || 'default',
+        actorId: actor.id,
+        spaceId,
+        document: nextDoc,
+      });
 
       // Auto-open newly added Cards on the desk so the user immediately sees the upgraded multi-card experience
       if (typeof spaceStore.updateDeskState === 'function' && Array.isArray(nextDoc.cards)) {

@@ -43,14 +43,19 @@ function stem(value: string): string {
   return word;
 }
 
+const STRUCTURAL_STOPWORDS = new Set([
+  'fld', 'ent', 'qry', 'act', 'crd', 'spc', 'doc', 'blk', 'vw', 'field', 'entity', 'record', 'item', 'val', 'col',
+]);
+
 function terms(value: string): Set<string> {
   const aliases: Record<string, string[]> = {
     grocery: ['food', 'meal'], food: ['grocery', 'meal'], meal: ['food', 'grocery'],
     expense: ['cost', 'spend', 'budget'], cost: ['expense', 'spend'],
     client: ['customer'], customer: ['client'],
   };
-  const parts = value.toLowerCase().match(/[a-z0-9]+/g) ?? [];
-  const normalized = parts.map(stem);
+  const stripped = value.replace(/\b(fld|ent|qry|act|crd|spc|doc|blk|vw)_/gi, '');
+  const parts = stripped.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const normalized = parts.map(stem).filter(part => part.length > 2 && !STRUCTURAL_STOPWORDS.has(part));
   return new Set(normalized.flatMap(part => [part, ...(aliases[part] ?? [])]));
 }
 
@@ -83,7 +88,8 @@ const expansions: Record<string, string[]> = {
 };
 
 function expandedFieldName(field: string): { human: string; words: string[] } {
-  const parts = field.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const clean = field.replace(/^fld_/i, '');
+  const parts = clean.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   const words = parts.flatMap(part => expansions[part] ?? [part]);
   return { human: words.join(' ').replace(/\b\w/g, char => char.toUpperCase()), words };
 }
