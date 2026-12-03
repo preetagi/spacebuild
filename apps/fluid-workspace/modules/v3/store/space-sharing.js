@@ -698,6 +698,7 @@ export function createMemorySpaceSharingDomain(ctx) {
 export function createPostgresSpaceSharingDomain(ctx) {
   const { pool, loadSpaceWithRole, loadRevisionDoc, createSpace, getSpaceDetail, sanitizeDocumentForRemix } = ctx;
   const sampleDataLinkIds = new Map();
+  const pendingInviteUrls = new Map();
 
   async function addReaction(rawActor, spaceId, { cardId, recordId = null, emoji = '🥭' } = {}) {
     const actor = normalizeActor(rawActor);
@@ -1018,7 +1019,7 @@ export function createPostgresSpaceSharingDomain(ctx) {
     const actor = normalizeActor(rawActor);
     await loadSpaceWithRole(actor, spaceId);
     const { rows } = await pool.query(`SELECT user_id, role, joined_at FROM public.space_members WHERE space_id = $1 ORDER BY joined_at ASC`, [spaceId]);
-    return rows.map((r) => {
+    const members = rows.map((r) => {
       const isSelf = String(r.user_id).toLowerCase() === actor.uuid;
       const label = isSelf ? actor.name : `Member ${String(r.user_id).slice(0, 6)}`;
       return {
@@ -1026,6 +1027,30 @@ export function createPostgresSpaceSharingDomain(ctx) {
         joinedAt: r.joined_at instanceof Date ? r.joined_at.toISOString() : String(r.joined_at),
       };
     });
+    let pendingRows = [];
+    try {
+      const pendingRes = await pool.query(
+        `SELECT id, email_lower, role, created_at FROM public.space_pending_invites WHERE space_id = $1 AND claimed_at IS NULL ORDER BY created_at ASC`,
+        [spaceId]
+      );
+      pendingRows = Array.isArray(pendingRes?.rows) ? pendingRes.rows : [];
+    } catch {
+      pendingRows = [];
+    }
+    for (const inv of pendingRows) {
+      const inviteUrl = pendingInviteUrls.get(inv.id);
+      members.push({
+        userId: `pending:${inv.id}`,
+        name: inv.email_lower,
+        email: inv.email_lower,
+        role: inv.role,
+        avatarInitials: String(inv.email_lower || 'IN').slice(0, 2).toUpperCase(),
+        joinedAt: inv.created_at instanceof Date ? inv.created_at.toISOString() : String(inv.created_at),
+        pending: true,
+        ...(inviteUrl ? { inviteUrl } : {}),
+      });
+    }
+    return members;
   }
 
   async function addMember(rawActor, spaceId, { email = '', userId = '', role = 'member' } = {}) {
@@ -1036,11 +1061,41 @@ export function createPostgresSpaceSharingDomain(ctx) {
     let targetUuid = userId ? actorToUuid(userId) : '';
     const cleanEmail = String(email || '').trim().toLowerCase();
     if (!targetUuid && cleanEmail) {
-      try {
-        const res = await pool.query(`SELECT id FROM auth.users WHERE lower(email) = $1 LIMIT 1`, [cleanEmail]);
-        if (res.rows[0]?.id) targetUuid = String(res.rows[0].id).toLowerCase();
-      } catch { /* fallback */ }
-      if (!targetUuid) targetUuid = actorToUuid(cleanEmail);
+      const res = await pool.query(`SELECT actor_uuid, uid FROM public.users WHERE lower(email) = $1 LIMIT 1`, [cleanEmail]);
+      if (res.rows[0]?.actor_uuid) {
+        targetUuid = String(res.rows[0].actor_uuid).toLowerCase();
+      } else {
+        const rawToken = crypto.randomBytes(24).toString('base64url');
+        const tokenHash = hashToken(rawToken);
+        const invitePath = `/s/${rawToken}`;
+        const shareAccess = cleanRole === 'editor' ? 'shape' : cleanRole === 'member' ? 'use' : 'view';
+        const expiresAt = new Date(Date.now() + 168 * 3600 * 1000).toISOString();
+        await pool.query(
+          `INSERT INTO public.share_links (id, space_id, card_id, token_hash, access, remixable, requires_auth, expires_at, created_by, created_at)
+           VALUES ($1, $2, NULL, $3, $4, false, true, $5, $6::uuid, now())`,
+          [shortId('shr'), spaceId, tokenHash, shareAccess, expiresAt, actor.uuid]
+        );
+        const inviteId = shortId('inv');
+        const invRes = await pool.query(
+          `INSERT INTO public.space_pending_invites (id, tenant_id, space_id, email_lower, role, invited_by, token_hash, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6::uuid, $7, now())
+           ON CONFLICT (space_id, email_lower) DO UPDATE
+             SET role = EXCLUDED.role,
+                 invited_by = EXCLUDED.invited_by,
+                 token_hash = EXCLUDED.token_hash,
+                 claimed_at = NULL
+           RETURNING id`,
+          [inviteId, spaceRow.tenant_id, spaceId, cleanEmail, cleanRole, actor.uuid, tokenHash]
+        );
+        const savedInviteId = invRes?.rows?.[0]?.id || inviteId;
+        pendingInviteUrls.set(savedInviteId, invitePath);
+        await pool.query(
+          `INSERT INTO public.audit_logs (id, tenant_id, space_id, actor_user_id, action, target_type, target_id, metadata_json)
+           VALUES ($1, $2, $3, $4::uuid, 'member.invited', 'pending_invite', $5, $6::jsonb)`,
+          [shortId('aud'), spaceRow.tenant_id, spaceId, actor.uuid, savedInviteId, JSON.stringify({ role: cleanRole, email: cleanEmail, pending: true })]
+        );
+        return listMembers(actor, spaceId);
+      }
     }
     if (!targetUuid) throw new V3StoreError(400, 'INVALID_MEMBER', 'Member email or userId is required.');
     await pool.query(
@@ -1062,6 +1117,11 @@ export function createPostgresSpaceSharingDomain(ctx) {
     const spaceRow = await loadSpaceWithRole(actor, spaceId);
     if (spaceRow.member_role !== 'owner') throw new V3StoreError(403, 'FORBIDDEN', 'Only the Space owner can change member roles.');
     if (!['editor', 'member', 'viewer'].includes(role)) throw new V3StoreError(400, 'INVALID_ROLE', 'Role must be editor, member, or viewer.');
+    if (String(targetUserId).startsWith('pending:')) {
+      const inviteId = String(targetUserId).slice('pending:'.length);
+      await pool.query(`UPDATE public.space_pending_invites SET role = $3 WHERE id = $1 AND space_id = $2`, [inviteId, spaceId, role]);
+      return listMembers(actor, spaceId);
+    }
     await pool.query(`UPDATE public.space_members SET role = $3 WHERE space_id = $1 AND user_id = $2::uuid AND role <> 'owner'`, [spaceId, actorToUuid(targetUserId), role]);
     return listMembers(actor, spaceId);
   }
@@ -1070,6 +1130,12 @@ export function createPostgresSpaceSharingDomain(ctx) {
     const actor = normalizeActor(rawActor);
     const spaceRow = await loadSpaceWithRole(actor, spaceId);
     if (spaceRow.member_role !== 'owner') throw new V3StoreError(403, 'FORBIDDEN', 'Only the Space owner can remove members.');
+    if (String(targetUserId).startsWith('pending:')) {
+      const inviteId = String(targetUserId).slice('pending:'.length);
+      pendingInviteUrls.delete(inviteId);
+      await pool.query(`DELETE FROM public.space_pending_invites WHERE id = $1 AND space_id = $2`, [inviteId, spaceId]);
+      return listMembers(actor, spaceId);
+    }
     const targetUuid = actorToUuid(targetUserId);
     if (targetUuid === actor.uuid) throw new V3StoreError(400, 'CANNOT_REMOVE_OWNER', 'The Space owner cannot be removed.');
     await pool.query(`DELETE FROM public.space_members WHERE space_id = $1 AND user_id = $2::uuid AND role <> 'owner'`, [spaceId, targetUuid]);

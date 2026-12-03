@@ -1,4 +1,5 @@
 import {
+  CONTRIBUTOR_ROLES,
   VALID_TURN_STATUSES,
   V3StoreError,
   clone,
@@ -17,6 +18,7 @@ function formatThreadMessage(msg) {
   const blocks = clone(rawBlocks);
   return {
     ...clone(msg),
+    authorName: msg.authorName || null,
     blocks,
     blocksJson: clone(blocks),
     turnId: msg.turnId || null,
@@ -26,8 +28,36 @@ function formatThreadMessage(msg) {
   };
 }
 
+function formatPgThreadMessage(row, fallbackAuthorName = null) {
+  const base = formatMessageRow(row);
+  return {
+    ...base,
+    authorName: row.author_name || fallbackAuthorName || null,
+  };
+}
+
+function buildSpaceOutlineText(doc, role) {
+  if (!doc || typeof doc !== 'object') return '';
+  const parts = [];
+  const cards = (Array.isArray(doc.cards) ? doc.cards : [])
+    .filter((c) => getCardAccess(c, role) !== 'none')
+    .slice(0, 10);
+  if (cards.length > 0) {
+    parts.push(`Cards(${cards.length}): ${cards.map((c) => `${c.id}:"${String(c.title || 'Card').slice(0, 28)}"`).join(', ')}`);
+  }
+  const entities = Object.entries(doc.entities || {}).slice(0, 8);
+  if (entities.length > 0) {
+    parts.push(
+      `Entities(${entities.length}): ${entities
+        .map(([eid, ent]) => `${eid}("${String(ent.label || eid).slice(0, 22)}")`)
+        .join('; ')}`
+    );
+  }
+  return parts.join('\n');
+}
+
 export function createMemoryNebulaDomain(ctx) {
-  const { spaces, threadsById, requireSpace, requireMembership, getPublishedRevision } = ctx;
+  const { spaces, threadsById, requireSpace, requireMembership, getPublishedRevision, memoryEpisodesById } = ctx;
   const episodes = createMemoryEpisodesDomain(ctx);
 
   function canAccessThread(thread, actor) {
@@ -35,6 +65,73 @@ export function createMemoryNebulaDomain(ctx) {
     if (thread.scope === 'space_session') {
       const space = spaces.get(thread.spaceId);
       return Boolean(space && !space.archivedAt && space.members.has(actor.id));
+    }
+    return false;
+  }
+
+  function canWriteThread(thread, actor) {
+    if (thread.scope === 'personal') return thread.ownerUserId === actor.id;
+    if (thread.scope === 'space_session') {
+      const space = spaces.get(thread.spaceId);
+      const member = space && !space.archivedAt ? space.members.get(actor.id) : null;
+      return Boolean(member && CONTRIBUTOR_ROLES.has(member.role));
+    }
+    return false;
+  }
+
+  function emitMemoryChatTurnUpdated(thread, actor, message, action) {
+    if (thread.scope !== 'space_session' || !thread.spaceId) return;
+    const eventSeq = Array.isArray(ctx.spaceEventLog) ? ctx.spaceEventLog.length + 1 : Date.now();
+    const ev = {
+      eventSeq,
+      spaceId: thread.spaceId,
+      eventType: 'CHAT_TURN_UPDATED',
+      actorUserId: actor.id,
+      payloadJson: {
+        kind: 'chat_turn_updated',
+        threadId: thread.id,
+        spaceId: thread.spaceId,
+        messageId: message.id,
+        turnId: message.turnId || null,
+        role: message.role,
+        status: message.status,
+        revision: message.revision,
+        authorUserId: actor.id,
+        authorName: actor.name,
+        action,
+      },
+    };
+    if (Array.isArray(ctx.spaceEventLog)) {
+      ctx.spaceEventLog.push(ev);
+    }
+    if (typeof ctx.onSpaceEvent === 'function') {
+      ctx.onSpaceEvent(ev);
+    }
+    if (typeof ctx.fanout?.publishLocal === 'function') {
+      ctx.fanout.publishLocal({ spaceId: thread.spaceId, eventSeq: ev.eventSeq });
+    }
+  }
+
+  function isMemoryOwnerShareGranted(spaceId, actor) {
+    const grants = ctx.contextGrants || ctx.nebulaContextGrantsByKey;
+    if (!grants) return false;
+    const checkEntry = (g) => {
+      if (!g || g.revokedAt || g.revoked_at) return false;
+      const gSpaceId = g.spaceId || g.space_id;
+      const gRecipient = g.recipientUserId || g.recipient_user_id;
+      const enabled = g.ownerShareEnabled === true || g.owner_share_enabled === true;
+      return gSpaceId === spaceId && (gRecipient === actor.id || gRecipient === actor.uuid) && enabled;
+    };
+    if (grants instanceof Map) {
+      const direct = grants.get(`${spaceId}:${actor.id}`) || grants.get(`${spaceId}:${actor.uuid}`);
+      if (direct && checkEntry(direct)) return true;
+      for (const g of grants.values()) {
+        if (checkEntry(g)) return true;
+      }
+      return false;
+    }
+    if (Array.isArray(grants)) {
+      return grants.some(checkEntry);
     }
     return false;
   }
@@ -66,7 +163,10 @@ export function createMemoryNebulaDomain(ctx) {
     }
     if (scope === 'space_session') {
       if (!spaceId) throw new V3StoreError(400, 'SPACE_ID_REQUIRED', 'spaceId is required for a View together session thread.');
-      requireMembership(requireSpace(spaceId), actor);
+      const member = requireMembership(requireSpace(spaceId), actor);
+      if (!CONTRIBUTOR_ROLES.has(member.role)) {
+        throw new V3StoreError(403, 'FORBIDDEN', 'Viewers cannot create shared Space Nebula threads.');
+      }
     } else if (spaceId) {
       requireMembership(requireSpace(spaceId), actor);
     }
@@ -116,8 +216,8 @@ export function createMemoryNebulaDomain(ctx) {
     const actor = normalizeActor(rawActor);
     const thread = threadsById.get(threadId);
     if (!thread) throw new V3StoreError(404, 'THREAD_NOT_FOUND', `Thread "${threadId}" not found.`);
-    if (!canAccessThread(thread, actor)) {
-      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have access to this Nebula thread.');
+    if (!canWriteThread(thread, actor)) {
+      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have permission to post to this Nebula thread.');
     }
 
     const cleanClientId = typeof clientId === 'string' && clientId.trim() ? clientId.trim() : null;
@@ -181,12 +281,14 @@ export function createMemoryNebulaDomain(ctx) {
     };
     thread.messages.push(messageRecord);
     thread.updatedAt = now;
+    const formatted = formatThreadMessage(messageRecord);
+    emitMemoryChatTurnUpdated(thread, actor, formatted, 'created');
     return {
       thread: {
         id: thread.id, ownerUserId: thread.ownerUserId, scope: thread.scope, spaceId: thread.spaceId,
         title: thread.title, messageCount: thread.messages.length, updatedAt: thread.updatedAt,
       },
-      message: formatThreadMessage(messageRecord),
+      message: formatted,
     };
   }
 
@@ -194,8 +296,8 @@ export function createMemoryNebulaDomain(ctx) {
     const actor = normalizeActor(rawActor);
     const thread = threadsById.get(threadId);
     if (!thread) throw new V3StoreError(404, 'THREAD_NOT_FOUND', `Thread "${threadId}" not found.`);
-    if (!canAccessThread(thread, actor)) {
-      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have access to this Nebula thread.');
+    if (!canWriteThread(thread, actor)) {
+      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have permission to post to this Nebula thread.');
     }
     const msg = thread.messages.find((m) => m.id === messageId);
     if (!msg) throw new V3StoreError(404, 'MESSAGE_NOT_FOUND', `Message "${messageId}" not found.`);
@@ -219,21 +321,199 @@ export function createMemoryNebulaDomain(ctx) {
     if (patch.turnId !== undefined) msg.turnId = patch.turnId ? String(patch.turnId) : null;
     if (patch.incrementRevision !== false) msg.revision = Number(msg.revision || 1) + 1;
     thread.updatedAt = nowIso();
-    return formatThreadMessage(msg);
+    const formatted = formatThreadMessage(msg);
+    emitMemoryChatTurnUpdated(thread, actor, formatted, formatted.status === 'in_progress' ? 'updated' : 'finalized');
+    return formatted;
   }
 
-  return { listThreads, createThread, getThreadMessages, appendTurn, updateMessageBlocks, ...episodes };
+  function buildSpaceSessionContext(rawActor, { spaceId, query = '', limit = 10, ownerShareEnabled = null } = {}) {
+    const actor = normalizeActor(rawActor);
+    if (!spaceId) {
+      throw new V3StoreError(400, 'SPACE_ID_REQUIRED', 'spaceId is required for space_session context recall.');
+    }
+    const space = requireSpace(spaceId);
+    const member = requireMembership(space, actor);
+    const grantEnabled = typeof ownerShareEnabled === 'boolean' ? ownerShareEnabled : isMemoryOwnerShareGranted(spaceId, actor);
+    const q = String(query || '').trim().toLowerCase();
+    const safeLimit = Math.max(1, Math.min(200, Number(limit) || 10));
+
+    const spaceFacts = [];
+    const sharedOwnerPreferences = [];
+    for (const ep of memoryEpisodesById.values()) {
+      if (ep.validTo) continue;
+      const isPref = ep.kind === 'preference' || ep.kind === 'user_preference';
+      if (ep.spaceId === spaceId && !isPref) {
+        if (!q || String(ep.content || '').toLowerCase().includes(q)) {
+          spaceFacts.push(clone(ep));
+        }
+      } else if (grantEnabled && isPref && ep.userId === space.ownerUserId) {
+        if (!q || String(ep.content || '').toLowerCase().includes(q)) {
+          sharedOwnerPreferences.push(clone(ep));
+        }
+      }
+    }
+
+    const sortNewest = (a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+    spaceFacts.sort(sortNewest);
+    sharedOwnerPreferences.sort(sortNewest);
+
+    const doc = getPublishedRevision(space)?.document || {};
+    const outline = buildSpaceOutlineText(doc, member.role);
+    const memories = [...spaceFacts, ...sharedOwnerPreferences].slice(0, safeLimit);
+    const contextLines = [];
+    if (outline) contextLines.push(outline);
+    for (const m of memories) {
+      if (m.content) contextLines.push(`- ${m.content}`);
+    }
+
+    return {
+      spaceId,
+      scope: 'space_session',
+      role: member.role,
+      ownerShareEnabled: grantEnabled,
+      spaceFacts: spaceFacts.slice(0, safeLimit),
+      sharedOwnerPreferences: sharedOwnerPreferences.slice(0, safeLimit),
+      memories,
+      outline,
+      systemPromptContext: contextLines.join('\n'),
+    };
+  }
+
+  function searchMemory(rawActor, queryText, opts = {}) {
+    if (opts?.scope === 'space_session' || opts?.spaceSessionOnly) {
+      if (!opts.spaceId) return [];
+      return buildSpaceSessionContext(rawActor, {
+        spaceId: opts.spaceId,
+        query: queryText,
+        limit: opts.limit,
+        ownerShareEnabled: opts.ownerShareEnabled,
+      }).memories;
+    }
+    return episodes.searchMemory(rawActor, queryText, opts);
+  }
+
+  function listMemoryPrinciples(rawActor, opts = {}) {
+    if (opts?.scope === 'space_session' || opts?.spaceSessionOnly) {
+      if (!opts.spaceId) return { principles: [], edges: [] };
+      const ctxRes = buildSpaceSessionContext(rawActor, {
+        spaceId: opts.spaceId,
+        limit: opts.limit,
+        ownerShareEnabled: opts.ownerShareEnabled,
+      });
+      return { principles: ctxRes.memories, edges: [] };
+    }
+    return episodes.listMemoryPrinciples(rawActor, opts);
+  }
+
+  return {
+    listThreads,
+    createThread,
+    getThreadMessages,
+    appendTurn,
+    updateMessageBlocks,
+    buildSpaceSessionContext,
+    ...episodes,
+    searchMemory,
+    listMemoryPrinciples,
+  };
 }
 
 export function createPostgresNebulaDomain(ctx) {
   const { pool, ensureTenant } = ctx;
   const episodes = createPostgresEpisodesDomain(ctx);
 
+  async function authorizePostgresSpaceMember(actor, spaceId, { write = false } = {}) {
+    if (!spaceId) {
+      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have access to this Chat thread.');
+    }
+    const { rows } = await pool.query(
+      `SELECT m.role, s.owner_user_id
+       FROM public.space_members m
+       JOIN public.spaces s ON s.id = m.space_id
+       WHERE m.space_id = $1 AND m.user_id = $2::uuid AND s.archived_at IS NULL
+       LIMIT 1`,
+      [spaceId, actor.uuid]
+    );
+    if (!rows.length) {
+      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have access to this Chat thread.');
+    }
+    const role = rows[0].role;
+    if (write && !CONTRIBUTOR_ROLES.has(role)) {
+      throw new V3StoreError(403, 'FORBIDDEN', 'Viewers cannot post in shared Space Nebula threads.');
+    }
+    return { role, ownerUserId: rows[0].owner_user_id };
+  }
+
+  async function authorizePostgresThread(actor, thread, { write = false } = {}) {
+    if (thread.scope === 'space_session') {
+      return authorizePostgresSpaceMember(actor, thread.space_id, { write });
+    }
+    if (String(thread.owner_user_id).toLowerCase() !== actor.uuid) {
+      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have access to this Chat thread.');
+    }
+    return { role: 'owner', ownerUserId: thread.owner_user_id };
+  }
+
+  async function emitPgChatTurnUpdated(thread, actor, message, action = 'created') {
+    if (thread.scope !== 'space_session' || !thread.space_id) return;
+    try {
+      const tenantId = thread.tenant_id || (await ensureTenant(actor));
+      const payload = {
+        kind: 'chat_turn_updated',
+        threadId: thread.id,
+        spaceId: thread.space_id,
+        messageId: message.id,
+        turnId: message.turnId || null,
+        role: message.role,
+        status: message.status,
+        revision: message.revision,
+        authorUserId: actor.id,
+        authorName: actor.name,
+        action,
+      };
+      const { rows } = await pool.query(
+        `INSERT INTO public.space_event_log (
+           space_id, tenant_id, actor_user_id, event_type, payload_json
+         ) VALUES ($1, $2, $3::uuid, 'CHAT_TURN_UPDATED', $4::jsonb)
+         RETURNING event_seq`,
+        [thread.space_id, tenantId, actor.uuid, JSON.stringify(payload)]
+      );
+      const eventSeq = rows?.[0]?.event_seq !== undefined ? Number(rows[0].event_seq) : undefined;
+      if (typeof ctx.fanout?.publishLocal === 'function') {
+        ctx.fanout.publishLocal({ spaceId: thread.space_id, ...(Number.isFinite(eventSeq) ? { eventSeq } : {}) });
+      }
+      if (typeof ctx.onSpaceEvent === 'function') {
+        ctx.onSpaceEvent({
+          eventSeq: Number.isFinite(eventSeq) ? eventSeq : null,
+          spaceId: thread.space_id,
+          eventType: 'CHAT_TURN_UPDATED',
+          actorUserId: actor.id,
+          payloadJson: payload,
+        });
+      }
+    } catch {
+      // Non-fatal if space_event_log is unavailable in isolated unit tests
+    }
+  }
+
   async function listThreads(rawActor, { spaceId = null } = {}) {
     const actor = normalizeActor(rawActor);
     const { rows } = await pool.query(
       `SELECT id, owner_user_id, scope, space_id, title, updated_at FROM public.nebula_threads
-       WHERE owner_user_id = $1::uuid AND ($2::text IS NULL OR space_id = $2) ORDER BY updated_at DESC LIMIT 40`,
+       WHERE (
+         (scope = 'personal' AND owner_user_id = $1::uuid)
+         OR (
+           scope = 'space_session'
+           AND EXISTS (
+             SELECT 1
+             FROM public.space_members m
+             JOIN public.spaces s ON s.id = m.space_id
+             WHERE m.space_id = nebula_threads.space_id AND m.user_id = $1::uuid AND s.archived_at IS NULL
+           )
+         )
+       )
+       AND ($2::text IS NULL OR space_id = $2)
+       ORDER BY updated_at DESC LIMIT 40`,
       [actor.uuid, spaceId]
     );
     return rows.map((r) => ({
@@ -244,10 +524,23 @@ export function createPostgresNebulaDomain(ctx) {
 
   async function createThread(rawActor, { scope = 'personal', spaceId = null, title = 'New Chat' } = {}) {
     const actor = normalizeActor(rawActor);
+    if (!['personal', 'space_session'].includes(scope)) {
+      throw new V3StoreError(400, 'INVALID_THREAD_SCOPE', 'Thread scope must be "personal" or "space_session".');
+    }
     const tenantId = await ensureTenant(actor);
     const id = shortId('thr');
     let validSpaceId = null;
-    if (spaceId) {
+    if (scope === 'space_session') {
+      if (!spaceId) {
+        throw new V3StoreError(400, 'SPACE_ID_REQUIRED', 'spaceId is required for a View together session thread.');
+      }
+      const spRes = await pool.query(`SELECT id FROM public.spaces WHERE id = $1 AND archived_at IS NULL`, [spaceId]);
+      if (!spRes.rows.length) {
+        throw new V3StoreError(404, 'SPACE_NOT_FOUND', `Space "${spaceId}" not found.`);
+      }
+      await authorizePostgresSpaceMember(actor, spaceId, { write: true });
+      validSpaceId = spaceId;
+    } else if (spaceId) {
       const spRes = await pool.query(`SELECT id FROM public.spaces WHERE id = $1`, [spaceId]);
       if (spRes.rows.length) validSpaceId = spaceId;
     }
@@ -266,21 +559,25 @@ export function createPostgresNebulaDomain(ctx) {
     const tRes = await pool.query(`SELECT * FROM public.nebula_threads WHERE id = $1`, [threadId]);
     if (!tRes.rows.length) throw new V3StoreError(404, 'THREAD_NOT_FOUND', `Thread "${threadId}" not found.`);
     const t = tRes.rows[0];
-    if (String(t.owner_user_id).toLowerCase() !== actor.uuid) {
-      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have access to this Chat thread.');
-    }
-    const { rows } = await pool.query(
-      `SELECT id, thread_id, sequence, role, author_user_id, active_space_id, open_card_ids, content,
-              blocks_json, turn_id, status, revision, client_id, parent_message_id, created_at
-       FROM public.nebula_messages WHERE thread_id = $1 ORDER BY sequence ASC LIMIT 100`,
-      [threadId]
-    );
+    await authorizePostgresThread(actor, t, { write: false });
+    const sql = t.scope === 'space_session'
+      ? `SELECT m.id, m.thread_id, m.sequence, m.role, m.author_user_id,
+                COALESCE(NULLIF(u.display_name, ''), NULLIF(u.email, ''), m.author_user_id::text) AS author_name,
+                m.active_space_id, m.open_card_ids, m.content,
+                m.blocks_json, m.turn_id, m.status, m.revision, m.client_id, m.parent_message_id, m.created_at
+         FROM public.nebula_messages m
+         LEFT JOIN public.users u ON u.actor_uuid = m.author_user_id
+         WHERE m.thread_id = $1 ORDER BY m.sequence ASC LIMIT 100`
+      : `SELECT id, thread_id, sequence, role, author_user_id, active_space_id, open_card_ids, content,
+                blocks_json, turn_id, status, revision, client_id, parent_message_id, created_at
+         FROM public.nebula_messages WHERE thread_id = $1 ORDER BY sequence ASC LIMIT 100`;
+    const { rows } = await pool.query(sql, [threadId]);
     return {
       thread: {
         id: t.id, ownerUserId: t.owner_user_id, scope: t.scope, spaceId: t.space_id, title: t.title,
         updatedAt: t.updated_at instanceof Date ? t.updated_at.toISOString() : String(t.updated_at),
       },
-      messages: rows.map(formatMessageRow),
+      messages: rows.map((r) => formatPgThreadMessage(r, t.scope === 'personal' ? actor.name : null)),
     };
   }
 
@@ -296,9 +593,7 @@ export function createPostgresNebulaDomain(ctx) {
     const tRes = await pool.query(`SELECT * FROM public.nebula_threads WHERE id = $1`, [threadId]);
     if (!tRes.rows.length) throw new V3StoreError(404, 'THREAD_NOT_FOUND', `Thread "${threadId}" not found.`);
     const t = tRes.rows[0];
-    if (String(t.owner_user_id).toLowerCase() !== actor.uuid) {
-      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have access to this Chat thread.');
-    }
+    await authorizePostgresThread(actor, t, { write: true });
     const threadSummary = {
       id: t.id, ownerUserId: t.owner_user_id, scope: t.scope, spaceId: t.space_id, title: t.title,
       updatedAt: t.updated_at instanceof Date ? t.updated_at.toISOString() : String(t.updated_at),
@@ -310,7 +605,7 @@ export function createPostgresNebulaDomain(ctx) {
         [threadId, cleanClientId]
       );
       if (existingRes.rows.length > 0) {
-        return { thread: threadSummary, message: formatMessageRow(existingRes.rows[0]), deduplicated: true };
+        return { thread: threadSummary, message: formatPgThreadMessage(existingRes.rows[0], actor.name), deduplicated: true };
       }
     }
     const rawBlocks = blocks !== undefined ? blocks : blocksJson;
@@ -340,21 +635,22 @@ export function createPostgresNebulaDomain(ctx) {
     } catch (err) {
       if (cleanClientId && err?.code === '23505') {
         const raced = await pool.query(`SELECT * FROM public.nebula_messages WHERE thread_id = $1 AND client_id = $2 LIMIT 1`, [threadId, cleanClientId]);
-        if (raced.rows.length > 0) return { thread: threadSummary, message: formatMessageRow(raced.rows[0]), deduplicated: true };
+        if (raced.rows.length > 0) return { thread: threadSummary, message: formatPgThreadMessage(raced.rows[0], actor.name), deduplicated: true };
       }
       throw err;
     }
     await pool.query(`UPDATE public.nebula_threads SET updated_at = now() WHERE id = $1`, [threadId]);
-    return { thread: { ...threadSummary, updatedAt: new Date().toISOString() }, message: formatMessageRow(insertedRow) };
+    const formatted = formatPgThreadMessage(insertedRow, actor.name);
+    await emitPgChatTurnUpdated(t, actor, formatted, 'created');
+    return { thread: { ...threadSummary, updatedAt: new Date().toISOString() }, message: formatted };
   }
 
   async function updateMessageBlocks(rawActor, threadId, messageId, patchOrBlocks = {}) {
     const actor = normalizeActor(rawActor);
     const tRes = await pool.query(`SELECT * FROM public.nebula_threads WHERE id = $1`, [threadId]);
     if (!tRes.rows.length) throw new V3StoreError(404, 'THREAD_NOT_FOUND', `Thread "${threadId}" not found.`);
-    if (String(tRes.rows[0].owner_user_id).toLowerCase() !== actor.uuid) {
-      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have access to this Chat thread.');
-    }
+    const t = tRes.rows[0];
+    await authorizePostgresThread(actor, t, { write: true });
     const existingRes = await pool.query(`SELECT * FROM public.nebula_messages WHERE id = $1 AND thread_id = $2`, [messageId, threadId]);
     if (!existingRes.rows.length) throw new V3StoreError(404, 'MESSAGE_NOT_FOUND', `Message "${messageId}" not found.`);
     const cur = existingRes.rows[0];
@@ -377,8 +673,152 @@ export function createPostgresNebulaDomain(ctx) {
       [messageId, threadId, JSON.stringify(nextBlocks), nextContent, nextStatus, nextTurnId, nextRevision]
     );
     await pool.query(`UPDATE public.nebula_threads SET updated_at = now() WHERE id = $1`, [threadId]);
-    return formatMessageRow(rows[0]);
+    const formatted = formatPgThreadMessage(rows[0], actor.name);
+    await emitPgChatTurnUpdated(t, actor, formatted, nextStatus === 'in_progress' ? 'updated' : 'finalized');
+    return formatted;
   }
 
-  return { listThreads, createThread, getThreadMessages, appendTurn, updateMessageBlocks, ...episodes };
+  async function buildSpaceSessionContext(rawActor, { spaceId, query = '', limit = 10, ownerShareEnabled = null } = {}) {
+    const actor = normalizeActor(rawActor);
+    if (!spaceId) {
+      throw new V3StoreError(400, 'SPACE_ID_REQUIRED', 'spaceId is required for space_session context recall.');
+    }
+    const { role, ownerUserId } = await authorizePostgresSpaceMember(actor, spaceId, { write: false });
+
+    let grantEnabled = false;
+    let grantOwnerUuid = ownerUserId;
+    if (typeof ownerShareEnabled === 'boolean') {
+      grantEnabled = ownerShareEnabled;
+    } else {
+      try {
+        const grantRes = await pool.query(
+          `SELECT owner_user_id, owner_share_enabled
+           FROM public.nebula_context_grants
+           WHERE space_id = $1 AND recipient_user_id = $2::uuid AND revoked_at IS NULL
+           LIMIT 1`,
+          [spaceId, actor.uuid]
+        );
+        if (grantRes.rows.length > 0) {
+          grantEnabled = grantRes.rows[0].owner_share_enabled === true;
+          if (grantRes.rows[0].owner_user_id) grantOwnerUuid = grantRes.rows[0].owner_user_id;
+        }
+      } catch {
+        grantEnabled = false;
+      }
+    }
+
+    const safeLimit = Math.max(1, Math.min(200, Number(limit) || 10));
+    const q = String(query || '').trim();
+
+    const factRes = await pool.query(
+      `SELECT id, user_id, space_id, kind, content, valid_from, valid_to, superseded_by_id, created_at
+       FROM public.memory_episodes
+       WHERE space_id = $1
+         AND valid_to IS NULL
+         AND kind NOT IN ('preference', 'user_preference')
+         AND ($2 = '' OR content ILIKE '%' || $2 || '%')
+       ORDER BY created_at DESC
+       LIMIT $3`,
+      [spaceId, q, safeLimit]
+    );
+    const spaceFacts = factRes.rows.map((r) => ({
+      id: r.id,
+      userId: r.user_id,
+      spaceId: r.space_id,
+      kind: r.kind,
+      content: r.content,
+      createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
+    }));
+
+    let sharedOwnerPreferences = [];
+    if (grantEnabled && grantOwnerUuid) {
+      const prefRes = await pool.query(
+        `SELECT id, user_id, space_id, kind, content, valid_from, valid_to, superseded_by_id, created_at
+         FROM public.memory_episodes
+         WHERE user_id = $1::uuid
+           AND valid_to IS NULL
+           AND kind IN ('preference', 'user_preference')
+           AND ($2 = '' OR content ILIKE '%' || $2 || '%')
+         ORDER BY created_at DESC
+         LIMIT $3`,
+        [grantOwnerUuid, q, safeLimit]
+      );
+      sharedOwnerPreferences = prefRes.rows.map((r) => ({
+        id: r.id,
+        userId: r.user_id,
+        spaceId: r.space_id,
+        kind: r.kind,
+        content: r.content,
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
+      }));
+    }
+
+    let outline = '';
+    if (typeof ctx.getSpaceDetail === 'function') {
+      try {
+        const detail = await ctx.getSpaceDetail(actor, spaceId);
+        outline = buildSpaceOutlineText(detail?.document, role);
+      } catch {
+        outline = '';
+      }
+    }
+
+    const memories = [...spaceFacts, ...sharedOwnerPreferences].slice(0, safeLimit);
+    const contextLines = [];
+    if (outline) contextLines.push(outline);
+    for (const m of memories) {
+      if (m.content) contextLines.push(`- ${m.content}`);
+    }
+
+    return {
+      spaceId,
+      scope: 'space_session',
+      role,
+      ownerShareEnabled: grantEnabled,
+      spaceFacts,
+      sharedOwnerPreferences,
+      memories,
+      outline,
+      systemPromptContext: contextLines.join('\n'),
+    };
+  }
+
+  async function searchMemory(rawActor, queryText, opts = {}) {
+    if (opts?.scope === 'space_session' || opts?.spaceSessionOnly) {
+      if (!opts.spaceId) return [];
+      const res = await buildSpaceSessionContext(rawActor, {
+        spaceId: opts.spaceId,
+        query: queryText,
+        limit: opts.limit,
+        ownerShareEnabled: opts.ownerShareEnabled,
+      });
+      return res.memories;
+    }
+    return episodes.searchMemory(rawActor, queryText, opts);
+  }
+
+  async function listMemoryPrinciples(rawActor, opts = {}) {
+    if (opts?.scope === 'space_session' || opts?.spaceSessionOnly) {
+      if (!opts.spaceId) return { principles: [], edges: [] };
+      const res = await buildSpaceSessionContext(rawActor, {
+        spaceId: opts.spaceId,
+        limit: opts.limit,
+        ownerShareEnabled: opts.ownerShareEnabled,
+      });
+      return { principles: res.memories, edges: [] };
+    }
+    return episodes.listMemoryPrinciples(rawActor, opts);
+  }
+
+  return {
+    listThreads,
+    createThread,
+    getThreadMessages,
+    appendTurn,
+    updateMessageBlocks,
+    buildSpaceSessionContext,
+    ...episodes,
+    searchMemory,
+    listMemoryPrinciples,
+  };
 }

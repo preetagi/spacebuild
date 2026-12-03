@@ -34,6 +34,7 @@ export interface UseSpaceEventStreamOptions {
   actorId?: string
   onSnapshot?: (snapshot: SpaceSnapshotPayload) => void
   onDelta?: (frame: SpaceEventFrame) => void
+  onChatTurnUpdated?: (frame: SpaceEventFrame) => void
   onInterrupt?: (frame: SpaceEventFrame) => void
   onUpgradeRequired?: (frame: SpaceEventFrame) => void
   onAccessRevoked?: (payload: Record<string, unknown>) => void
@@ -92,6 +93,7 @@ export function useSpaceEventStream({
   actorId,
   onSnapshot,
   onDelta,
+  onChatTurnUpdated,
   onInterrupt,
   onUpgradeRequired,
   onAccessRevoked,
@@ -102,6 +104,7 @@ export function useSpaceEventStream({
   const lastSeqRef = useRef<number | null>(null)
   const onSnapshotRef = useRef(onSnapshot)
   const onDeltaRef = useRef(onDelta)
+  const onChatTurnUpdatedRef = useRef(onChatTurnUpdated)
   const onInterruptRef = useRef(onInterrupt)
   const onUpgradeRequiredRef = useRef(onUpgradeRequired)
   const onAccessRevokedRef = useRef(onAccessRevoked)
@@ -109,10 +112,11 @@ export function useSpaceEventStream({
   useEffect(() => {
     onSnapshotRef.current = onSnapshot
     onDeltaRef.current = onDelta
+    onChatTurnUpdatedRef.current = onChatTurnUpdated
     onInterruptRef.current = onInterrupt
     onUpgradeRequiredRef.current = onUpgradeRequired
     onAccessRevokedRef.current = onAccessRevoked
-  }, [onSnapshot, onDelta, onInterrupt, onUpgradeRequired, onAccessRevoked])
+  }, [onSnapshot, onDelta, onChatTurnUpdated, onInterrupt, onUpgradeRequired, onAccessRevoked])
 
   useEffect(() => {
     lastSeqRef.current = null
@@ -267,7 +271,17 @@ export function useSpaceEventStream({
               data: parsedData,
             }
 
-            if (rawFrame.event === "INTERRUPT") {
+            if (rawFrame.event === "CHAT_TURN_UPDATED") {
+              onChatTurnUpdatedRef.current?.(frame)
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(
+                  new CustomEvent("space-mango:chat-turn-updated", {
+                    detail: { spaceId: trimmedSpaceId, frame },
+                  }),
+                )
+              }
+              onDeltaRef.current?.(frame)
+            } else if (rawFrame.event === "INTERRUPT") {
               onInterruptRef.current?.(frame)
               onDeltaRef.current?.(frame)
             } else if (rawFrame.event === "UPGRADE_REQUIRED") {

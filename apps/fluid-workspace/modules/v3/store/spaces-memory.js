@@ -344,11 +344,92 @@ export function createMemorySpacesCore(ctx) {
     const actor = normalizeActor(rawActor);
     const space = requireSpace(spaceId);
     const member = requireMembership(space, actor);
-    if (member.role !== 'owner') throw new V3StoreError(403, 'FORBIDDEN', 'Only the Space owner can archive a Space.');
+    if (!SHAPER_ROLES.has(member.role)) throw new V3StoreError(403, 'FORBIDDEN', 'Only Space owners or editors can archive a Space.');
     space.archivedAt = nowIso();
     space.updatedAt = space.archivedAt;
     writeAudit(space.id, actor.id, 'space.archived', 'space', space.id);
     return { spaceId: space.id, archivedAt: space.archivedAt };
+  }
+
+  async function updateSpace(rawActor, spaceId, patch = {}) {
+    const actor = normalizeActor(rawActor);
+    const space = requireSpace(spaceId);
+    const member = requireMembership(space, actor);
+    if (!SHAPER_ROLES.has(member.role)) {
+      throw new V3StoreError(403, 'FORBIDDEN', 'Only owners or editors can update this Space.');
+    }
+    const baseRev = getDraftRevision(space) || getPublishedRevision(space);
+    const nextDoc = clone(baseRev.document);
+    if (patch.name !== undefined) {
+      const nextName = String(patch.name || '').trim().slice(0, 120);
+      if (!nextName) {
+        throw new V3StoreError(400, 'INVALID_SPACE_NAME', 'Space name cannot be empty.');
+      }
+      nextDoc.name = nextName;
+      space.name = nextName;
+    }
+    if (patch.icon !== undefined && patch.icon !== null) {
+      nextDoc.icon = String(patch.icon).trim() || nextDoc.icon;
+      space.icon = nextDoc.icon;
+    }
+    if (patch.theme !== undefined && patch.theme !== null) {
+      nextDoc.theme = patch.theme;
+      space.theme = patch.theme;
+    }
+    await updateSpaceDocumentDirect(actor, spaceId, nextDoc, {
+      summary: patch.name !== undefined ? `Renamed Space to ${nextDoc.name}` : 'Updated Space',
+    });
+    writeAudit(space.id, actor.id, 'space.updated', 'space', space.id, { name: nextDoc.name });
+    return formatSpaceForActor(space, actor, member);
+  }
+
+  async function renameCard(rawActor, spaceId, cardId, titleOrPatch) {
+    const actor = normalizeActor(rawActor);
+    const space = requireSpace(spaceId);
+    const member = requireMembership(space, actor);
+    if (!SHAPER_ROLES.has(member.role)) {
+      throw new V3StoreError(403, 'FORBIDDEN', 'Only owners or editors can rename Cards.');
+    }
+    const rawTitle = typeof titleOrPatch === 'string' ? titleOrPatch : titleOrPatch?.title;
+    const nextTitle = String(rawTitle || '').trim().slice(0, 120);
+    if (!nextTitle) {
+      throw new V3StoreError(400, 'INVALID_CARD_TITLE', 'Card title cannot be empty.');
+    }
+    const baseRev = getDraftRevision(space) || getPublishedRevision(space);
+    const nextDoc = clone(baseRev.document);
+    const card = (nextDoc.cards || []).find((c) => c.id === cardId);
+    if (!card) {
+      throw new V3StoreError(404, 'CARD_NOT_FOUND', 'Card not found.');
+    }
+    if (member.role !== 'owner' && getCardAccess(card, member.role) !== 'shape') {
+      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have shape access to rename this Card.');
+    }
+    card.title = nextTitle;
+    await updateSpaceDocumentDirect(actor, spaceId, nextDoc, { summary: `Renamed Card to ${nextTitle}` });
+    writeAudit(space.id, actor.id, 'card.renamed', 'card', cardId, { title: nextTitle });
+    return { spaceId: space.id, cardId, title: nextTitle };
+  }
+
+  async function deleteCard(rawActor, spaceId, cardId) {
+    const actor = normalizeActor(rawActor);
+    const space = requireSpace(spaceId);
+    const member = requireMembership(space, actor);
+    if (!SHAPER_ROLES.has(member.role)) {
+      throw new V3StoreError(403, 'FORBIDDEN', 'Only owners or editors can delete Cards.');
+    }
+    const baseRev = getDraftRevision(space) || getPublishedRevision(space);
+    const nextDoc = clone(baseRev.document);
+    const card = (nextDoc.cards || []).find((c) => c.id === cardId);
+    if (!card) {
+      throw new V3StoreError(404, 'CARD_NOT_FOUND', 'Card not found.');
+    }
+    if (member.role !== 'owner' && getCardAccess(card, member.role) !== 'shape') {
+      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have shape access to delete this Card.');
+    }
+    nextDoc.cards = (nextDoc.cards || []).filter((c) => c.id !== cardId);
+    await updateSpaceDocumentDirect(actor, spaceId, nextDoc, { summary: `Deleted Card ${card.title || cardId}` });
+    writeAudit(space.id, actor.id, 'card.deleted', 'card', cardId);
+    return { spaceId: space.id, cardId, deleted: true };
   }
 
   function updateCardPermissions(rawActor, spaceId, cardId, nextPermissions) {
@@ -567,6 +648,6 @@ export function createMemorySpacesCore(ctx) {
     listSpaces, createSpace, getSpace, getSpaceDetail, updateDeskState,
     createManualCard, updateCardPermissions, saveDraft, updateSpaceDocumentDirect,
     discardDraft, getDraftDocument, publishDraft, publishSpace: publishDraft,
-    listRevisions, rollbackSpace, archiveSpace,
+    listRevisions, rollbackSpace, archiveSpace, updateSpace, renameCard, deleteCard,
   };
 }

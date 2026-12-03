@@ -152,6 +152,9 @@ export async function subscribeToSpaceChannel(
   if (!currentUser) {
     return noop
   }
+  if (!currentUser.emailVerified) {
+    return noop
+  }
 
   const uid = currentUser.uid
   const canWrite = currentUser.emailVerified

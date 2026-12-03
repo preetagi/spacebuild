@@ -15,6 +15,7 @@ import {
   deleteRecord,
   downloadEntityCsv,
   getSpace,
+  listSpacePolls,
   runAiTask,
   runQuery,
   toggleReaction,
@@ -32,6 +33,7 @@ import { CompanionCard } from "./CompanionCard"
 import { ShortcutHelpModal } from "./desk/ShortcutHelpModal"
 import { useKeyboardShortcuts } from "./desk/useKeyboardShortcuts"
 import { useRealtimeSpace } from "./desk/useRealtimeSpace"
+import { useSpaceEventStream } from "./useSpaceEventStream"
 import type { PresenceMember } from "./realtime"
 
 const LazyLivingDocCard = lazy(() =>
@@ -41,6 +43,7 @@ const LazyCommandPalette = lazy(() =>
   import("./desk/CommandPalette").then((m) => ({ default: m.CommandPalette })),
 )
 import type {
+  PollData,
   QueryResult,
   SpaceDetailResponse,
   SpaceDocRecord,
@@ -224,6 +227,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
   const [directAddOpen, setDirectAddOpen] = useState(false)
   const [directAddValues, setDirectAddValues] = useState<Record<string, unknown>>({})
   const [directAddBusy, setDirectAddBusy] = useState(false)
+  const [pollsById, setPollsById] = useState<Record<string, PollData>>({})
 
   const spaceDetailRef = useRef<SpaceDetailResponse | null>(spaceDetail)
 
@@ -330,6 +334,45 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
       })
     return () => controller.abort()
   }, [spaceId, cardId, applyLoadedSpace])
+
+  useEffect(() => {
+    if (!spaceId || !cardId) return
+    const controller = new AbortController()
+    void listSpacePolls(spaceId, null, { signal: controller.signal })
+      .then((polls) => {
+        if (controller.signal.aborted || polls.length === 0) return
+        setPollsById((prev) => {
+          const next = { ...prev }
+          for (const poll of polls) next[poll.id] = poll
+          return next
+        })
+      })
+      .catch(() => {
+        // Non-fatal
+      })
+    return () => controller.abort()
+  }, [spaceId, cardId])
+
+  useSpaceEventStream({
+    spaceId: spaceId || null,
+    enabled: Boolean(spaceId && cardId),
+    onDelta: (frame) => {
+      if (
+        frame.event === "STATE_DELTA" ||
+        frame.event === "INTERRUPT" ||
+        frame.event === "PERMISSION_UPDATED"
+      ) {
+        void loadPopoutSpace({ quiet: true })
+      }
+    },
+    onAccessRevoked: (payload) => {
+      const msg =
+        typeof payload.message === "string" && payload.message
+          ? payload.message
+          : "Your access to this Space was updated."
+      setError(msg)
+    },
+  })
 
   useEffect(() => {
     if (!card || !spaceDetail) return
@@ -544,6 +587,22 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
     }
     return { status: res.status, message: res.message }
   }
+
+  const handleRunQuery = useCallback(
+    async (queryId: string): Promise<QueryResult> => {
+      const result = await runQuery(spaceId, queryId)
+      setSpaceDetail((prev) =>
+        prev
+          ? {
+              ...prev,
+              queries: { ...prev.queries, [queryId]: result },
+            }
+          : prev,
+      )
+      return result
+    },
+    [spaceId],
+  )
 
   async function handleDeleteRecord(entityId: string, recordId: string) {
     const res = await deleteRecord(spaceId, entityId, recordId)
@@ -1004,10 +1063,13 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                         key={block.id}
                         block={block}
                         cardId={card.id}
+                        spaceId={spaceId}
+                        readOnly={currentRole === "viewer"}
                         document={activeDocument}
                         access={access}
                         recordsByEntity={spaceDetail.recordsByEntity}
                         queries={spaceDetail.queries}
+                        pollsById={pollsById}
                         reactions={spaceDetail.reactionsByCard[card.id]}
                         selectedRecord={selectedRecord}
                         onSelectRecord={setSelectedRecord}
@@ -1020,6 +1082,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                         onNavigateCard={handleNavigateCard}
                         onExportCsv={handleExportCsv}
                         onRunAiTask={handleRunAiTask}
+                        onRunQuery={handleRunQuery}
                         onToggleReaction={handleToggleReaction}
                         onRecordCreated={() => {
                           if (activeView.id !== card.defaultViewId) {

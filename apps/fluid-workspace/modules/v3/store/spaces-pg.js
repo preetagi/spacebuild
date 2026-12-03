@@ -446,15 +446,88 @@ export function createPostgresSpacesCore(ctx) {
   async function archiveSpace(rawActor, spaceId) {
     const actor = normalizeActor(rawActor);
     const spaceRow = await loadSpaceWithRole(actor, spaceId);
-    if (spaceRow.member_role !== 'owner') throw new V3StoreError(403, 'FORBIDDEN', 'Only the Space owner can archive a Space.');
+    if (!SHAPER_ROLES.has(spaceRow.member_role)) throw new V3StoreError(403, 'FORBIDDEN', 'Only Space owners or editors can archive a Space.');
     const now = new Date().toISOString();
     await pool.query(`UPDATE public.spaces SET archived_at = now(), updated_at = now() WHERE id = $1`, [spaceId]);
     return { spaceId, archivedAt: now };
+  }
+
+  async function updateSpace(rawActor, spaceId, patch = {}) {
+    const actor = normalizeActor(rawActor);
+    const spaceRow = await loadSpaceWithRole(actor, spaceId);
+    if (!SHAPER_ROLES.has(spaceRow.member_role)) {
+      throw new V3StoreError(403, 'FORBIDDEN', 'Only owners or editors can update this Space.');
+    }
+    const baseRev = await loadRevisionDoc(spaceRow.draft_revision_id || spaceRow.published_revision_id);
+    const nextDoc = clone(baseRev?.document_json || {});
+    if (patch.name !== undefined) {
+      const nextName = String(patch.name || '').trim().slice(0, 120);
+      if (!nextName) {
+        throw new V3StoreError(400, 'INVALID_SPACE_NAME', 'Space name cannot be empty.');
+      }
+      nextDoc.name = nextName;
+    }
+    if (patch.icon !== undefined && patch.icon !== null) {
+      nextDoc.icon = String(patch.icon).trim() || nextDoc.icon;
+    }
+    if (patch.theme !== undefined && patch.theme !== null) {
+      nextDoc.theme = patch.theme;
+    }
+    await updateSpaceDocumentDirect(actor, spaceId, nextDoc, {
+      summary: patch.name !== undefined ? `Renamed Space to ${nextDoc.name}` : 'Updated Space',
+    });
+    return getSpace(actor, spaceId);
+  }
+
+  async function renameCard(rawActor, spaceId, cardId, titleOrPatch) {
+    const actor = normalizeActor(rawActor);
+    const spaceRow = await loadSpaceWithRole(actor, spaceId);
+    if (!SHAPER_ROLES.has(spaceRow.member_role)) {
+      throw new V3StoreError(403, 'FORBIDDEN', 'Only owners or editors can rename Cards.');
+    }
+    const rawTitle = typeof titleOrPatch === 'string' ? titleOrPatch : titleOrPatch?.title;
+    const nextTitle = String(rawTitle || '').trim().slice(0, 120);
+    if (!nextTitle) {
+      throw new V3StoreError(400, 'INVALID_CARD_TITLE', 'Card title cannot be empty.');
+    }
+    const baseRev = await loadRevisionDoc(spaceRow.draft_revision_id || spaceRow.published_revision_id);
+    const nextDoc = clone(baseRev?.document_json || {});
+    const card = (nextDoc.cards || []).find((c) => c.id === cardId);
+    if (!card) {
+      throw new V3StoreError(404, 'CARD_NOT_FOUND', 'Card not found.');
+    }
+    if (spaceRow.member_role !== 'owner' && getCardAccess(card, spaceRow.member_role) !== 'shape') {
+      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have shape access to rename this Card.');
+    }
+    card.title = nextTitle;
+    await updateSpaceDocumentDirect(actor, spaceId, nextDoc, { summary: `Renamed Card to ${nextTitle}` });
+    return { spaceId, cardId, title: nextTitle };
+  }
+
+  async function deleteCard(rawActor, spaceId, cardId) {
+    const actor = normalizeActor(rawActor);
+    const spaceRow = await loadSpaceWithRole(actor, spaceId);
+    if (!SHAPER_ROLES.has(spaceRow.member_role)) {
+      throw new V3StoreError(403, 'FORBIDDEN', 'Only owners or editors can delete Cards.');
+    }
+    const baseRev = await loadRevisionDoc(spaceRow.draft_revision_id || spaceRow.published_revision_id);
+    const nextDoc = clone(baseRev?.document_json || {});
+    const card = (nextDoc.cards || []).find((c) => c.id === cardId);
+    if (!card) {
+      throw new V3StoreError(404, 'CARD_NOT_FOUND', 'Card not found.');
+    }
+    if (spaceRow.member_role !== 'owner' && getCardAccess(card, spaceRow.member_role) !== 'shape') {
+      throw new V3StoreError(403, 'FORBIDDEN', 'You do not have shape access to delete this Card.');
+    }
+    nextDoc.cards = (nextDoc.cards || []).filter((c) => c.id !== cardId);
+    await updateSpaceDocumentDirect(actor, spaceId, nextDoc, { summary: `Deleted Card ${card.title || cardId}` });
+    return { spaceId, cardId, deleted: true };
   }
 
   return {
     listSpaces, createSpace, getSpace, getSpaceDetail, updateDeskState,
     createManualCard, updateCardPermissions, saveDraft, updateSpaceDocumentDirect,
     discardDraft, publishDraft, publishSpace: publishDraft, listRevisions, rollbackSpace, archiveSpace,
+    updateSpace, renameCard, deleteCard,
   };
 }

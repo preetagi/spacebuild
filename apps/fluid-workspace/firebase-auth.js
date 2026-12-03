@@ -1,7 +1,7 @@
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import firebaseConfig from '../../firebase-applet-config.json' with { type: 'json' };
-import { isCloudSqlConfigured } from '../../dist/db/index.js';
+import { getCloudSqlPool, isCloudSqlConfigured } from '../../dist/db/index.js';
 import { getOrCreateUser } from '../../dist/db/users.js';
 
 const unauthorized = () => Object.assign(new Error('Sign in to continue.'), { status: 401 });
@@ -14,10 +14,12 @@ function getFirebaseAdminAuth(projectId) {
 }
 
 export class FirebaseWorkspaceAuth {
-  constructor({ env = process.env, verifyIdTokenImpl = null } = {}) {
+  constructor({ env = process.env, verifyIdTokenImpl = null, pool = null, getOrCreateUserImpl = null } = {}) {
     this.projectId = String(firebaseConfig?.projectId || '').trim();
     this.configured = Boolean(this.projectId && env.FLUID_DISABLE_FIREBASE_AUTH !== '1');
     this.verifyIdTokenImpl = verifyIdTokenImpl;
+    this.pool = pool;
+    this.getOrCreateUserImpl = getOrCreateUserImpl;
     this.adminAuth = this.configured && !verifyIdTokenImpl ? getFirebaseAdminAuth(this.projectId) : null;
     this.lastSyncedByUid = new Map();
     this.env = env;
@@ -34,19 +36,50 @@ export class FirebaseWorkspaceAuth {
   }
 
   async syncUserToCloudSql(decoded) {
-    if (!isCloudSqlConfigured(this.env)) return;
+    if (!this.pool && !isCloudSqlConfigured(this.env)) return;
     const now = Date.now();
-    const lastSync = this.lastSyncedByUid.get(decoded.uid) || 0;
-    if (now - lastSync < USER_SYNC_TTL_MS) return;
+    const lastSync = this.lastSyncedByUid.get(decoded.uid);
+    const isEmailVerified = Boolean(decoded.email && decoded.email_verified === true);
+    if (
+      lastSync &&
+      now - lastSync.ts < USER_SYNC_TTL_MS &&
+      (!isEmailVerified || lastSync.emailVerified)
+    ) {
+      return;
+    }
 
     try {
-      await getOrCreateUser({
+      const syncFn = this.getOrCreateUserImpl || getOrCreateUser;
+      const syncedUser = await syncFn({
         uid: decoded.uid,
         email: typeof decoded.email === 'string' ? decoded.email : null,
         displayName: typeof decoded.name === 'string' ? decoded.name : null,
         photoUrl: typeof decoded.picture === 'string' ? decoded.picture : null,
       });
-      this.lastSyncedByUid.set(decoded.uid, now);
+
+      // Security guardrail: only auto-claim pending email invites when email_verified === true
+      // to prevent pre-registration account hijacking.
+      if (isEmailVerified && syncedUser?.actorUuid) {
+        const pool = this.pool || getCloudSqlPool(this.env);
+        if (pool) {
+          const emailLower = String(decoded.email).trim().toLowerCase();
+          await pool.query(
+            `WITH claimed AS (
+               UPDATE public.space_pending_invites
+               SET claimed_at = now()
+               WHERE email_lower = $1 AND claimed_at IS NULL
+               RETURNING space_id, role, invited_by
+             )
+             INSERT INTO public.space_members (space_id, user_id, role, invited_by, joined_at)
+             SELECT space_id, $2::uuid, role, invited_by, now()
+             FROM claimed
+             ON CONFLICT (space_id, user_id) DO NOTHING`,
+            [emailLower, syncedUser.actorUuid]
+          );
+        }
+      }
+
+      this.lastSyncedByUid.set(decoded.uid, { ts: now, emailVerified: isEmailVerified });
       if (this.lastSyncedByUid.size > 2048) {
         this.lastSyncedByUid.delete(this.lastSyncedByUid.keys().next().value);
       }

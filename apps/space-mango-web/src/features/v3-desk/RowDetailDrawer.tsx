@@ -23,6 +23,7 @@ import type { SpaceRecord } from "./desk/ui-types"
 import { RelationPicker } from "./blocks/shared/RelationPicker"
 import { AttachmentPanel } from "./blocks/shared/AttachmentPanel"
 import { RecordActivityPanel } from "./blocks/shared/RecordActivityPanel"
+import { compressImageFileToDataUrl } from "./blocks/shared/FieldInputs"
 
 export type SpaceFieldTypeV4 =
   | "string"
@@ -1040,20 +1041,53 @@ function RowDetailEditorBody({
                   />
                 ) : field.type === "image" ? (
                   <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                    <input
-                      id={inputId}
-                      type="url"
-                      className="v3-input"
-                      readOnly={readOnly}
-                      disabled={busy}
-                      placeholder={field.placeholder || "https://… or data:image/…"}
-                      value={String(value ?? "")}
-                      onChange={(e) => {
-                        const nextUrl = e.target.value
-                        setFailedImages((prev) => ({ ...prev, [fid]: false }))
-                        setValues((prev) => ({ ...prev, [fid]: nextUrl }))
-                      }}
-                    />
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <input
+                        id={inputId}
+                        type="url"
+                        className="v3-input"
+                        readOnly={readOnly}
+                        disabled={busy}
+                        placeholder={field.placeholder || "https://… or data:image/…"}
+                        value={String(value ?? "")}
+                        onChange={(e) => {
+                          const nextUrl = e.target.value
+                          setFailedImages((prev) => ({ ...prev, [fid]: false }))
+                          setValues((prev) => ({ ...prev, [fid]: nextUrl }))
+                        }}
+                      />
+                      {!readOnly && (
+                        <label
+                          className="v3-btn v3-btn--soft"
+                          style={{ cursor: busy ? "not-allowed" : "pointer", whiteSpace: "nowrap" }}
+                        >
+                          <span>Choose image</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={busy}
+                            aria-label={`Choose image file for ${field.label}`}
+                            style={{ display: "none" }}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0]
+                              e.currentTarget.value = ""
+                              if (!file) return
+                              setErrorMsg("")
+                              void compressImageFileToDataUrl(file)
+                                .then((dataUrl) => {
+                                  setFailedImages((prev) => ({ ...prev, [fid]: false }))
+                                  setValues((prev) => ({ ...prev, [fid]: dataUrl }))
+                                })
+                                .catch((err) => {
+                                  setErrorMsg(
+                                    err instanceof Error ? err.message : "Could not process selected image.",
+                                  )
+                                })
+                            }}
+                          />
+                        </label>
+                      )}
+                    </div>
                     {isSafeImageUrl(String(value ?? "")) ? (
                       failedImages[fid] ? (
                         <div

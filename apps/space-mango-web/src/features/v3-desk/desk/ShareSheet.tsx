@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { Check, Copy, Inbox, Link2, Share2, Sparkles, Trash2, Users, X } from "lucide-react"
+import { track } from "@/lib/track"
 import type {
   CardAccess as CardAccessLevel,
   SpaceCardDefinition as CardSpec,
@@ -97,8 +98,28 @@ export function ShareSheet({
   onMakeItYours,
 }: ShareSheetProps) {
   const [localIncludeSampleData, setLocalIncludeSampleData] = useState(false)
+  const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null)
   const includeSampleData = shareIncludeSampleData ?? localIncludeSampleData
   const cardAccessRoles = ["editor", "member", "viewer"] as const
+
+  async function handleCopyInviteLink(inviteId: string, inviteUrl: string) {
+    const fullUrl =
+      inviteUrl.startsWith("/") && typeof window !== "undefined"
+        ? new URL(inviteUrl, window.location.origin).toString()
+        : inviteUrl
+    try {
+      await navigator.clipboard?.writeText(fullUrl)
+    } catch {
+      // Clipboard may be unavailable in non-secure contexts
+    }
+    setCopiedInviteId(inviteId)
+    if (spaceDetail) {
+      track("share_link_created", { spaceId: spaceDetail.space.id, source: "pending_invite" })
+    }
+    window.setTimeout(() => {
+      setCopiedInviteId((prev) => (prev === inviteId ? null : prev))
+    }, 2000)
+  }
 
   return (
     <div className="v3-corner-anchor v3-corner-anchor--right">
@@ -237,47 +258,81 @@ export function ShareSheet({
                 <span>People in this Space ({spaceDetail.members.length})</span>
               </h2>
               <ul className="v3-member-list">
-                {spaceDetail.members.map((member) => (
-                  <li key={member.userId} className="v3-member-row">
-                    <div className="v3-member-meta">
-                      <span className="v3-member-name">{member.name}</span>
-                      {member.email && <span className="v3-member-email">{member.email}</span>}
-                    </div>
-                    <div className="v3-member-controls">
-                      {currentRole === "owner" && member.role !== "owner" ? (
-                        <>
-                          <select
-                            aria-label={`Role for ${member.name}`}
-                            className="v3-select v3-select--compact"
-                            disabled={memberBusyId === member.userId}
-                            value={member.role}
-                            onChange={(e) =>
-                              void onChangeMemberRole(
-                                member.userId,
-                                e.target.value as "editor" | "member" | "viewer",
-                              )
-                            }
-                          >
-                            <option value="editor">Co-editor</option>
-                            <option value="member">Team member</option>
-                            <option value="viewer">Viewer</option>
-                          </select>
+                {spaceDetail.members.map((rawMember) => {
+                  const member = rawMember as typeof rawMember & {
+                    pending?: boolean
+                    inviteUrl?: string
+                  }
+                  return (
+                    <li key={member.userId} className="v3-member-row">
+                      <div className="v3-member-meta">
+                        <span className="v3-member-name">
+                          {member.name}
+                          {member.pending && (
+                            <span className="v3-role-chip" style={{ marginLeft: "6px" }}>
+                              Pending
+                            </span>
+                          )}
+                        </span>
+                        {member.email && <span className="v3-member-email">{member.email}</span>}
+                      </div>
+                      <div className="v3-member-controls">
+                        {member.pending && member.inviteUrl && (
                           <button
                             type="button"
-                            className="v3-icon-btn"
-                            aria-label={`Remove ${member.name}`}
-                            disabled={memberBusyId === member.userId}
-                            onClick={() => void onRemoveMember(member.userId)}
+                            className="v3-btn v3-btn--ghost-xs"
+                            onClick={() =>
+                              void handleCopyInviteLink(member.userId, member.inviteUrl!)
+                            }
                           >
-                            <Trash2 size={13} aria-hidden="true" />
+                            {copiedInviteId === member.userId ? (
+                              <>
+                                <Check size={12} aria-hidden="true" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={12} aria-hidden="true" />
+                                <span>Copy invite link</span>
+                              </>
+                            )}
                           </button>
-                        </>
-                      ) : (
-                        <span className="v3-role-chip">{roleLabel(member.role)}</span>
-                      )}
-                    </div>
-                  </li>
-                ))}
+                        )}
+                        {currentRole === "owner" && member.role !== "owner" ? (
+                          <>
+                            <select
+                              aria-label={`Role for ${member.name}`}
+                              className="v3-select v3-select--compact"
+                              disabled={memberBusyId === member.userId}
+                              value={member.role}
+                              onChange={(e) =>
+                                void onChangeMemberRole(
+                                  member.userId,
+                                  e.target.value as "editor" | "member" | "viewer",
+                                )
+                              }
+                            >
+                              <option value="editor">Co-editor</option>
+                              <option value="member">Team member</option>
+                              <option value="viewer">Viewer</option>
+                            </select>
+                            <button
+                              type="button"
+                              className="v3-icon-btn"
+                              aria-label={`Remove ${member.name}`}
+                              disabled={memberBusyId === member.userId}
+                              onClick={() => void onRemoveMember(member.userId)}
+                            >
+                              <Trash2 size={13} aria-hidden="true" />
+                            </button>
+                          </>
+                        ) : (
+                          <span className="v3-role-chip">{roleLabel(member.role)}</span>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
               </ul>
 
               {currentRole === "owner" && (

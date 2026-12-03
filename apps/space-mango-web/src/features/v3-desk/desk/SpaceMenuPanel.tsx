@@ -1,9 +1,10 @@
-import { useState } from "react"
-import { Brain, ChevronDown, Code2, Eye, EyeOff, History, Plug, Plus, RotateCcw, X } from "lucide-react"
+import { useState, type FormEvent } from "react"
+import { Archive, Brain, ChevronDown, Code2, Eye, EyeOff, History, Pencil, Plug, Plus, RotateCcw, Upload, X } from "lucide-react"
 import type { SpaceThemeId } from "@space-mango/spec"
 import { canShapeRole, resolveAppIconSrc, roleLabel } from "./desk-helpers"
 import { PythonFeatureDrawer } from "./PythonFeatureDrawer"
 import type { SpaceMenuProps } from "./SpaceMenu"
+import { spaceActionBridge } from "./useSpaceActions"
 
 const THEME_SWATCHES: Array<{ id: SpaceThemeId; label: string; color: string }> = [
   { id: "cream", label: "Cream", color: "#faf7f2" },
@@ -53,7 +54,70 @@ export default function SpaceMenuPanel({
   const [historyExpanded, setHistoryExpanded] = useState(false)
   const [toolsExpanded, setToolsExpanded] = useState(false)
   const [pythonStudioOpen, setPythonStudioOpen] = useState(false)
+  const [renameSpaceOpen, setRenameSpaceOpen] = useState(false)
+  const [renameSpaceValue, setRenameSpaceValue] = useState("")
+  const [renameSpaceBusy, setRenameSpaceBusy] = useState(false)
+  const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false)
+  const [archiveBusy, setArchiveBusy] = useState(false)
+  const [csvImportOpen, setCsvImportOpen] = useState(false)
+  const [csvEntityId, setCsvEntityId] = useState("")
+  const [csvBusy, setCsvBusy] = useState(false)
+  const [csvStatus, setCsvStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
+  const activeEntities = Object.entries(
+    (spaceDetail?.draftDocument ?? spaceDetail?.document)?.entities ?? {},
+  )
+  const resolvedCsvEntityId =
+    csvEntityId && activeEntities.some(([eid]) => eid === csvEntityId)
+      ? csvEntityId
+      : (activeEntities[0]?.[0] ?? "")
+
+  async function handleRenameSpaceSubmit(e: FormEvent) {
+    e.preventDefault()
+    const trimmed = renameSpaceValue.trim()
+    if (!trimmed || renameSpaceBusy || !spaceActionBridge.renameSpace) return
+    setRenameSpaceBusy(true)
+    try {
+      await spaceActionBridge.renameSpace(trimmed)
+      setRenameSpaceOpen(false)
+    } finally {
+      setRenameSpaceBusy(false)
+    }
+  }
+
+  async function handleConfirmArchive() {
+    if (archiveBusy || !spaceActionBridge.archiveSpace) return
+    setArchiveBusy(true)
+    try {
+      await spaceActionBridge.archiveSpace()
+      setArchiveConfirmOpen(false)
+    } finally {
+      setArchiveBusy(false)
+    }
+  }
+
+  async function handleCsvFileSelected(file: File | null) {
+    if (!file || !resolvedCsvEntityId || !spaceActionBridge.importCsv) return
+    setCsvBusy(true)
+    setCsvStatus(null)
+    try {
+      const text = await file.text()
+      const res = await spaceActionBridge.importCsv(resolvedCsvEntityId, text)
+      setCsvStatus({
+        kind: "ok",
+        text: res.capped
+          ? `Imported ${res.importedCount} rows (capped at 500).`
+          : `Imported ${res.importedCount} row${res.importedCount === 1 ? "" : "s"}.`,
+      })
+    } catch (err) {
+      setCsvStatus({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Could not import CSV.",
+      })
+    } finally {
+      setCsvBusy(false)
+    }
+  }
   const filteredSpaces = searchQuery.trim()
     ? spaces.filter((sp) => sp.name.toLowerCase().includes(searchQuery.trim().toLowerCase()))
     : spaces
@@ -261,6 +325,146 @@ export default function SpaceMenuPanel({
                 </button>
               </div>
             </div>
+
+            {spaceDetail && canShapeRole(currentRole) && !isShareView && (
+              <div className="v3-settings-block">
+                <h2 className="v3-popover-heading">Space Actions</h2>
+                {!renameSpaceOpen ? (
+                  <button
+                    type="button"
+                    className="v3-nested-collapse-btn"
+                    onClick={() => {
+                      setRenameSpaceValue(spaceDetail.space.name)
+                      setRenameSpaceOpen(true)
+                    }}
+                  >
+                    <Pencil size={14} aria-hidden="true" />
+                    <span>Rename Space</span>
+                  </button>
+                ) : (
+                  <form className="v3-new-space-form" onSubmit={(e) => void handleRenameSpaceSubmit(e)}>
+                    <label className="v3-sr-only" htmlFor="v3-rename-space-input">
+                      Space name
+                    </label>
+                    <input
+                      id="v3-rename-space-input"
+                      type="text"
+                      className="v3-input"
+                      value={renameSpaceValue}
+                      onChange={(e) => setRenameSpaceValue(e.target.value)}
+                      disabled={renameSpaceBusy}
+                      maxLength={120}
+                    />
+                    <button
+                      type="submit"
+                      className="v3-btn v3-btn--primary"
+                      disabled={renameSpaceBusy || !renameSpaceValue.trim()}
+                    >
+                      {renameSpaceBusy ? "Saving…" : "Save"}
+                    </button>
+                    <button
+                      type="button"
+                      className="v3-btn v3-btn--ghost-xs"
+                      onClick={() => setRenameSpaceOpen(false)}
+                      disabled={renameSpaceBusy}
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                )}
+
+                {activeEntities.length > 0 && (
+                  <div style={{ marginTop: "6px" }}>
+                    <button
+                      type="button"
+                      className="v3-nested-collapse-btn"
+                      aria-expanded={csvImportOpen}
+                      onClick={() => {
+                        setCsvImportOpen((prev) => !prev)
+                        setCsvStatus(null)
+                      }}
+                    >
+                      <Upload size={14} aria-hidden="true" />
+                      <span>Import CSV</span>
+                    </button>
+                    {csvImportOpen && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "6px" }}>
+                        {activeEntities.length > 1 && (
+                          <select
+                            className="v3-input"
+                            aria-label="Target entity for CSV import"
+                            value={resolvedCsvEntityId}
+                            onChange={(e) => setCsvEntityId(e.target.value)}
+                            disabled={csvBusy}
+                          >
+                            {activeEntities.map(([eid, espec]) => (
+                              <option key={eid} value={eid}>
+                                {espec.label || eid}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <input
+                          type="file"
+                          accept=".csv,text/csv"
+                          aria-label="Choose CSV file to import"
+                          disabled={csvBusy}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0] ?? null
+                            void handleCsvFileSelected(file)
+                            e.currentTarget.value = ""
+                          }}
+                        />
+                        {csvStatus && (
+                          <span
+                            role={csvStatus.kind === "error" ? "alert" : "status"}
+                            style={{
+                              fontSize: "0.78rem",
+                              color: csvStatus.kind === "error" ? "var(--v3-danger, #B42318)" : "inherit",
+                            }}
+                          >
+                            {csvStatus.text}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div style={{ marginTop: "6px" }}>
+                  {!archiveConfirmOpen ? (
+                    <button
+                      type="button"
+                      className="v3-nested-collapse-btn"
+                      onClick={() => setArchiveConfirmOpen(true)}
+                    >
+                      <Archive size={14} aria-hidden="true" />
+                      <span>Archive Space…</span>
+                    </button>
+                  ) : (
+                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px", marginTop: "4px" }}>
+                      <span style={{ fontSize: "0.78rem" }}>Archive "{spaceDetail.space.name}"?</span>
+                      <button
+                        type="button"
+                        className="v3-btn v3-btn--primary"
+                        disabled={archiveBusy}
+                        onClick={() => void handleConfirmArchive()}
+                      >
+                        {archiveBusy ? "Archiving…" : "Confirm archive"}
+                      </button>
+                      <button
+                        type="button"
+                        className="v3-btn v3-btn--ghost-xs"
+                        disabled={archiveBusy}
+                        onClick={() => setArchiveConfirmOpen(false)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {spaceDetail && canShapeRole(currentRole) && !isShareView && (
               <div className="v3-settings-block">

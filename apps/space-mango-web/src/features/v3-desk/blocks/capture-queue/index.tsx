@@ -1,9 +1,65 @@
 import { useMemo, useState, type FormEvent } from "react"
 import { CheckCircle2, Clock, Inbox, Plus, Tag, UserCheck } from "lucide-react"
-import type { SpaceBlockFor } from "@space-mango/spec"
+import type { SpaceBlockFor, SpaceEntityDefinition } from "@space-mango/spec"
 import type { BlockComponentProps } from "../shared/types"
 import { applyViewFilter, canWriteAccess, pickPrimaryLabelField } from "../shared/formatters"
 import type { SpaceRecord } from "../../desk/ui-types"
+
+export type CaptureQueueTriageOption = {
+  value: string
+  label: string
+  isClassify?: boolean
+  isResolve?: boolean
+}
+
+/**
+ * Resolves unclassified status and triage action options dynamically from the bound entity schema (`options`).
+ */
+export function resolveCaptureQueueStatuses(
+  entity: SpaceEntityDefinition | undefined,
+  statusFieldId: string,
+  props: {
+    unclassifiedStatus?: string
+    deferredStatus?: string
+    resolvedStatus?: string
+  },
+): { unclassifiedValue: string; triageOptions: CaptureQueueTriageOption[] } {
+  const statusField = entity?.fields?.[statusFieldId]
+  const schemaOptions = Array.isArray(statusField?.options)
+    ? statusField.options.map((o) => String(o).trim()).filter(Boolean)
+    : []
+
+  const unclassifiedValue = props.unclassifiedStatus ?? schemaOptions[0] ?? "Inbox"
+
+  if (schemaOptions.length > 0) {
+    const filtered = schemaOptions.filter(
+      (opt) => opt.toLowerCase() !== unclassifiedValue.toLowerCase(),
+    )
+    if (filtered.length > 0) {
+      return {
+        unclassifiedValue,
+        triageOptions: filtered.map((opt, idx) => ({
+          value: opt,
+          label: opt,
+          isClassify: idx === 0,
+          isResolve: idx === filtered.length - 1,
+        })),
+      }
+    }
+  }
+
+  const deferredStatus = props.deferredStatus ?? "Deferred"
+  const resolvedStatus = props.resolvedStatus ?? "Resolved"
+  return {
+    unclassifiedValue,
+    triageOptions: [
+      { value: "Triaged", label: "Classify", isClassify: true },
+      { value: "Assigned", label: "Assign" },
+      { value: deferredStatus, label: "Defer" },
+      { value: resolvedStatus, label: "Resolve", isResolve: true },
+    ],
+  }
+}
 
 export default function CaptureQueueBlock({
   block,
@@ -19,9 +75,11 @@ export default function CaptureQueueBlock({
   const entity = document.entities[block.props.entityId]
   const writable = canWriteAccess(access, effectiveReadOnly)
   const statusFieldId = block.props.statusFieldId
-  const unclassifiedValue = block.props.unclassifiedStatus ?? "Inbox"
-  const deferredStatus = block.props.deferredStatus ?? "Deferred"
-  const resolvedStatus = block.props.resolvedStatus ?? "Resolved"
+  const { unclassifiedValue, triageOptions } = resolveCaptureQueueStatuses(
+    entity,
+    statusFieldId,
+    block.props,
+  )
   const titleFieldId = pickPrimaryLabelField(entity, [block.props.titleFieldId])
   const categoryFieldId = block.props.categoryFieldId
 
@@ -77,10 +135,16 @@ export default function CaptureQueueBlock({
     setBusyId(rec.id)
     setErrorMsg("")
     try {
-      await onUpdateRecord(block.props.entityId, rec.id, {
-        [statusFieldId]: nextStatus,
-        ...extra,
-      })
+      const version = rec.recordVersion ?? (rec as { version?: number }).version
+      await onUpdateRecord(
+        block.props.entityId,
+        rec.id,
+        {
+          [statusFieldId]: nextStatus,
+          ...extra,
+        },
+        version,
+      )
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not update item (check for concurrent edits).")
     } finally {
@@ -167,48 +231,35 @@ export default function CaptureQueueBlock({
                 </button>
                 {writable && (
                   <div className="flex flex-wrap items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      className="inline-flex items-center gap-1 rounded-md border border-stone-200 px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100"
-                      onClick={() =>
-                        void applyTriage(
-                          rec,
-                          "Triaged",
-                          categoryFieldId ? { [categoryFieldId]: "Classified" } : {},
-                        )
-                      }
-                    >
-                      <Tag size={11} aria-hidden="true" />
-                      Classify
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      className="inline-flex items-center gap-1 rounded-md border border-stone-200 px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100"
-                      onClick={() => void applyTriage(rec, "Assigned")}
-                    >
-                      <UserCheck size={11} aria-hidden="true" />
-                      Assign
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      className="inline-flex items-center gap-1 rounded-md border border-stone-200 px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100"
-                      onClick={() => void applyTriage(rec, deferredStatus)}
-                    >
-                      <Clock size={11} aria-hidden="true" />
-                      Defer
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
-                      onClick={() => void applyTriage(rec, resolvedStatus)}
-                    >
-                      <CheckCircle2 size={11} aria-hidden="true" />
-                      Resolve
-                    </button>
+                    {triageOptions.map((opt) => {
+                      const extra =
+                        opt.isClassify && categoryFieldId
+                          ? { [categoryFieldId]: "Classified" }
+                          : {}
+                      const Icon = opt.isResolve
+                        ? CheckCircle2
+                        : opt.isClassify
+                          ? Tag
+                          : opt.label.toLowerCase().includes("defer")
+                            ? Clock
+                            : UserCheck
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          disabled={isBusy}
+                          className={
+                            opt.isResolve
+                              ? "inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                              : "inline-flex items-center gap-1 rounded-md border border-stone-200 px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100"
+                          }
+                          onClick={() => void applyTriage(rec, opt.value, extra)}
+                        >
+                          <Icon size={11} aria-hidden="true" />
+                          {opt.label}
+                        </button>
+                      )
+                    })}
                   </div>
                 )}
               </li>

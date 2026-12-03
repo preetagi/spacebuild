@@ -90,7 +90,13 @@ const publicShareMatch = () => {
   return new URLSearchParams(window.location.search).get("share") || ""
 }
 
-const isRecovery = () => new URL(window.location.href).searchParams.get("auth") === "recovery"
+const isRecovery = () => {
+  const params = new URL(window.location.href).searchParams
+  return (
+    params.get("auth") === "recovery" ||
+    (params.get("mode") === "resetPassword" && Boolean(params.get("oobCode")))
+  )
+}
 
 const isStandaloneApp = () =>
   typeof window !== "undefined" &&
@@ -110,6 +116,7 @@ const isMarketingHome = () => {
     params.get("view") !== "apps" &&
     params.get("settings") !== "1" &&
     params.get("auth") !== "recovery" &&
+    !(params.get("mode") === "resetPassword" && Boolean(params.get("oobCode"))) &&
     params.get("create") !== "1" &&
     params.get("login") !== "1"
   )
@@ -145,6 +152,25 @@ function clearAppLink() {
   window.history.replaceState(null, "", url.pathname + url.search + url.hash)
 }
 
+function clearSpaceMangoStorage() {
+  for (const storage of [window.localStorage, window.sessionStorage]) {
+    try {
+      const keysToRemove: string[] = []
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i)
+        if (key && key.startsWith("spacemango:")) {
+          keysToRemove.push(key)
+        }
+      }
+      for (const key of keysToRemove) {
+        storage.removeItem(key)
+      }
+    } catch {
+      // Ignore storage access errors in restricted contexts
+    }
+  }
+}
+
 function formatFirebaseAuthError(failure: unknown): string {
   const code =
     typeof failure === "object" && failure !== null && "code" in failure
@@ -171,6 +197,9 @@ function formatFirebaseAuthError(failure: unknown): string {
       return "Enter a valid email address."
     case "auth/too-many-requests":
       return "Too many attempts right now. Wait a moment and try again."
+    case "auth/expired-action-code":
+    case "auth/invalid-action-code":
+      return "This reset link has expired or already been used. Request a new one."
     default:
       return failure instanceof Error ? failure.message : "Couldn’t sign in. Try again."
   }
@@ -191,6 +220,8 @@ export function AuthGate() {
   )
   const creating = mode === "signup"
   const [busy, setBusy] = useState(false)
+  const [resendBusy, setResendBusy] = useState(false)
+  const [resendSent, setResendSent] = useState(false)
 
   useEffect(() => {
     if (isMarketingHome()) return
@@ -281,11 +312,31 @@ export function AuthGate() {
         firebaseModule: { firebaseAuth },
       } = await loadFirebaseAuthRuntime()
       await firebaseSignOut(firebaseAuth)
+      clearSpaceMangoStorage()
       clearAppLink()
       changeAccountScope()
       setUser(null)
     } catch {
       setError("Couldn’t sign out. Try again.")
+    }
+  }
+
+  async function resendVerificationEmail() {
+    if (resendBusy) return
+    setResendBusy(true)
+    try {
+      const {
+        authModule: { sendEmailVerification },
+        firebaseModule: { firebaseAuth },
+      } = await loadFirebaseAuthRuntime()
+      if (firebaseAuth.currentUser) {
+        await sendEmailVerification(firebaseAuth.currentUser)
+        setResendSent(true)
+      }
+    } catch {
+      // Non-blocking; user can retry
+    } finally {
+      setResendBusy(false)
     }
   }
 
@@ -326,6 +377,7 @@ export function AuthGate() {
     try {
       const {
         authModule: {
+          confirmPasswordReset,
           createUserWithEmailAndPassword,
           sendEmailVerification,
           sendPasswordResetEmail,
@@ -344,6 +396,17 @@ export function AuthGate() {
       if (mode === "reset") {
         if (password !== String(data.get("confirmPassword") || "")) {
           throw new Error("Your passwords don’t match. Enter them again.")
+        }
+        const oobCode = new URLSearchParams(window.location.search).get("oobCode")?.trim() || ""
+        if (oobCode) {
+          await confirmPasswordReset(firebaseAuth, oobCode, password)
+          const url = new URL(window.location.href)
+          url.searchParams.delete("oobCode")
+          url.searchParams.delete("mode")
+          window.history.replaceState(null, "", url.pathname + url.search + url.hash)
+          switchMode("signin")
+          setNotice("Your password has been updated. Sign in with your new password.")
+          return
         }
         if (!firebaseAuth.currentUser) {
           throw new Error("Sign in first or request a password reset email.")
@@ -392,10 +455,54 @@ export function AuthGate() {
   if (user && config && mode !== "reset") {
     return (
       <WorkspaceErrorBoundary>
+        {!user.emailVerified && (
+          <div
+            role="status"
+            style={{
+              position: "fixed",
+              bottom: "14px",
+              left: "50%",
+              transform: "translateX(-50%)",
+              zIndex: 45,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: "6px 12px",
+              borderRadius: "999px",
+              background: "rgba(255, 251, 235, 0.96)",
+              border: "1px solid rgba(217, 119, 6, 0.35)",
+              color: "#92400e",
+              fontSize: "0.78rem",
+              boxShadow: "0 4px 14px rgba(0, 0, 0, 0.08)",
+            }}
+          >
+            <button
+              type="button"
+              disabled={resendBusy}
+              onClick={() => void resendVerificationEmail()}
+              style={{
+                background: "transparent",
+                border: "none",
+                padding: 0,
+                color: "inherit",
+                fontWeight: 600,
+                cursor: resendBusy ? "default" : "pointer",
+              }}
+            >
+              {resendSent
+                ? "Verification email sent"
+                : resendBusy
+                  ? "Sending…"
+                  : "Verify your email (Resend)"}
+            </button>
+          </div>
+        )}
         <App key={`firebase:${config.projectId || "default"}:${user.uid}`} onSignOut={signOut} />
       </WorkspaceErrorBoundary>
     )
   }
+  const oobCode = new URLSearchParams(window.location.search).get("oobCode")?.trim() || ""
+  const canResetPassword = Boolean(user || oobCode)
   const shareToken = publicShareMatch()
   if (
     shareToken &&
@@ -464,7 +571,7 @@ export function AuthGate() {
                 />
               </>
             )}
-            {mode !== "forgot" && (mode !== "reset" || user) && (
+            {mode !== "forgot" && (mode !== "reset" || canResetPassword) && (
               <>
                 <label htmlFor="auth-password">
                   {mode === "reset" ? "New password" : "Password"}
@@ -496,7 +603,7 @@ export function AuthGate() {
                 )}
               </>
             )}
-            {mode === "reset" && !user ? (
+            {mode === "reset" && !canResetPassword ? (
               <>
                 <p role="status">
                   This reset link is unavailable. Request a new link and open it in this browser.

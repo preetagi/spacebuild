@@ -19,6 +19,7 @@ import {
   updateCardPermissions,
   updateRecord,
   voteSpacePoll,
+  V3ApiError,
   type RequestOptions,
 } from "../api"
 import type { DeskAction, DeskUIState } from "./useDeskState"
@@ -103,7 +104,33 @@ export function useRecordActions({
   const handleUpdateRecord = useCallback(
     async (entityId: string, recordId: string, values: Record<string, unknown>) => {
       if (!spaceDetail) throw new Error("No Space is open.")
-      const res = await updateRecord(spaceDetail.space.id, entityId, recordId, values, reqOpts())
+      const currentRecord = (spaceDetail.recordsByEntity[entityId] ?? []).find(
+        (item) => item.id === recordId,
+      )
+      const expectedVersion =
+        typeof currentRecord?.recordVersion === "number" ? currentRecord.recordVersion : undefined
+      let res
+      try {
+        res = await updateRecord(spaceDetail.space.id, entityId, recordId, values, {
+          ...reqOpts(),
+          ...(expectedVersion !== undefined ? { expectedVersion } : {}),
+        })
+      } catch (err) {
+        if (err instanceof V3ApiError && (err.status === 409 || err.code === "VERSION_CONFLICT")) {
+          try {
+            const refreshed = await getSpace(spaceDetail.space.id, reqOpts())
+            dispatch({ type: "UPDATE_SPACE_DETAIL", updater: () => refreshed })
+            emitRecordsUpdated(entityId)
+          } catch {
+            // Preserve calm conflict notice even if refresh fails
+          }
+          setField(
+            "bannerNotice",
+            "A teammate updated this record first — refreshed with the latest version.",
+          )
+        }
+        throw err
+      }
       let updatedRecord: SpaceRecord | undefined
       if ((res.status === "saved" || res.status === "committed") && res.record) {
         const updatedRec = normalizeSavedRecord(res.record)
@@ -135,7 +162,7 @@ export function useRecordActions({
       }
       return { status: res.status, message: res.message, record: updatedRecord, task: res.task }
     },
-    [broadcastDataChange, dispatch, emitRecordsUpdated, normalizeSavedRecord, refreshInbox, reqOpts, spaceDetail],
+    [broadcastDataChange, dispatch, emitRecordsUpdated, normalizeSavedRecord, refreshInbox, reqOpts, setField, spaceDetail],
   )
 
   const handleDeleteRecord = useCallback(

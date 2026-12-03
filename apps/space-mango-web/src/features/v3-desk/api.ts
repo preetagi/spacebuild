@@ -314,12 +314,17 @@ export async function updateRecord(
   entityId: string,
   recordId: string,
   values: Record<string, unknown>,
-  options: RequestOptions = {},
+  options: RequestOptions & { expectedVersion?: number | null } = {},
 ): Promise<RecordMutationResult> {
+  const { expectedVersion, ...requestOptions } = options
+  const body: Record<string, unknown> = { values }
+  if (typeof expectedVersion === "number" && Number.isFinite(expectedVersion)) {
+    body.expectedVersion = expectedVersion
+  }
   return requestV3<RecordMutationResult>(
     `/spaces/${encodeURIComponent(spaceId)}/entities/${encodeURIComponent(entityId)}/records/${encodeURIComponent(recordId)}`,
-    { method: "PATCH", body: { values } },
-    options,
+    { method: "PATCH", body },
+    requestOptions,
   )
 }
 

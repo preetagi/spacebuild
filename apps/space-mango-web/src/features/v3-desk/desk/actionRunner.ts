@@ -20,32 +20,24 @@ export interface ExecuteDeterministicActionParams {
   ) => Promise<BlockRecordWriteResult | unknown>
   onNavigateCard: (cardId: string, viewId?: string) => void
   onSyncConnectorQuery?: (queryId: string) => Promise<unknown>
+  onOpenUrl?: (url: string) => void
 }
 
 export interface ExecuteDeterministicActionResult {
   executedSteps: number
+  notice?: string
 }
 
 function resolveTargetRecord(
   entityId: string | undefined,
   currentRecord: SpaceRecord | null | undefined,
-  recordsByEntity: Record<string, SpaceRecord[]>,
   updatedRecordsByKey: Map<string, SpaceRecord>,
 ): { entityId: string; record: SpaceRecord } | null {
   if (currentRecord && (!entityId || currentRecord.entityId === entityId)) {
     const cached = updatedRecordsByKey.get(`${currentRecord.entityId}:${currentRecord.id}`)
     return { entityId: currentRecord.entityId, record: cached ?? currentRecord }
   }
-
-  const targetEntityId = entityId || currentRecord?.entityId
-  if (!targetEntityId) return null
-
-  const list = (recordsByEntity[targetEntityId] ?? []).filter((r) => !r.archived)
-  const first = list[0] ?? (recordsByEntity[targetEntityId] ?? [])[0]
-  if (!first) return null
-
-  const cached = updatedRecordsByKey.get(`${targetEntityId}:${first.id}`)
-  return { entityId: targetEntityId, record: cached ?? first }
+  return null
 }
 
 function isWriteResultWithRecord(result: unknown): result is { record: SpaceRecord } {
@@ -64,13 +56,17 @@ export async function executeDeterministicAction({
   action,
   spaceId,
   currentRecord,
-  recordsByEntity,
+  recordsByEntity: _recordsByEntity,
   onCreateRecord,
   onUpdateRecord,
   onNavigateCard,
   onSyncConnectorQuery,
+  onOpenUrl,
 }: ExecuteDeterministicActionParams): Promise<ExecuteDeterministicActionResult> {
-  const steps: SpaceActionStep[] = Array.isArray(action.steps) ? action.steps : []
+  void _recordsByEntity
+  const steps = (Array.isArray(action.steps) ? action.steps : []) as Array<
+    SpaceActionStep | { kind: "open_url"; url?: string }
+  >
   if (steps.length === 0) {
     return { executedSteps: 0 }
   }
@@ -86,11 +82,13 @@ export async function executeDeterministicAction({
         const target = resolveTargetRecord(
           step.entityId || action.entityId,
           activeRecord,
-          recordsByEntity,
           updatedRecordsByKey,
         )
         if (!target) {
-          throw new Error("No target record available for set_fields action step.")
+          return {
+            executedSteps,
+            notice: "Select a record first to run this action.",
+          }
         }
         const res = await onUpdateRecord(
           target.entityId,
@@ -117,11 +115,13 @@ export async function executeDeterministicAction({
         const target = resolveTargetRecord(
           step.entityId || action.entityId,
           activeRecord,
-          recordsByEntity,
           updatedRecordsByKey,
         )
         if (!target) {
-          throw new Error("No target record available for increment_field action step.")
+          return {
+            executedSteps,
+            notice: "Select a record first to run this action.",
+          }
         }
         const raw = target.record.values[step.fieldId]
         const numeric = typeof raw === "number" ? raw : Number(raw)
@@ -183,6 +183,26 @@ export async function executeDeterministicAction({
           if (!response.ok) {
             throw new Error(`Connector sync failed (${response.status})`)
           }
+        }
+        executedSteps += 1
+        break
+      }
+
+      case "open_url": {
+        const rawUrl = String(step.url ?? "").trim()
+        let parsed: URL
+        try {
+          parsed = new URL(rawUrl)
+        } catch {
+          throw new Error("Invalid URL for open_url action step.")
+        }
+        if (parsed.protocol !== "https:") {
+          throw new Error("Only https:// URLs are allowed for open_url action step.")
+        }
+        if (onOpenUrl) {
+          onOpenUrl(parsed.toString())
+        } else if (typeof window !== "undefined" && typeof window.open === "function") {
+          window.open(parsed.toString(), "_blank", "noopener,noreferrer")
         }
         executedSteps += 1
         break

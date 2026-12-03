@@ -1,6 +1,7 @@
-import type { FormEvent, SetStateAction } from "react"
+import { useState, type FormEvent, type SetStateAction } from "react"
 import { X } from "lucide-react"
 import type { SpaceCardDefinition as CardSpec, SpaceDocumentV3 } from "@space-mango/spec"
+import { compressImageFileToDataUrl } from "../blocks/shared/FieldInputs"
 import type { CardTransferModalState } from "./useDeskState"
 import type { SpaceDetailResponse, SpaceSummary } from "./ui-types"
 
@@ -59,6 +60,7 @@ export function DeskModals({
   onNewCardTitleChange,
   onConfirmAddCard,
 }: DeskModalsProps) {
+  const [imageFieldErrors, setImageFieldErrors] = useState<Record<string, string>>({})
   return (
     <>
       {cardTransferModal && (
@@ -372,12 +374,62 @@ export function DeskModals({
                             onDirectAddValuesChange((v) => ({ ...v, [fid]: e.target.checked }))
                           }
                         />
+                      ) : fspec.type === "image" ? (
+                        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                            <input
+                              type="url"
+                              className="v3-input"
+                              required={Boolean(fspec.required)}
+                              placeholder={fspec.placeholder || "https://… or data:image/…"}
+                              value={(directAddValues[fid] as string | undefined) ?? ""}
+                              onChange={(e) => {
+                                setImageFieldErrors((prev) => ({ ...prev, [fid]: "" }))
+                                onDirectAddValuesChange((v) => ({ ...v, [fid]: e.target.value }))
+                              }}
+                            />
+                            <label
+                              className="v3-btn v3-btn--soft"
+                              style={{ cursor: "pointer", whiteSpace: "nowrap" }}
+                            >
+                              <span>Upload</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                aria-label={`Upload image for ${fspec.label}`}
+                                style={{ display: "none" }}
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0]
+                                  e.currentTarget.value = ""
+                                  if (!file) return
+                                  setImageFieldErrors((prev) => ({ ...prev, [fid]: "" }))
+                                  void compressImageFileToDataUrl(file)
+                                    .then((dataUrl) =>
+                                      onDirectAddValuesChange((v) => ({ ...v, [fid]: dataUrl })),
+                                    )
+                                    .catch((err) =>
+                                      setImageFieldErrors((prev) => ({
+                                        ...prev,
+                                        [fid]:
+                                          err instanceof Error ? err.message : "Invalid image file.",
+                                      })),
+                                    )
+                                }}
+                              />
+                            </label>
+                          </div>
+                          {imageFieldErrors[fid] && (
+                            <span role="alert" style={{ fontSize: "0.78rem", color: "var(--v3-danger, #B42318)" }}>
+                              {imageFieldErrors[fid]}
+                            </span>
+                          )}
+                        </div>
                       ) : (
                         <input
                           type={
                             fspec.type === "email"
                               ? "email"
-                              : fspec.type === "url" || fspec.type === "image"
+                              : fspec.type === "url"
                                 ? "url"
                                 : "text"
                           }

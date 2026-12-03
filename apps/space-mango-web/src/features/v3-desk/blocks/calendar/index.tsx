@@ -15,6 +15,17 @@ import {
 import type { BlockComponentProps } from "../shared/types"
 import type { SpaceRecord } from "../../desk/ui-types"
 
+/**
+ * Slices the 7-day calendar week containing `anchorKey` (e.g. `selectedDay || todayKey`),
+ * falling back to the first week if `anchorKey` is outside the rendered month grid.
+ */
+export function sliceCalendarWeek<T extends { key: string }>(cells: T[], anchorKey: string): T[] {
+  const idx = anchorKey ? cells.findIndex((c) => c.key === anchorKey) : -1
+  if (idx < 0) return cells.slice(0, 7)
+  const weekStart = Math.floor(idx / 7) * 7
+  return cells.slice(weekStart, weekStart + 7)
+}
+
 export default function CalendarBlock({
   block,
   document,
@@ -176,7 +187,7 @@ export default function CalendarBlock({
       </div>
 
       <div className="v3-calendar-grid" role="grid" aria-label={monthLabel}>
-        {(calMode === "week" ? calendarCells.slice(0, 7) : calendarCells).map((cell) => {
+        {(calMode === "week" ? sliceCalendarWeek(calendarCells, selectedDay || todayKey) : calendarCells).map((cell) => {
           const dayItems = itemsByDay.get(cell.key) ?? []
           const isToday = cell.key === todayKey
           const isSelected = cell.key === selectedDay

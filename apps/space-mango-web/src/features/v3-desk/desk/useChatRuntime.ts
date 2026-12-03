@@ -24,6 +24,8 @@ import type {
   SpaceSummary,
 } from "./ui-types"
 
+export type NebulaThreadScope = "personal" | "space_session"
+
 export type ChatRuntimeEvent =
   | { type: "status"; caption: string }
   | { type: "message_updated"; messageId: string }
@@ -33,6 +35,7 @@ export type ChatRuntimeEvent =
 export interface ChatRuntime {
   threads: NebulaThread[]
   activeThreadId: string
+  threadScope: NebulaThreadScope
   messages: NebulaMessage[]
   draft: string
   busy: boolean
@@ -51,7 +54,10 @@ export interface ChatRuntime {
   setReplyingTo: (msg: NebulaMessage | null) => void
   setMessages: (updater: SetStateAction<NebulaMessage[]>) => void
   selectThread: (threadId: string) => Promise<void>
-  newThread: () => Promise<void>
+  setThreadScope: (scope: NebulaThreadScope) => Promise<void>
+  refreshActiveThread: () => Promise<void>
+  handleChatTurnUpdated: (payload: Record<string, unknown>) => Promise<void>
+  newThread: (scopeOverride?: NebulaThreadScope) => Promise<void>
 }
 
 export type UseChatRuntimeOptions = {
@@ -95,6 +101,7 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
 
   const [threads, setThreads] = useState<NebulaThread[]>([])
   const [activeThreadId, setActiveThreadId] = useState<string>("")
+  const [threadScope, setThreadScopeState] = useState<NebulaThreadScope>("personal")
   const [messages, setMessages] = useState<NebulaMessage[]>([])
   const [draft, setDraft] = useState("")
   const [busy, setBusy] = useState(false)
@@ -171,24 +178,45 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
     }
   }, [showNebula, actorId, reqOpts, hydratePollsFromMessages])
 
+  useEffect(() => {
+    if (!spaceDetail?.space.id && threadScope === "space_session") {
+      setThreadScopeState("personal")
+    }
+  }, [spaceDetail?.space.id, threadScope])
+
   const ensureThread = useCallback(async (): Promise<string> => {
-    if (activeThreadId) return activeThreadId
+    const activeSpaceId = spaceDetail?.space.id ?? null
+    const effectiveScope: NebulaThreadScope =
+      threadScope === "space_session" && activeSpaceId ? "space_session" : "personal"
+    if (activeThreadId) {
+      const currentThread = threads.find((t) => t.id === activeThreadId)
+      if (!currentThread || currentThread.scope === effectiveScope) {
+        return activeThreadId
+      }
+    }
     const res = await createNebulaThread(
       {
-        scope: "personal",
-        spaceId: spaceDetail?.space.id ?? null,
-        title: spaceDetail?.space.name ?? "New Chat",
+        scope: effectiveScope,
+        spaceId: activeSpaceId,
+        title:
+          effectiveScope === "space_session"
+            ? `${spaceDetail?.space.name ?? "Space"} — Shared`
+            : spaceDetail?.space.name ?? "New Chat",
       },
       reqOpts(),
     )
     setThreads((prev) => [res.thread, ...prev])
     setActiveThreadId(res.thread.id)
     return res.thread.id
-  }, [activeThreadId, spaceDetail?.space.id, spaceDetail?.space.name, reqOpts])
+  }, [activeThreadId, threads, threadScope, spaceDetail?.space.id, spaceDetail?.space.name, reqOpts])
 
   const selectThread = useCallback(
     async (threadId: string) => {
       setActiveThreadId(threadId)
+      const matched = threads.find((t) => t.id === threadId)
+      if (matched) {
+        setThreadScopeState(matched.scope === "space_session" ? "space_session" : "personal")
+      }
       try {
         const msgs = await getNebulaMessages(threadId, reqOpts())
         setMessages(msgs)
@@ -197,23 +225,177 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
         onBannerError(error instanceof Error ? error.message : "Could not load Chat messages.")
       }
     },
-    [reqOpts, hydratePollsFromMessages, onBannerError],
+    [threads, reqOpts, hydratePollsFromMessages, onBannerError],
   )
 
-  const newThread = useCallback(async () => {
+  const setThreadScope = useCallback(
+    async (nextScope: NebulaThreadScope) => {
+      const activeSpaceId = spaceDetail?.space.id ?? null
+      if (nextScope === "space_session" && !activeSpaceId) {
+        setThreadScopeState("personal")
+        return
+      }
+      setThreadScopeState(nextScope)
+      try {
+        const latestThreads = await listNebulaThreads(reqOpts())
+        setThreads(latestThreads)
+        const matching =
+          nextScope === "space_session"
+            ? latestThreads.find((t) => t.scope === "space_session" && t.spaceId === activeSpaceId)
+            : latestThreads.find(
+                (t) =>
+                  t.scope === "personal" &&
+                  (!activeSpaceId || t.spaceId === activeSpaceId),
+              ) ?? latestThreads.find((t) => t.scope === "personal")
+
+        if (matching) {
+          setActiveThreadId(matching.id)
+          const msgs = await getNebulaMessages(matching.id, reqOpts())
+          setMessages(msgs)
+          hydratePollsFromMessages(msgs)
+          return
+        }
+
+        if (nextScope === "space_session" && activeSpaceId) {
+          const created = await createNebulaThread(
+            {
+              scope: "space_session",
+              spaceId: activeSpaceId,
+              title: spaceDetail?.space.name ? `${spaceDetail.space.name} — Shared` : "Shared Space Chat",
+            },
+            reqOpts(),
+          )
+          setThreads((prev) => [created.thread, ...prev])
+          setActiveThreadId(created.thread.id)
+          setMessages([])
+          return
+        }
+
+        setActiveThreadId("")
+        setMessages([])
+      } catch (error) {
+        onBannerError(error instanceof Error ? error.message : "Could not switch Chat scope.")
+      }
+    },
+    [spaceDetail?.space.id, spaceDetail?.space.name, reqOpts, hydratePollsFromMessages, onBannerError],
+  )
+
+  const refreshActiveThread = useCallback(async () => {
+    if (!activeThreadId) return
     try {
-      const res = await createNebulaThread(
-        { scope: "personal", spaceId: spaceDetail?.space.id ?? null, title: "New Chat" },
-        reqOpts(),
-      )
-      setThreads((prev) => [res.thread, ...prev])
-      setActiveThreadId(res.thread.id)
-      setMessages([])
-      onFocusInput?.()
-    } catch (error) {
-      onBannerError(error instanceof Error ? error.message : "Could not start a new Chat.")
+      const msgs = await getNebulaMessages(activeThreadId, reqOpts())
+      setMessages(msgs)
+      hydratePollsFromMessages(msgs)
+    } catch {
+      // Ignore transient refresh failures
     }
-  }, [spaceDetail, reqOpts, onFocusInput, onBannerError])
+  }, [activeThreadId, reqOpts, hydratePollsFromMessages])
+
+  const handleChatTurnUpdated = useCallback(
+    async (rawPayload: Record<string, unknown>) => {
+      const nested = rawPayload.payloadJson
+      const payload =
+        nested && typeof nested === "object" ? (nested as Record<string, unknown>) : rawPayload
+      const activeSpaceId = spaceDetail?.space.id ?? null
+      const eventSpaceId = typeof payload.spaceId === "string" ? payload.spaceId : null
+      if (activeSpaceId && eventSpaceId && eventSpaceId !== activeSpaceId) {
+        return
+      }
+      const eventThreadId = typeof payload.threadId === "string" ? payload.threadId : null
+      const eventAuthorId = typeof payload.authorUserId === "string" ? payload.authorUserId : null
+      if (busy && eventAuthorId && actorId && eventAuthorId === actorId) {
+        return
+      }
+
+      const activeThread = threads.find((t) => t.id === activeThreadId)
+      const isViewingSpaceSession =
+        threadScope === "space_session" || activeThread?.scope === "space_session"
+      if (!isViewingSpaceSession) return
+
+      const targetThreadId = eventThreadId || activeThreadId
+      if (!targetThreadId) return
+
+      try {
+        if (!activeThreadId || targetThreadId !== activeThreadId) {
+          const latestThreads = await listNebulaThreads(reqOpts())
+          setThreads(latestThreads)
+          const matched = latestThreads.find(
+            (t) =>
+              t.id === targetThreadId &&
+              t.scope === "space_session" &&
+              (!activeSpaceId || t.spaceId === activeSpaceId),
+          )
+          if (!matched) return
+          setActiveThreadId(matched.id)
+        }
+        const msgs = await getNebulaMessages(targetThreadId, reqOpts())
+        setMessages(msgs)
+        hydratePollsFromMessages(msgs)
+        emit({
+          type: "message_updated",
+          messageId: typeof payload.messageId === "string" ? payload.messageId : "",
+        })
+      } catch {
+        // Ignore transient SSE refresh errors
+      }
+    },
+    [
+      spaceDetail?.space.id,
+      busy,
+      actorId,
+      threads,
+      activeThreadId,
+      threadScope,
+      reqOpts,
+      hydratePollsFromMessages,
+      emit,
+    ],
+  )
+
+  useEffect(() => {
+    if (!showNebula || typeof window === "undefined") return
+    const onWindowChatTurnUpdated = (event: Event) => {
+      const custom = event as CustomEvent<{ spaceId?: string; frame?: { data?: Record<string, unknown> } }>
+      const frameData = custom.detail?.frame?.data
+      if (frameData && typeof frameData === "object") {
+        void handleChatTurnUpdated(frameData)
+      }
+    }
+    window.addEventListener("space-mango:chat-turn-updated", onWindowChatTurnUpdated)
+    return () => {
+      window.removeEventListener("space-mango:chat-turn-updated", onWindowChatTurnUpdated)
+    }
+  }, [showNebula, handleChatTurnUpdated])
+
+  const newThread = useCallback(
+    async (scopeOverride?: NebulaThreadScope) => {
+      const activeSpaceId = spaceDetail?.space.id ?? null
+      const requestedScope = scopeOverride ?? threadScope
+      const effectiveScope: NebulaThreadScope =
+        requestedScope === "space_session" && activeSpaceId ? "space_session" : "personal"
+      try {
+        const res = await createNebulaThread(
+          {
+            scope: effectiveScope,
+            spaceId: activeSpaceId,
+            title:
+              effectiveScope === "space_session"
+                ? `${spaceDetail?.space.name ?? "Space"} — Shared`
+                : "New Chat",
+          },
+          reqOpts(),
+        )
+        setThreadScopeState(effectiveScope)
+        setThreads((prev) => [res.thread, ...prev])
+        setActiveThreadId(res.thread.id)
+        setMessages([])
+        onFocusInput?.()
+      } catch (error) {
+        onBannerError(error instanceof Error ? error.message : "Could not start a new Chat.")
+      }
+    },
+    [spaceDetail, threadScope, reqOpts, onFocusInput, onBannerError],
+  )
 
   const decide = useCallback(
     async (msg: NebulaMessage, decision: NebulaDecisionInput) => {
@@ -563,6 +745,7 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
   return {
     threads,
     activeThreadId,
+    threadScope,
     messages,
     draft,
     busy,
@@ -578,6 +761,9 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
     setReplyingTo,
     setMessages,
     selectThread,
+    setThreadScope,
+    refreshActiveThread,
+    handleChatTurnUpdated,
     newThread,
   }
 }

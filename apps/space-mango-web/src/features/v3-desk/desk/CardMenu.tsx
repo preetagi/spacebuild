@@ -1,13 +1,17 @@
+import { useState, type FormEvent } from "react"
 import {
   ArrowRightLeft,
   Copy,
   ExternalLink,
   MoreHorizontal,
+  Pencil,
   Pin,
   PinOff,
   Share2,
+  Trash2,
 } from "lucide-react"
 import type { SpaceCardDefinition as CardSpec } from "@space-mango/spec"
+import { spaceActionBridge } from "./useSpaceActions"
 
 export type CardMenuProps = {
   card: CardSpec
@@ -21,6 +25,8 @@ export type CardMenuProps = {
   onPopout: () => void
   onOpenTransfer: (mode: "move" | "copy") => void
   onOpenShare: () => void
+  onRenameCard?: (cardId: string, nextTitle: string) => Promise<void> | void
+  onDeleteCard?: (cardId: string) => Promise<void> | void
 }
 
 export function CardMenu({
@@ -35,7 +41,41 @@ export function CardMenu({
   onPopout,
   onOpenTransfer,
   onOpenShare,
+  onRenameCard,
+  onDeleteCard,
 }: CardMenuProps) {
+  const [renaming, setRenaming] = useState(false)
+  const [renameValue, setRenameValue] = useState(card.title)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  async function handleRenameSubmit(e: FormEvent) {
+    e.preventDefault()
+    const trimmed = renameValue.trim()
+    const fn = onRenameCard ?? spaceActionBridge.renameCard
+    if (!trimmed || busy || !fn) return
+    setBusy(true)
+    try {
+      await fn(card.id, trimmed)
+      setRenaming(false)
+      onToggleMenu()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleDeleteConfirm() {
+    const fn = onDeleteCard ?? spaceActionBridge.deleteCard
+    if (busy || !fn) return
+    setBusy(true)
+    try {
+      await fn(card.id)
+      setConfirmDelete(false)
+      onToggleMenu()
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <div className="v3-card-options-wrap">
       <button
@@ -113,6 +153,79 @@ export function CardMenu({
             <Share2 size={14} aria-hidden="true" />
             <span>Share &amp; access</span>
           </button>
+          {!isShareView && canMoveCard && (
+            <>
+              <div className="v3-card-option-divider" />
+              {!renaming ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="v3-card-option-item"
+                  onClick={() => {
+                    setRenameValue(card.title)
+                    setRenaming(true)
+                    setConfirmDelete(false)
+                  }}
+                >
+                  <Pencil size={14} aria-hidden="true" />
+                  <span>Rename Card</span>
+                </button>
+              ) : (
+                <form
+                  onSubmit={(e) => void handleRenameSubmit(e)}
+                  style={{ display: "flex", gap: "4px", padding: "4px 8px" }}
+                >
+                  <input
+                    type="text"
+                    className="v3-input"
+                    aria-label="New card title"
+                    value={renameValue}
+                    onChange={(e) => setRenameValue(e.target.value)}
+                    disabled={busy}
+                    maxLength={120}
+                  />
+                  <button type="submit" className="v3-btn v3-btn--primary" disabled={busy || !renameValue.trim()}>
+                    Save
+                  </button>
+                </form>
+              )}
+
+              {!confirmDelete ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="v3-card-option-item"
+                  style={{ color: "var(--v3-danger, #B42318)" }}
+                  onClick={() => {
+                    setConfirmDelete(true)
+                    setRenaming(false)
+                  }}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                  <span>Delete Card…</span>
+                </button>
+              ) : (
+                <div style={{ display: "flex", gap: "4px", padding: "4px 8px", alignItems: "center" }}>
+                  <button
+                    type="button"
+                    className="v3-btn v3-btn--primary"
+                    disabled={busy}
+                    onClick={() => void handleDeleteConfirm()}
+                  >
+                    {busy ? "Deleting…" : "Confirm delete"}
+                  </button>
+                  <button
+                    type="button"
+                    className="v3-btn v3-btn--ghost-xs"
+                    disabled={busy}
+                    onClick={() => setConfirmDelete(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </div>
