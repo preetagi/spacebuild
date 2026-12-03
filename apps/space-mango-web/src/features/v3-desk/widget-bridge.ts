@@ -26,7 +26,6 @@ export function resolveWidgetCspPolicy(
     "connect-src 'none'",
     "form-action 'none'",
     "base-uri 'none'",
-    "frame-ancestors 'none'",
   ].join("; ")
 }
 

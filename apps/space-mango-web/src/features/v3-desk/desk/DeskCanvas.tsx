@@ -1,6 +1,7 @@
-import { lazy, Suspense, type TouchEvent } from "react"
-import { AlertCircle, LoaderCircle, Sparkles, Square, Users, X } from "lucide-react"
+import { lazy, Suspense, useEffect, useState, type TouchEvent } from "react"
+import { AlertCircle, LoaderCircle, Sparkles, Square, Users, X, Zap } from "lucide-react"
 import type { SpaceCardDefinition as CardSpec, SpaceDocumentV3, SpaceRole } from "@space-mango/spec"
+import { createSpace } from "../api"
 import type { BlockRecordWriteResult } from "../BlockRenderer"
 import type { CustomWidgetPropsV4 } from "../CustomWidgetFrame"
 import { HomePinsTray } from "../HomePinsTray"
@@ -8,7 +9,25 @@ import type { DeskLayoutMode } from "./CardDock"
 import { CardShell } from "./CardShell"
 
 const LazyInfiniteCanvas = lazy(() => import("./InfiniteCanvas"))
-import { STARTER_IDEAS, canShapeRole, cardAccessForRole, resolveAppIconSrc } from "./desk-helpers"
+import {
+  STARTER_IDEAS,
+  STARTER_TEMPLATES,
+  canShapeRole,
+  cardAccessForRole,
+  resolveAppIconSrc,
+  resolveEffectiveLayoutMode,
+  type StarterTemplate,
+} from "./desk-helpers"
+export { resolveEffectiveLayoutMode } from "./desk-helpers"
+
+const MOBILE_VIEWPORT_MEDIA_QUERY = "(max-width: 767px)"
+
+function readIsMobileViewport(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false
+  }
+  return window.matchMedia(MOBILE_VIEWPORT_MEDIA_QUERY).matches
+}
 import type {
   HomePinItem,
   PollData,
@@ -136,6 +155,42 @@ export function DeskCanvas(props: DeskCanvasProps) {
     pollsById,
   } = props
 
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(readIsMobileViewport)
+  const [starterBusyId, setStarterBusyId] = useState<string | null>(null)
+  const [starterError, setStarterError] = useState<string>("")
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return
+    const mql = window.matchMedia(MOBILE_VIEWPORT_MEDIA_QUERY)
+    const sync = () => setIsMobileViewport(mql.matches)
+    sync()
+    if (typeof mql.addEventListener === "function") {
+      mql.addEventListener("change", sync)
+      return () => mql.removeEventListener("change", sync)
+    }
+    mql.addListener(sync)
+    return () => mql.removeListener(sync)
+  }, [])
+
+  const effectiveLayoutMode = resolveEffectiveLayoutMode(props.layoutMode, isMobileViewport)
+
+  async function handleSelectStarterTemplate(template: StarterTemplate) {
+    if (newSpaceBusy || starterBusyId) return
+    setStarterBusyId(template.id)
+    setStarterError("")
+    try {
+      const created = await createSpace(
+        template.document as unknown as Parameters<typeof createSpace>[0],
+        { actorId },
+      )
+      props.onSelectSpace(created.space.id)
+    } catch (error) {
+      setStarterError(error instanceof Error ? error.message : "Could not launch starter template.")
+    } finally {
+      setStarterBusyId(null)
+    }
+  }
+
   return (
     <main className="v3-desk-main" aria-busy={loading || Boolean(shapingLabel)}>
       {(bannerError || bannerNotice) && (
@@ -241,10 +296,52 @@ export function DeskCanvas(props: DeskCanvasProps) {
           </form>
           <div className="v3-starter-chips">
             {STARTER_IDEAS.map((idea) => (
-              <button key={idea} type="button" className="v3-starter-chip" disabled={newSpaceBusy} onClick={() => props.onCreateSpace(idea)}>
+              <button key={idea} type="button" className="v3-starter-chip" disabled={newSpaceBusy || Boolean(starterBusyId)} onClick={() => props.onCreateSpace(idea)}>
                 {idea}
               </button>
             ))}
+          </div>
+          <div className="v3-starter-templates-section" aria-label="1-Click Starter Templates">
+            <div className="v3-starter-templates-header">
+              <Zap size={14} aria-hidden="true" />
+              <span>Or launch an instant 1-click starter</span>
+            </div>
+            {starterError && (
+              <p className="v3-starter-error" role="alert">
+                {starterError}
+              </p>
+            )}
+            <div className="v3-starter-templates">
+              {STARTER_TEMPLATES.map((template) => {
+                const isBusy = starterBusyId === template.id
+                return (
+                  <button
+                    key={template.id}
+                    type="button"
+                    className="v3-starter-template-card"
+                    data-starter-id={template.id}
+                    disabled={newSpaceBusy || Boolean(starterBusyId)}
+                    onClick={() => void handleSelectStarterTemplate(template)}
+                  >
+                    <div className="v3-starter-template-top">
+                      <img
+                        src={resolveAppIconSrc(template.icon)}
+                        alt=""
+                        className="v3-starter-template-icon"
+                        onError={(e) => {
+                          e.currentTarget.src = "/brand/space-mango-orbit.png"
+                        }}
+                      />
+                      <span className="v3-starter-template-badge">{template.badge}</span>
+                    </div>
+                    <strong className="v3-starter-template-title">
+                      {isBusy ? `Opening ${template.title}…` : template.title}
+                    </strong>
+                    <span className="v3-starter-template-subtitle">{template.subtitle}</span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </section>
       ) : openCards.length === 0 && minimizedCards.length === 0 ? (
@@ -368,7 +465,7 @@ export function DeskCanvas(props: DeskCanvasProps) {
                   if (!target) return
                   props.onExpandTile(target.id)
                   props.onSelectCardView(target.id, targetViewId ?? target.defaultViewId)
-                  if (props.layoutMode === "sidebar") {
+                  if (effectiveLayoutMode === "sidebar") {
                     window.requestAnimationFrame(() => {
                       document.querySelector(`[data-card-id="${target.id}"]`)?.scrollIntoView({
                         behavior: "smooth",
@@ -395,7 +492,7 @@ export function DeskCanvas(props: DeskCanvasProps) {
                 onRecordCreatedNotice={props.onRecordCreatedNotice}
               />
             )
-            return props.layoutMode === "canvas" ? (
+            return effectiveLayoutMode === "canvas" ? (
               <Suspense fallback={<div className="v3-muted-note">Opening canvas…</div>}>
                 <LazyInfiniteCanvas
                   key={spaceDetail.space.id}

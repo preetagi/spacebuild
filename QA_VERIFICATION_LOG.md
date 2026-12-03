@@ -389,3 +389,28 @@
 - **Live HTTP 2-Space Zero-Touch Join Proof (`http://127.0.0.1:3000`):**
   - Created `spc_meals` (`fld_aisle`: `"produce"`, `"dairy"`, `"bakery"`) and `spc_groceries` (`fld_dept`: `"produce"`, `"dairy"`, `"bakery"`, zero shared column names, zero manual relations).
   - `POST /api/v3/spaces/spc_meals/semantic/check-answerable` (`"How do our Meals connect to Grocery Receipts Spend?"`) returned `verdict: "answerable"`, `inferred_value_join` (`spc_groceries.fld_dept -> spc_meals.fld_aisle`, **`confidence: 0.96`**), and `missing_data` on ungrounded queries (`"What are our airline flight miles?"`).
+
+
+---
+
+## Entry #16 — `PI-2` (`v5.4.0`) Autonomous 5-Sprint Launch Readiness & Production `server.js` QA (`2026-12-03`)
+
+- **Scope:** Executed `PI-2` Sprints 1–5 (`PI2-S1-01`..`PI2-S5-03`) sequentially with parallel `share` worktree build agents and strict file-boundary + verifier gates:
+  - **Sprint 1:** Cloud Run worker `/healthz` + internal ingress + paid prod chains + Cloud SQL compat/invites migration (`202612040001`), bounded `SQL_POOL_MAX` + universal AI rate/budget shield (`enforceAiEndpointGate` across V3/V5/Petri) + Petri viewer `403`, and GTM `WAS` + Web Vitals telemetry (`ALLOWED_PROP_KEYS` PII-stripped).
+  - **Sprint 2:** Collapsed `ChatPanel` split-brain + `nebulaStore` unified memory + zombie job lease fencing, `search_tsv` + bi-temporal `valid_to IS NULL` memory recall (`>50`-row fix), and `/__widget-sandbox` isolated Tier-B widget CSP + `MessageChannel` + Cloud SQL OAuth + 13-provider `safeAuthUrl` allowlist.
+  - **Sprint 3:** Persona-driven 33-block builder with 100% byte-identical static `system` prompt, Tiptap mid-doc `/` menu + `409` conflict recovery + 26/26 embed defaults + `spacemango:insert-doc-block`, and `NEBULA_VOICE_POLICY` (Jolly-on-Wins / Calm-on-Errors) + persistent `CompanionCard` cheers + expanded golden evals.
+  - **Sprint 4:** Live multiplayer `space_session` Nebula with `public.space_members` RBAC + `CHAT_TURN_UPDATED` SSE + `owner_share_enabled` privacy boundary, Cloud SQL + Firebase verified-only email invites + `?auth=recovery` + `expectedVersion` CAS, and Space/Card rename/archive/delete + `<canvas>` photo upload + `$0-LLM` CSV import + Calendar/CaptureQueue/ActionRunner/Popout fixes.
+  - **Sprint 5:** Dynamic escaped `/s/:token` OpenGraph unfurling + valid `192×192`/`180×180` PWA icons + 12s visibility-aware public share poll, `<768px` mobile swipe guard + 3 instant `$0-LLM` 1-click starter templates, and full production `server.js` Playwright E2E + adversarial security suite.
+- **Global Gate Metrics (Observed Post-Final-Edit):**
+  - `npm test`: **146 / 146 PASS** (`0` failed)
+  - `apps/fluid-workspace/test/pi2-*.test.js`: **30 / 30 PASS** (`0` failed)
+  - `node scripts/run-evals.js --mode=offline`: **109 / 109 PASS** (`0` spurious builds, `0` jargon hits, `100%` red-team block)
+  - Initial Desk JS Bundle (`node scripts/check-bundle-budget.js`): **`161.68 KB <= 220.00 KB` gzip** (`73.5%`, `0 KB` recharts/tiptap/tanstack in initial Desk JS)
+  - Production `server.js` Playwright E2E (`tests/browser/playwright.pi2-prod.config.mjs`): **6 / 6 PASS** (`6` viewport-filtered skips, `0` console errors, `0` failed flows across Desktop `1440×900`, Mobile `375×812`, `/__widget-sandbox` CSP, 2-actor `space_session`, `/s/:token` OG tags, and Adversarial Security Suite)
+  - **Deployment Status:** Local production `node apps/fluid-workspace/server.js` verified end-to-end; live Cloud Run deploy skipped in this environment (`NO_GCLOUD_AUTH` — no active `gcloud` credentials).
+
+![PI-2 Desktop Desk (Weekend Trip Planner Starter)](docs/assets/qa/pi2-desktop-desk.png)
+
+![PI-2 Mobile Desk (375x812 Swipe Switcher)](docs/assets/qa/pi2-mobile-desk.png)
+
+![PI-2 Tier-B Widget Under Real server.js CSP](docs/assets/qa/pi2-widget-csp.png)

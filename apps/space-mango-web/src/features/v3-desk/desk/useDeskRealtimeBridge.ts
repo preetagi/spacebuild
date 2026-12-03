@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, type Dispatch, type MutableRefObject } from "react"
 import type { SpaceRole } from "@space-mango/spec"
-import { getSpace, type RequestOptions } from "../api"
+import { getSpace, resolveShareLink, type RequestOptions } from "../api"
 import type { PresenceMember, ViewportState } from "../realtime"
 import type { DeskAction, DeskUIState } from "./useDeskState"
 import { useRealtimeSpace } from "./useRealtimeSpace"
 import type { SpaceDetailResponse } from "./ui-types"
+
+const PUBLIC_SHARE_POLL_INTERVAL_MS = 12_000
 
 export type UseDeskRealtimeBridgeOptions = {
   spaceDetail: SpaceDetailResponse | null
@@ -33,11 +35,55 @@ export function useDeskRealtimeBridge({
 }: UseDeskRealtimeBridgeOptions) {
   const spaceDetailRef = useRef(spaceDetail)
   const hydratePollsRef = useRef(hydratePollsForSpace)
+  const reqOptsRef = useRef(reqOpts)
 
   useEffect(() => {
     spaceDetailRef.current = spaceDetail
     hydratePollsRef.current = hydratePollsForSpace
-  }, [spaceDetail, hydratePollsForSpace])
+    reqOptsRef.current = reqOpts
+  }, [spaceDetail, hydratePollsForSpace, reqOpts])
+
+  // Visibility-aware 12s poll on public /s/:token views so anonymous collaborators see live updates.
+  useEffect(() => {
+    if (!shareToken) return
+    let active = true
+    let inFlight: AbortController | null = null
+
+    const pollShareSnapshot = () => {
+      if (!active) return
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return
+      inFlight?.abort()
+      const controller = new AbortController()
+      inFlight = controller
+      void resolveShareLink(shareToken, reqOptsRef.current(controller.signal))
+        .then((resolved) => {
+          if (!active || controller.signal.aborted) return
+          setField("spaceDetail", resolved.space)
+          setField("activeShareInfo", resolved.shareLink)
+          emitRecordsUpdated("")
+        })
+        .catch(() => {})
+    }
+
+    const timer = window.setInterval(pollShareSnapshot, PUBLIC_SHARE_POLL_INTERVAL_MS)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        pollShareSnapshot()
+      }
+    }
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityChange)
+    }
+
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityChange)
+      }
+      inFlight?.abort()
+    }
+  }, [shareToken, setField, emitRecordsUpdated])
 
   const selfPresence = useMemo<PresenceMember | null>(() => {
     const spaceId = spaceDetail?.space.id

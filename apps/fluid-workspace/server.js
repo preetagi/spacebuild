@@ -2993,7 +2993,16 @@ COMMIT;`);
   return send(response, 404, { error: 'API route was not found.' });
 }
 
-async function serveFile(request, response, url, extraConnectOrigins = '') {
+function escapeHtmlMeta(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+async function serveFile(request, response, url, extraConnectOrigins = '', v3Store = null) {
   const embedMode = url.pathname === '/assistant' && url.searchParams.get('embed') === '1';
   let pathname;
   try { pathname = decodeURIComponent(url.pathname); } catch {
@@ -3006,7 +3015,7 @@ async function serveFile(request, response, url, extraConnectOrigins = '') {
     response.end();
     return;
   }
-  if (pathname === '/' || pathname === '/app') pathname = '/apps/space-mango-web/dist/index.html';
+  if (pathname === '/' || pathname === '/app' || /^\/s\/[^/]+\/?$/.test(pathname)) pathname = '/apps/space-mango-web/dist/index.html';
   else if (pathname === '/manifesto' || pathname === '/manifesto/') pathname = '/apps/space-mango-web/dist/manifesto/index.html';
   else if (pathname === '/assistant') pathname = '/apps/fluid-workspace/public/assistant.html';
   else if (pathname.startsWith('/apps/space-mango-web/')) pathname = `/apps/space-mango-web/dist/${pathname.slice('/apps/space-mango-web/'.length)}`;
@@ -3039,12 +3048,39 @@ async function serveFile(request, response, url, extraConnectOrigins = '') {
         .replaceAll('from "@chenglou/pretext"', 'from "/node_modules/@chenglou/pretext/dist/layout.js"'));
     }
     if (extname(file) === '.html') {
-      body = Buffer.from(
-        body
-          .toString('utf8')
-          .replaceAll('__CSP_NONCE__', nonce)
-          .replace(/<script(?![^>]*\bnonce=)/gi, `<script nonce="${nonce}"`)
-      );
+      let html = body
+        .toString('utf8')
+        .replaceAll('__CSP_NONCE__', nonce)
+        .replace(/<script(?![^>]*\bnonce=)/gi, `<script nonce="${nonce}"`);
+      const shareMatch = url.pathname.match(/^\/s\/([^/]+)\/?$/);
+      if (shareMatch && v3Store && typeof v3Store.resolveShareToken === 'function') {
+        try {
+          const shareToken = decodeURIComponent(shareMatch[1]);
+          const resolved = await Promise.resolve()
+            .then(() => v3Store.resolveShareToken(shareToken))
+            .catch(() => null);
+          const resolvedName = resolved?.name || resolved?.space?.space?.name || resolved?.space?.name;
+          if (resolvedName) {
+            const safeSpaceName = escapeHtmlMeta(resolvedName);
+            const cardCount = Array.isArray(resolved?.cards)
+              ? resolved.cards.length
+              : Array.isArray(resolved?.spec?.cards)
+                ? resolved.spec.cards.length
+                : 0;
+            const ogTitle = `${safeSpaceName} — Shared on Space Mango`;
+            const ogDesc = `${cardCount} interactive Cards · Open or make it yours`;
+            html = html
+              .replace(/<title>[^<]*<\/title>/i, `<title>${ogTitle}</title>`)
+              .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${ogTitle}" />`)
+              .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${ogDesc}" />`)
+              .replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${ogTitle}" />`)
+              .replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${ogDesc}" />`);
+          }
+        } catch {
+          // Fall back to default Space Mango OpenGraph tags if token resolution fails.
+        }
+      }
+      body = Buffer.from(html);
     }
     const firebaseConnect = 'https://*.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://apis.google.com';
     const hashedAsset = isImmutableViteAsset(url.pathname);
@@ -3532,7 +3568,7 @@ export async function createWorkspaceServer(options = {}) {
       if (firebaseAuth.configured && !firebasePrincipal) {
         if (url.pathname.startsWith('/api/')) return send(response, 401, { error: 'Sign in to continue.', authRequired: true });
         if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405); response.end(); return; }
-        await serveFile(request, response, url);
+        await serveFile(request, response, url, '', v3Store);
         return;
       }
       if (oidc.configured && !authSession) {
@@ -3595,7 +3631,7 @@ export async function createWorkspaceServer(options = {}) {
           return;
         }
         if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405); response.end(); return; }
-        await serveFile(request, response, url);
+        await serveFile(request, response, url, '', v3Store);
       });
     } catch (error) {
       const status = error?.status || 500;
