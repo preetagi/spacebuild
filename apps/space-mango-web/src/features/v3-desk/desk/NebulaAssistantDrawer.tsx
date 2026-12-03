@@ -31,6 +31,8 @@ export function NebulaAssistantDrawer({
 
   if (!open) return null
 
+  const routinesEnabled = import.meta.env.VITE_ENABLE_NEBULA_ROUTINES === "1"
+  const effectiveTab: NebulaAssistantDrawerTab = !routinesEnabled && tab === "routines" ? "memory" : tab
   const activeSpaceId = spaceDetail?.space.id ?? null
   const activeSpaceName = spaceDetail?.space.name ?? "Current Space"
   const isOwner = currentRole === "owner"
@@ -71,27 +73,32 @@ export function NebulaAssistantDrawer({
         </div>
 
         <div className="border-b border-slate-200 px-5 py-2.5">
-          <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1" role="tablist">
+          <div
+            className={`grid ${routinesEnabled ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-lg bg-slate-100 p-1`}
+            role="tablist"
+          >
+            {routinesEnabled && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveTab === "routines"}
+                className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  effectiveTab === "routines"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+                onClick={() => onTabChange("routines")}
+              >
+                <Clock size={13} aria-hidden="true" />
+                <span>Routines</span>
+              </button>
+            )}
             <button
               type="button"
               role="tab"
-              aria-selected={tab === "routines"}
+              aria-selected={effectiveTab === "memory"}
               className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                tab === "routines"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-              onClick={() => onTabChange("routines")}
-            >
-              <Clock size={13} aria-hidden="true" />
-              <span>Routines</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "memory"}
-              className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                tab === "memory"
+                effectiveTab === "memory"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
@@ -103,22 +110,22 @@ export function NebulaAssistantDrawer({
             <button
               type="button"
               role="tab"
-              aria-selected={tab === "connectors"}
+              aria-selected={effectiveTab === "connectors"}
               className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                tab === "connectors"
+                effectiveTab === "connectors"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
               onClick={() => onTabChange("connectors")}
             >
               <Calendar size={13} aria-hidden="true" />
-              <span>Connectors</span>
+              <span>Connected Tools</span>
             </button>
           </div>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          {tab === "routines" && (
+          {routinesEnabled && effectiveTab === "routines" && (
             <div className="space-y-4">
               <p className="text-xs leading-relaxed text-slate-600">
                 Ask Nebula in chat to schedule a briefing or check-in (for example, &ldquo;Check what needs my attention every morning at 8am&rdquo;). Routines only run once enabled.
@@ -183,7 +190,7 @@ export function NebulaAssistantDrawer({
             </div>
           )}
 
-          {tab === "memory" && (
+          {effectiveTab === "memory" && (
             <div className="space-y-5">
               <p className="text-xs leading-relaxed text-slate-600">
                 Nebula automatically learns your preferences in conversation, updates conflicting facts over time, and tracks where each note came from. Say &ldquo;Forget…&rdquo; in chat or remove any item below.
@@ -357,7 +364,7 @@ export function NebulaAssistantDrawer({
             </div>
           )}
 
-          {tab === "connectors" && (
+          {effectiveTab === "connectors" && (
             <div className="space-y-4">
               {nebulaV5.connectorContract ? (
                 <>

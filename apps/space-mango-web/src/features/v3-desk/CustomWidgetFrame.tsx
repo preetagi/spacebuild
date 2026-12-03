@@ -3,6 +3,7 @@ import { Dialog } from "@base-ui/react/dialog"
 import { AlertCircle, Check, LoaderCircle, Sparkles, X } from "lucide-react"
 import type { QueryResult, SpaceRecord } from "./desk/ui-types"
 import {
+  WIDGET_SANDBOX_PATH,
   buildSandboxedWidgetSrcdoc,
   clampWidgetHeight,
   extractThemeCssTokens,
@@ -70,6 +71,7 @@ export type CustomWidgetPropsV4 = {
   subscribeRecordsUpdated?: (
     listener: (payload: { entityId: string }) => void,
   ) => () => void
+  useSrcdocFallback?: boolean
 }
 
 export type CustomWidgetFrameProps = CustomWidgetPropsV4
@@ -303,6 +305,7 @@ function SandboxedLiveCardInstance(
     recordsByEntity,
     onWidgetAction,
     subscribeRecordsUpdated,
+    useSrcdocFallback = false,
   } = props
 
   const clampedInitialHeight = clampWidgetHeight(minHeightPx, minHeightPx, maxHeightPx)
@@ -540,8 +543,26 @@ function SandboxedLiveCardInstance(
     const handleWindowMessage = (event: MessageEvent) => {
       const iframeWindow = iframeRef.current?.contentWindow
       if (!iframeWindow || event.source !== iframeWindow) return
-      const data = event.data as { type?: unknown } | null
+      const data = event.data as { type?: unknown; sandbox?: unknown } | null
       if (!data || data.type !== "sm-widget-ready") return
+
+      if (data.sandbox === true) {
+        const channel = new MessageChannel()
+        const themeTokens = extractThemeCssTokens(containerRef.current)
+        channel.port1.start()
+        iframeWindow.postMessage(
+          { type: "sm-widget-connect", themeTokens },
+          "*",
+          [channel.port2],
+        )
+        channel.port1.postMessage({
+          kind: "init",
+          html: latestPropsRef.current.srcdoc,
+          themeTokens,
+        } satisfies WidgetHostPortMessageV4)
+        return
+      }
+
       if (connectedWindowRef.current === iframeWindow && portRef.current) return
 
       if (portRef.current) {
@@ -727,7 +748,7 @@ function SandboxedLiveCardInstance(
         title={title || "Live Card"}
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
-        srcDoc={srcdoc}
+        {...(useSrcdocFallback ? { srcDoc: srcdoc } : { src: WIDGET_SANDBOX_PATH })}
         style={{
           display: "block",
           width: "100%",

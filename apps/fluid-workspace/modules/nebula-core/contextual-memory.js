@@ -370,18 +370,29 @@ export async function revokeSpaceMemoryAcrossStores({
   });
 
   let purgedEpisodesCount = 0;
-  if (spaceStore && typeof spaceStore.listMemoryPrinciples === 'function') {
+  if (spaceStore) {
     const recipientActor = typeof recipientUserId === 'string' ? { id: recipientUserId } : recipientUserId;
-    const res = await Promise.resolve()
-      .then(() => spaceStore.listMemoryPrinciples(recipientActor, { spaceId }))
-      .catch(() => ({ principles: [] }));
-    const episodes = Array.isArray(res?.principles) ? res.principles : [];
-    for (const ep of episodes) {
-      if ((ep.spaceId || ep.space_id) === spaceId) {
-        await Promise.resolve()
-          .then(() => forgetMemory(spaceStore, recipientActor, { memoryId: ep.id, spaceId }))
-          .catch(() => {});
-        purgedEpisodesCount += 1;
+    if (typeof spaceStore.forgetEpisodesBySpace === 'function') {
+      const res = await Promise.resolve()
+        .then(() => spaceStore.forgetEpisodesBySpace(recipientActor, spaceId))
+        .catch(() => ({ deletedCount: 0 }));
+      purgedEpisodesCount = Number(res?.deletedCount ?? 0);
+    } else if (typeof spaceStore.listMemoryPrinciples === 'function') {
+      while (true) {
+        const res = await Promise.resolve()
+          .then(() => spaceStore.listMemoryPrinciples(recipientActor, { spaceId, limit: 500 }))
+          .catch(() => ({ principles: [] }));
+        const episodes = (Array.isArray(res?.principles) ? res.principles : []).filter(
+          (ep) => (ep.spaceId || ep.space_id) === spaceId
+        );
+        if (episodes.length === 0) break;
+        for (const ep of episodes) {
+          await Promise.resolve()
+            .then(() => forgetMemory(spaceStore, recipientActor, { memoryId: ep.id, spaceId }))
+            .catch(() => {});
+          purgedEpisodesCount += 1;
+        }
+        if (episodes.length < 500) break;
       }
     }
   }

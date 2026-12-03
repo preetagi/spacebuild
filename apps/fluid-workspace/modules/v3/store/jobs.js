@@ -155,12 +155,25 @@ export function createMemoryJobsDomain(ctx) {
     return clone(task);
   }
 
+  const STALE_RUNNING_JOB_MS = 3 * 60 * 1000;
+
   function listActiveJobs(rawActor, { spaceId = null } = {}) {
     const actor = normalizeActor(rawActor);
     const results = [];
-    const cutoff = Date.now() - 30_000;
+    const nowMs = Date.now();
+    const cutoff = nowMs - 30_000;
+    const staleCutoff = nowMs - STALE_RUNNING_JOB_MS;
     for (const task of tasksById.values()) {
-      const isActive = task.status === 'running' || task.status === 'pending';
+      const updatedMs = Date.parse(task.updatedAt || task.createdAt || 0);
+      if (task.status === 'running' && task.requestedBy === actor.id && updatedMs < staleCutoff) {
+        task.status = 'failed';
+        task.progressStage = 'failed';
+        task.error = 'Build timed out — please retry';
+        task.updatedAt = nowIso();
+      }
+      const leaseExpMs = task.leaseExpiresAt ? Date.parse(task.leaseExpiresAt) : null;
+      const leaseValid = leaseExpMs === null || !Number.isFinite(leaseExpMs) || leaseExpMs > nowMs;
+      const isActive = (task.status === 'running' || task.status === 'pending') && leaseValid;
       const isRecentDone =
         (task.status === 'completed' || task.status === 'failed') &&
         Date.parse(task.updatedAt || task.createdAt || 0) >= cutoff;
@@ -399,10 +412,24 @@ export function createPostgresJobsDomain(ctx) {
 
   async function listActiveJobs(rawActor, { spaceId = null } = {}) {
     const actor = normalizeActor(rawActor);
+    await pool.query(
+      `UPDATE public.v3_subagent_jobs
+       SET status = 'failed',
+           progress_stage = 'failed',
+           error_text = 'Build timed out — please retry',
+           updated_at = now()
+       WHERE user_id = $1::uuid
+         AND status = 'running'
+         AND updated_at < now() - interval '3 minutes'`,
+      [actor.uuid]
+    );
     const { rows } = await pool.query(
       `SELECT * FROM public.v3_subagent_jobs
        WHERE user_id = $1::uuid AND ($2::text IS NULL OR space_id = $2)
-         AND (status IN ('pending', 'running') OR (status IN ('completed', 'failed') AND updated_at > now() - interval '30 seconds'))
+         AND (
+           (status IN ('pending', 'running') AND (lease_expires_at IS NULL OR lease_expires_at > now()))
+           OR (status IN ('completed', 'failed') AND updated_at > now() - interval '30 seconds')
+         )
        ORDER BY created_at DESC LIMIT 15`,
       [actor.uuid, spaceId]
     );

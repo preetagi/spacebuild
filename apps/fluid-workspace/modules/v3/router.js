@@ -1228,6 +1228,7 @@ export function createV3Router({
         const principal = resolveCallerPrincipal(req, actor);
         const turnResult = await runNebulaTurn({
           store,
+          nebulaStore: activeNebulaCoreStore,
           actor: actorWithPrincipal(actor, principal),
           threadId: params.threadId,
           parentMessageId: body.parentMessageId,
@@ -1275,6 +1276,7 @@ export function createV3Router({
           };
           const turnResult = await runNebulaTurn({
             store,
+            nebulaStore: activeNebulaCoreStore,
             actor: actorWithPrincipal(actor, principal),
             threadId: body.threadId,
             parentMessageId: body.parentMessageId,
@@ -1304,6 +1306,7 @@ export function createV3Router({
         }
         const turnResult = await runNebulaTurn({
           store,
+          nebulaStore: activeNebulaCoreStore,
           actor: actorWithPrincipal(actor, principal),
           threadId: body.threadId,
           parentMessageId: body.parentMessageId,

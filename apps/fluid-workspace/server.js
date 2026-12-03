@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { createV3SpaceStore } from './modules/v3/store.js';
 import { createV3PostgresStore } from './modules/v3/postgres-store.js';
 import { createV3Router } from './modules/v3/router.js';
+import { enforceAiEndpointGate, resolveAiEphemeralStore } from './modules/v3/rate-limit.js';
 import { resolveOpenAiCompatKey, resolvePrimaryLlmProvider } from './modules/nebula-core/contracts.js';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -2313,9 +2314,28 @@ async function scheduleBackgroundBuild(options) {
   void work.catch((error) => console.error('Background app build failed:', error));
 }
 
-async function handleApi(request, response, url, { agentFetchImpl = globalThis.fetch, graphitiGateway, projectPrincipleCurator, principal, connectorPrincipal = principal, env = process.env, activeAppBuilds, collaborationStore, appletOwnerDatabase, assistant, workspacePool, connectorPool, pendingGoogleAuthorizations, oauthStoreFor, nebulaHostFor } = {}) {
+async function handleApi(request, response, url, { agentFetchImpl = globalThis.fetch, graphitiGateway, projectPrincipleCurator, principal, connectorPrincipal = principal, env = process.env, activeAppBuilds, collaborationStore, appletOwnerDatabase, assistant, workspacePool, connectorPool, pendingGoogleAuthorizations, oauthStoreFor, nebulaHostFor, aiEphemeralStore = null } = {}) {
   assertOrigin(request, { publicOrigin: env.FLUID_PUBLIC_ORIGIN, production: isProductionRuntime(env) });
   const path = url.pathname;
+  const legacyAiStore = aiEphemeralStore || resolveAiEphemeralStore({ pool: workspacePool, env });
+  const gateLegacyAi = async (bucketKind = 'nebula') => {
+    const actorId = principal
+      ? workspaceOwnerId(principal)
+      : (typeof request.headers['x-space-mango-actor'] === 'string' && request.headers['x-space-mango-actor'].trim()
+        ? request.headers['x-space-mango-actor'].trim()
+        : 'usr_local');
+    const gate = await enforceAiEndpointGate({
+      ephemeralStore: legacyAiStore,
+      actorId,
+      bucketKind,
+      env,
+    });
+    if (!gate.allowed) {
+      send(response, gate.status, gate.body, gate.headers);
+      return false;
+    }
+    return true;
+  };
 
   if (request.method === 'GET' && path === '/api/health') return send(response, 200, { ok: true, database: isCloudSqlConfigured(env) ? 'cloudsql' : (workspacePool ? 'postgres' : 'memory'), agent: 'host-mediated' });
   if (request.method === 'GET' && path === '/api/applets') return send(response, 200, { applets: await listApplets() });
@@ -2455,6 +2475,7 @@ async function handleApi(request, response, url, { agentFetchImpl = globalThis.f
   }
   if (path === '/api/nebula/chat' && request.method === 'POST') {
     if (!principal) return send(response, 401, { error: 'Sign in to use Nebula.', code: 'AUTH_REQUIRED' });
+    if (!(await gateLegacyAi('nebula'))) return;
     const body = await readJson(request);
     if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((key) => !['message','history','confirmedBridgeId','buildId'].includes(key)) || typeof body.message !== 'string' || !body.message.trim() || body.message.length > 4_000 || (body.history !== undefined && (!Array.isArray(body.history) || body.history.length > 10 || body.history.some((item) => !item || !['user','assistant'].includes(item.role) || typeof item.content !== 'string' || item.content.length > 4_000))) || (body.confirmedBridgeId !== undefined && (typeof body.confirmedBridgeId !== 'string' || body.confirmedBridgeId.length > 256)) || (body.buildId !== undefined && (typeof body.buildId !== 'string' || !/^build_[a-f0-9]{32}$/.test(body.buildId)))) return send(response, 400, { error: 'Send a message of at most 4,000 characters and up to 10 recent messages.' });
     const buildScope = { ...contextScopeForPrincipal(principal), owner_id: workspaceOwnerId(principal) };
@@ -2551,6 +2572,7 @@ async function handleApi(request, response, url, { agentFetchImpl = globalThis.f
     });
   }
   if (request.method === 'POST' && path === '/api/agent/build') {
+    if (!(await gateLegacyAi('builds'))) return;
     const body = await readJson(request);
     if (Object.hasOwn(body, 'apiKey') || Object.hasOwn(body, 'model') || Object.hasOwn(body, 'connector')) {
       return send(response, 400, { error: 'Model and provider settings are managed by the workspace.' });
@@ -2611,6 +2633,7 @@ async function handleApi(request, response, url, { agentFetchImpl = globalThis.f
     return send(response, 200, { buildId: build.id, prompt: combinedPrompt, status: 'building' });
   }
   if (request.method === 'POST' && path === '/api/agent/chat') {
+    if (!(await gateLegacyAi('nebula'))) return;
     const body = await readJson(request);
     if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > 2_000
       || !Array.isArray(body.messages) || body.messages.length > 12
@@ -2710,6 +2733,7 @@ async function handleApi(request, response, url, { agentFetchImpl = globalThis.f
   if (taskMatch && request.method === 'PATCH') return send(response, 200, { task: await updateTaskContext(taskMatch[1], await readJson(request)) });
   if (taskMatch && request.method === 'DELETE') return send(response, 200, await forgetTaskContext(taskMatch[1]));
   if (request.method === 'POST' && path === '/api/agent/propose') {
+    if (!(await gateLegacyAi('nebula'))) return;
     const body = await readJson(request);
     if (body.current?.ownerKind === 'applet' && typeof body.current.ownerId === 'string') {
       const localApplet = (await sqliteQuery(`SELECT 1 AS present FROM applets WHERE id=${sqlText(body.current.ownerId)} LIMIT 1;`))[0];
@@ -3155,13 +3179,15 @@ export async function createWorkspaceServer(options = {}) {
   const connectorOAuthStores = new Map();
   const pendingGoogleAuthorizations = new Map();
   const localGoogleConnector = new GoogleWorkspaceConnector({ env: runtimeEnv, fetchImpl: options.googleFetchImpl || globalThis.fetch });
+  const oauthPool = cloudSqlPool || workspacePool;
+  const aiEphemeralStore = resolveAiEphemeralStore({ pool: oauthPool, env: runtimeEnv });
   const connectorOAuthStore = (connectorId, connector) => {
-    if (!workspacePool || !connector?.configured) return null;
+    if (!oauthPool || !connector?.configured) return null;
     if (connectorOAuthStores.has(connectorId)) return connectorOAuthStores.get(connectorId);
     const prefix = connectorId === 'google' ? 'GOOGLE_OAUTH_' : `SPACE_MANGO_${connectorId.toUpperCase().replaceAll('-', '_')}_`;
     const clientSecret = runtimeEnv[`${prefix}CLIENT_SECRET`];
     if (!clientSecret) return null;
-    const store = createGoogleOAuthStore(workspacePool, { clientSecret });
+    const store = createGoogleOAuthStore(oauthPool, { clientSecret });
     connectorOAuthStores.set(connectorId, store);
     return store;
   };
@@ -3382,6 +3408,70 @@ export async function createWorkspaceServer(options = {}) {
         response.writeHead(303, { Location: '/', 'Cache-Control': 'no-store' }); response.end(); return;
       }
       const firebasePrincipal = firebaseAuth.configured && url.pathname.startsWith('/api/') ? await firebaseAuth.principal(request) : null;
+      if (url.pathname === '/__widget-sandbox' && (request.method === 'GET' || request.method === 'HEAD')) {
+        const widgetSandboxHtml = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style id="sm-veil-css">html, body { opacity: 0 !important; }</style>
+<script>
+(function () {
+  var port = null;
+  var retryTimer = null;
+  var retryCount = 0;
+
+  function sendReady() {
+    if (port || !window.parent || window.parent === window) return;
+    window.parent.postMessage({ type: 'sm-widget-ready', sandbox: true }, '*');
+  }
+
+  window.addEventListener('message', function (event) {
+    var data = event && event.data;
+    if (!data || data.type !== 'sm-widget-connect') return;
+    if (!event.ports || !event.ports[0] || port) return;
+    port = event.ports[0];
+    if (retryTimer !== null) {
+      window.clearInterval(retryTimer);
+      retryTimer = null;
+    }
+    port.onmessage = function (msgEvent) {
+      var msg = msgEvent && msgEvent.data;
+      if (!msg || msg.kind !== 'init' || typeof msg.html !== 'string') return;
+      port.onmessage = null;
+      try { port.close(); } catch (_e) {}
+      document.open();
+      document.write(msg.html);
+      document.close();
+    };
+    if (typeof port.start === 'function') port.start();
+  });
+
+  sendReady();
+  retryTimer = window.setInterval(function () {
+    retryCount += 1;
+    if (port || retryCount > 40) {
+      window.clearInterval(retryTimer);
+      retryTimer = null;
+      return;
+    }
+    sendReady();
+  }, 50);
+})();
+</script>
+</head>
+<body></body>
+</html>`;
+        response.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; sandbox allow-scripts",
+          'Cache-Control': 'public, max-age=3600',
+          'X-Content-Type-Options': 'nosniff',
+          'Referrer-Policy': 'no-referrer',
+        });
+        response.end(request.method === 'HEAD' ? undefined : widgetSandboxHtml);
+        return;
+      }
       if (url.pathname === '/api/health' && request.method === 'GET') {
         return send(response, 200, {
           ok: true,
@@ -3455,7 +3545,7 @@ export async function createWorkspaceServer(options = {}) {
         response.writeHead(401, { 'Cache-Control': 'no-store' }); response.end(); return;
       }
       const principal = firebasePrincipal || authSession?.session.principal || null;
-      if (principal && workspacePool) await Promise.all(Object.keys(connectorFactory).map((id) => hydrateActorConnector(principal, id)));
+      if (principal && oauthPool) await Promise.all(Object.keys(connectorFactory).map((id) => hydrateActorConnector(principal, id)));
       const userDbPath = principalDatabasePath(dbPath, principal);
       const context = { runtimeId, principal, connectorPrincipal: principal || localConnectorPrincipal, connectorPool, databasePath: userDbPath, googleConnector: principalConnector(principal), collaborationStore, workspacePool, legacySqliteRuntime: legacyRuntime };
       await workspaceContext.run(context, async () => {
@@ -3471,6 +3561,15 @@ export async function createWorkspaceServer(options = {}) {
         }
         if (url.pathname.startsWith('/api/v3/')) {
           assertOrigin(request, { publicOrigin, production, env: runtimeEnv });
+          if (
+            runtimeEnv.ENABLE_PYTHON_SANDBOX !== '1' &&
+            /^\/api\/v3\/spaces\/[^/]+\/runtime(\/|$)/.test(url.pathname)
+          ) {
+            return send(response, 503, {
+              error: 'PYTHON_SANDBOX_DISABLED',
+              message: 'Python runtime sandbox is currently disabled — your Cards, notes, and formulas work normally meanwhile.',
+            });
+          }
           const handled = await v3Router(request, response, url);
           if (handled) return;
         }
@@ -3492,7 +3591,7 @@ export async function createWorkspaceServer(options = {}) {
               requestContext = { ...context, databasePath: member.owner_database, sharedRole: member.role, sharedOwner: member.owner_identity };
             }
           }
-          await workspaceContext.run(requestContext, () => handleApi(request, response, url, { agentFetchImpl: options.agentFetchImpl || globalThis.fetch, graphitiGateway: contextGateway, projectPrincipleCurator, principal, connectorPrincipal: principal || localConnectorPrincipal, env: runtimeEnv, activeAppBuilds, collaborationStore, appletOwnerDatabase: userDbPath, assistant, workspacePool, connectorPool, pendingGoogleAuthorizations, oauthStoreFor: connectorOAuthStore, nebulaHostFor: async (actor) => createNebulaHostForWorkspace({ env: runtimeEnv, fetchImpl: options.agentFetchImpl || globalThis.fetch, connectorPool, principal: actor }) }));
+          await workspaceContext.run(requestContext, () => handleApi(request, response, url, { agentFetchImpl: options.agentFetchImpl || globalThis.fetch, graphitiGateway: contextGateway, projectPrincipleCurator, principal, connectorPrincipal: principal || localConnectorPrincipal, env: runtimeEnv, activeAppBuilds, collaborationStore, appletOwnerDatabase: userDbPath, assistant, workspacePool, connectorPool, pendingGoogleAuthorizations, oauthStoreFor: connectorOAuthStore, aiEphemeralStore, nebulaHostFor: async (actor) => createNebulaHostForWorkspace({ env: runtimeEnv, fetchImpl: options.agentFetchImpl || globalThis.fetch, connectorPool, principal: actor }) }));
           return;
         }
         if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405); response.end(); return; }

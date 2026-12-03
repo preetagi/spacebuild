@@ -16,7 +16,12 @@ import { getOrCreateAutoOntology } from '../ontology-runtime/auto-ontology.js';
 import { createNebulaToolset, runOfflineMultiTurnFallback } from './nebula-tools.js';
 import { V3StoreError } from './store.js';
 import { classifyChatBuildIntent } from './intent-gate.js';
-import { recallUnifiedContext } from '../nebula-core/contextual-memory.js';
+import {
+  extractMemoryCandidatesFromText,
+  recallUnifiedContext,
+  rememberUnifiedFact,
+} from '../nebula-core/contextual-memory.js';
+import { createNebulaCoreStore } from '../nebula-core/store.js';
 import { createEphemeralStore } from './ephemeral-store.js';
 
 const activeTurns = new Map();
@@ -407,6 +412,20 @@ export async function runNebulaTurn({
   const turnStartedAtMs = Date.now();
   const cfg = resolveV3LlmConfig(env);
   const pgPool = resolveTelemetryPool({ store, telemetryPool, env });
+  const activeNebulaStore =
+    nebulaStore ||
+    store?._nebulaStore ||
+    (() => {
+      const created = createNebulaCoreStore({ pool: pgPool || store?.pool || null });
+      if (store && typeof store === 'object') {
+        try {
+          store._nebulaStore = created;
+        } catch {
+          // Ignore frozen store objects
+        }
+      }
+      return created;
+    })();
   const activeEphemeralStore = ephemeralStore || createEphemeralStore({ pool: pgPool, env });
   const cleanClientId = typeof clientId === 'string' && clientId.trim() ? clientId.trim() : null;
   const effectiveTurnId = typeof turnId === 'string' && turnId.trim() ? turnId.trim() : makeId('trn');
@@ -643,7 +662,7 @@ export async function runNebulaTurn({
 
     const [recalledUnified, semanticContext] = await Promise.all([recallUnifiedContext({
       spaceStore: store,
-      nebulaStore: nebulaStore || store?._nebulaStore || null,
+      nebulaStore: activeNebulaStore,
       actor,
       query: userText,
       accessibleSpaceIds,
@@ -1084,6 +1103,28 @@ export async function runNebulaTurn({
     status: finalStatus,
     streamGeneration,
   });
+
+  if (finalStatus === 'completed') {
+    try {
+      const passiveCandidates = extractMemoryCandidatesFromText(userText);
+      if (passiveCandidates.length > 0) {
+        const candidate = passiveCandidates[0];
+        await rememberUnifiedFact({
+          spaceStore: store,
+          nebulaStore: activeNebulaStore,
+          actor,
+          content: candidate.content,
+          sourceSpaceId: activeSpaceId || null,
+          ownershipKind: 'user_preference',
+          subject: candidate.triple?.subject || null,
+          relation: candidate.triple?.relation || null,
+          object: candidate.triple?.object || null,
+        });
+      }
+    } catch {
+      // Non-fatal passive memory extraction failure
+    }
+  }
 
   const totalMs = Math.max(0, Date.now() - turnStartedAtMs);
   const effectiveTtftMs = typeof ttftMs === 'number' && Number.isFinite(ttftMs) ? ttftMs : totalMs;

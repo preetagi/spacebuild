@@ -1,4 +1,4 @@
-import type { KeyboardEvent, RefObject } from "react"
+import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react"
 import {
   ArrowUp,
   CornerDownRight,
@@ -11,10 +11,10 @@ import {
   X,
 } from "lucide-react"
 import type { SpaceCardDefinition as CardSpec, SpaceRole } from "@space-mango/spec"
+import { track } from "@/lib/track"
 import { NebulaMessageBlocks } from "../NebulaMessageBlocks"
 import { isRetryableMessageStatus, isStreamingMessageStatus } from "./desk-helpers"
 import type { NebulaAssistantDrawerTab } from "./NebulaAssistantDrawer"
-import { NebulaV5Feed } from "./NebulaV5Feed"
 import type { ChatRuntime } from "./useChatRuntime"
 import type { NebulaV5Runtime } from "./useNebulaV5Runtime"
 import type { BackgroundJobInfo, PollData, SpaceDetailResponse } from "./ui-types"
@@ -57,7 +57,6 @@ export type ChatPanelProps = {
 
 export function ChatPanel({
   runtime,
-  nebulaV5,
   chatExpanded,
   showChatHistory,
   spaceDetail,
@@ -82,8 +81,28 @@ export function ChatPanel({
   onVotePoll,
   onClosePoll,
 }: ChatPanelProps) {
-  const isBusy = runtime.busy || Boolean(nebulaV5?.submitting)
-  const pendingConfCount = nebulaV5?.pendingConfirmations.length ?? 0
+  const isBusy = runtime.busy
+  const seenJobIdsRef = useRef<Set<string>>(new Set())
+
+  useEffect(() => {
+    for (const job of activeJobs) {
+      if ((job.status === "pending" || job.status === "running") && !seenJobIdsRef.current.has(job.id)) {
+        seenJobIdsRef.current.add(job.id)
+        track("space_build_dispatched", {
+          spaceId: job.spaceId ?? spaceDetail?.space.id,
+          source: "chat_panel",
+        })
+      }
+    }
+  }, [activeJobs, spaceDetail?.space.id])
+
+  function handleDiscardDraft(source: "nebula_bar" | "chat_panel") {
+    track("diff_draft_discarded", {
+      spaceId: spaceDetail?.space.id,
+      source,
+    })
+    void onDiscardDraft()
+  }
 
   async function handleUnifiedSend(overridePrompt?: string) {
     const text = (overridePrompt ?? runtime.draft).trim()
@@ -91,11 +110,11 @@ export function ChatPanel({
     if (!overridePrompt) {
       runtime.setDraft("")
     }
-    if (nebulaV5 && !runtime.replyingTo) {
-      if (!chatExpanded) onExpandChat()
-      await nebulaV5.submitPrompt(text)
-      return
-    }
+    if (!chatExpanded) onExpandChat()
+    track("prompt_submitted", {
+      spaceId: spaceDetail?.space.id,
+      source: overridePrompt ? "quick_chip" : "composer",
+    })
     await runtime.send(text)
   }
 
@@ -136,20 +155,11 @@ export function ChatPanel({
                   type="button"
                   className="v3-pill-action"
                   disabled={publishBusy}
-                  onClick={() => void onDiscardDraft()}
+                  onClick={() => handleDiscardDraft("nebula_bar")}
                 >
                   Undo
                 </button>
               </>
-            )}
-            {pendingConfCount > 0 && (
-              <button
-                type="button"
-                className="v3-pill-action v3-pill-action--mango"
-                onClick={onExpandChat}
-              >
-                {pendingConfCount} waiting confirmation
-              </button>
             )}
             {currentRole === "owner" && totalApprovalBadge > 0 && (
               <button
@@ -365,7 +375,7 @@ export function ChatPanel({
                 type="button"
                 className="v3-pill-action"
                 disabled={publishBusy}
-                onClick={() => void onDiscardDraft()}
+                onClick={() => handleDiscardDraft("chat_panel")}
               >
                 Undo
               </button>
@@ -375,7 +385,6 @@ export function ChatPanel({
       </div>
 
       <div ref={chatScrollRef} className="v3-chat-messages" aria-live="polite">
-        {nebulaV5 && <NebulaV5Feed nebulaV5={nebulaV5} onOpenSpace={onSelectSpace} />}
         {activeJobs.map((job) => (
           <div key={job.id} className="v3-job-progress-card">
             <img
@@ -415,7 +424,7 @@ export function ChatPanel({
           </div>
         ))}
 
-        {runtime.messages.length === 0 && (!nebulaV5 || nebulaV5.requests.length === 0) ? (
+        {runtime.messages.length === 0 ? (
           <div className="v3-chat-empty">
             <p>Ask Nebula what needs attention, update an item, or build a new Space.</p>
             <span>You can switch Spaces top-left at any time while keeping Chat open.</span>
@@ -461,9 +470,13 @@ export function ChatPanel({
                       void onOpenBuildSpace(targetSpaceId, targetCardId)
                     }
                     onCancelBuild={(taskId) => onCancelJob(taskId)}
-                    onRetryBuild={(taskId, block) =>
-                      runtime.send(`Retry building ${block.title} (${taskId})`)
-                    }
+                    onRetryBuild={(taskId, block) => {
+                      track("space_build_dispatched", {
+                        spaceId: spaceDetail?.space.id,
+                        source: "retry_build",
+                      })
+                      void runtime.send(`Retry building ${block.title} (${taskId})`)
+                    }}
                     pollsById={pollsById}
                     onVotePoll={onVotePoll}
                     onClosePoll={onClosePoll}

@@ -34,6 +34,8 @@ export const WIDGET_CSP_POLICY = resolveWidgetCspPolicy("data-only")
 
 export const WIDGET_CSP_META = `<meta http-equiv="Content-Security-Policy" content="${WIDGET_CSP_POLICY}">`
 
+export const WIDGET_SANDBOX_PATH = "/__widget-sandbox"
+
 export const VEIL_CSS = "html, body { opacity: 0 !important; }"
 
 export const WIDGET_MIN_HEIGHT_FLOOR_PX = 120
@@ -70,6 +72,7 @@ export type WidgetClientPortMessageV4 =
     }
 
 export type WidgetHostPortMessageV4 =
+  | { kind: "init"; html: string; themeTokens?: WidgetThemeTokensV4 }
   | {
       kind: "rpc-response"
       callId: string

@@ -188,18 +188,35 @@ function findSupersessionTarget(activeEpisodes, newContent) {
   return bestId;
 }
 
-async function loadActiveMemoryState(store, actor, { spaceId = null } = {}) {
+async function loadActiveMemoryState(store, actor, { spaceId = null, query = '', limit = 50 } = {}) {
   const forgottenSet = getForgottenSet(store, forgottenByStore);
   const forgottenEdgeSet = getForgottenSet(store, forgottenEdgesByStore);
+  const q = String(query || '').trim();
   let episodes = [];
   let edges = [];
 
-  if (typeof store?.listMemoryPrinciples === 'function') {
-    const res = await store.listMemoryPrinciples(actor, { spaceId });
+  if (q && typeof store?.searchMemory === 'function') {
+    const searchHits = await store.searchMemory(actor, q, {
+      spaceId,
+      limit: Math.max(25, Number(limit) || 25),
+      includeSuperseded: false,
+    });
+    episodes = Array.isArray(searchHits) ? searchHits : [];
+
+    if (typeof store?.listMemoryPrinciples === 'function') {
+      const res = await store.listMemoryPrinciples(actor, { spaceId, limit: Math.max(50, Number(limit) || 50) });
+      edges = Array.isArray(res?.edges) ? res.edges : [];
+      // Fallback to recent principles if indexed search returned no hits (e.g. pure synonym/typo queries)
+      if (episodes.length === 0 && Array.isArray(res?.principles)) {
+        episodes = res.principles;
+      }
+    }
+  } else if (typeof store?.listMemoryPrinciples === 'function') {
+    const res = await store.listMemoryPrinciples(actor, { spaceId, limit });
     episodes = Array.isArray(res?.principles) ? res.principles : [];
     edges = Array.isArray(res?.edges) ? res.edges : [];
   } else if (typeof store?.searchMemory === 'function') {
-    episodes = await store.searchMemory(actor, '', { spaceId, limit: 100, includeSuperseded: false });
+    episodes = await store.searchMemory(actor, '', { spaceId, limit: Math.max(100, Number(limit) || 100), includeSuperseded: false });
   }
 
   const activeEpisodes = episodes.filter((ep) => isEpisodeActive(ep, forgottenSet));
@@ -233,8 +250,19 @@ export async function rememberFact(
 
   let resolvedSupersedesId = supersedesId || null;
   if (!resolvedSupersedesId) {
-    const { activeEpisodes } = await loadActiveMemoryState(store, actor, { spaceId });
-    resolvedSupersedesId = findSupersessionTarget(activeEpisodes, cleanContent);
+    const { activeEpisodes, forgottenSet } = await loadActiveMemoryState(store, actor, { spaceId, query: cleanContent, limit: 50 });
+    let candidates = activeEpisodes;
+    if (typeof store?.listMemoryPrinciples === 'function') {
+      const recentRes = await store.listMemoryPrinciples(actor, { spaceId, limit: 50 });
+      const recentActive = (Array.isArray(recentRes?.principles) ? recentRes.principles : [])
+        .filter((ep) => isEpisodeActive(ep, forgottenSet));
+      const byId = new Map(candidates.map((ep) => [ep.id, ep]));
+      for (const ep of recentActive) {
+        if (!byId.has(ep.id)) byId.set(ep.id, ep);
+      }
+      candidates = Array.from(byId.values());
+    }
+    resolvedSupersedesId = findSupersessionTarget(candidates, cleanContent);
   }
 
   const episode = await store.rememberEpisode(actor, {
@@ -270,9 +298,13 @@ export async function recallMemories(
   actor,
   { query = '', spaceId = null, limit = 3 } = {}
 ) {
-  const { activeEpisodes, activeEdges } = await loadActiveMemoryState(store, actor, { spaceId });
   const q = String(query || '').trim();
   const maxResults = Math.max(1, Math.min(25, Number(limit) || 3));
+  const { activeEpisodes, activeEdges } = await loadActiveMemoryState(store, actor, {
+    spaceId,
+    query: q,
+    limit: Math.max(maxResults * 4, 25),
+  });
 
   if (!q) {
     return activeEpisodes.slice(0, maxResults).map((ep) => ({ ...ep, score: 1 }));
@@ -350,6 +382,11 @@ export async function recallMemories(
 
     // 6. Trigram similarity tie-breaker
     score += trigramSimilarity(qLower, contentLower) * 8;
+
+    // 7. Store-level search rank boost (e.g. Postgres search_tsv / memory_edges)
+    if (Number(ep.rank) > 0) {
+      score += Math.min(15, Number(ep.rank) * 5);
+    }
 
     if (score > 1.5) {
       scored.push({ ...ep, score: Number(score.toFixed(3)) });

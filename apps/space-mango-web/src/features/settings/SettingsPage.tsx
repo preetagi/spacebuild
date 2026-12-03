@@ -40,10 +40,26 @@ function connectorError(error: unknown) {
   return error instanceof Error ? error.message : "Connectors could not be loaded. Try again."
 }
 
-function safeAuthUrl(value: string) {
-  const url = new URL(value, window.location.origin)
+const ALLOWED_OAUTH_HOSTS = new Set([
+  "accounts.google.com",
+  "slack.com",
+  "api.notion.com",
+  "github.com",
+  "login.microsoftonline.com",
+  "www.dropbox.com",
+  "linear.app",
+  "trello.com",
+  "auth.atlassian.com",
+  "airtable.com",
+  "app.hubspot.com",
+  "zoom.us",
+])
+
+export function safeAuthUrl(value: string) {
+  const baseOrigin = typeof window !== "undefined" ? window.location.origin : "https://app.spacemango.local"
+  const url = new URL(value, baseOrigin)
   const localHttp = url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-  if (url.hostname !== "accounts.google.com" || url.protocol !== "https:" && !localHttp) {
+  if (!ALLOWED_OAUTH_HOSTS.has(url.hostname) || (url.protocol !== "https:" && !localHttp)) {
     throw new Error("This connector returned an invalid sign-in address.")
   }
   return url.toString()
@@ -117,14 +133,28 @@ export function SettingsPage({ onBack, onSignOut }: { onBack: () => void; onSign
     return () => controller.abort()
   }, [])
 
+  const showAllConnectors = useMemo(() => {
+    if (import.meta.env?.DEV) return true
+    if (typeof window === "undefined") return false
+    return new URLSearchParams(window.location.search).get("allConnectors") === "1"
+  }, [])
+
+  const visibleConnectors = useMemo(
+    () =>
+      showAllConnectors
+        ? connectors
+        : connectors.filter((connector) => connector.state !== "setup_required"),
+    [connectors, showAllConnectors],
+  )
+
   const groupedConnectors = useMemo(() => {
     const groups = new Map<string, Connector[]>()
-    for (const connector of connectors) {
+    for (const connector of visibleConnectors) {
       const category = connector.category || "other"
       groups.set(category, [...(groups.get(category) || []), connector])
     }
     return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))
-  }, [connectors])
+  }, [visibleConnectors])
 
   async function changeConnector(connector: Connector) {
     if (busyConnector || !connector.configured || !connector.connectable && !connector.connected) return
@@ -197,9 +227,9 @@ export function SettingsPage({ onBack, onSignOut }: { onBack: () => void; onSign
               </div>
               {notice && <p className="settings-notice" role="status"><Check aria-hidden="true" />{notice}</p>}
               {connectorErrorText && <div className="settings-alert" role="alert"><span>{connectorErrorText}</span><button type="button" onClick={() => void loadConnectors()} aria-label="Retry loading connectors"><LoaderCircle aria-hidden="true" /></button></div>}
-              {loadingConnectors && !connectors.length && !connectorErrorText ? <p className="settings-loading" role="status"><LoaderCircle className="settings-spin" aria-hidden="true" />Loading connectors…</p>
-                : connectorErrorText && !connectors.length ? null
-                  : !connectors.length ? <div className="settings-empty"><PlugZap aria-hidden="true" /><h3>No connectors are available yet</h3><p>Connector options will appear here when they’re enabled for this workspace.</p></div>
+              {loadingConnectors && !visibleConnectors.length && !connectorErrorText ? <p className="settings-loading" role="status"><LoaderCircle className="settings-spin" aria-hidden="true" />Loading connectors…</p>
+                : connectorErrorText && !visibleConnectors.length ? null
+                  : !visibleConnectors.length ? <div className="settings-empty"><PlugZap aria-hidden="true" /><h3>No connectors are available yet</h3><p>Connector options will appear here when they’re enabled for this workspace.</p></div>
                     : <div className="connector-groups">{groupedConnectors.map(([category, items]) => <div className="connector-group" key={category}>
                       <h3>{pretty(category)}</h3>
                       <div className="connector-list">{items.map((connector) => <ConnectorRow key={connector.id} connector={connector} busy={busyConnector === connector.id} onChange={() => void changeConnector(connector)} />)}</div>
