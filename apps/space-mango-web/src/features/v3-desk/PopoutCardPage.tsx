@@ -72,8 +72,8 @@ const POPOUT_STYLES = `
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px clamp(14px, 3vw, 28px);
+  gap: 12px;
+  padding: 12px clamp(16px, 3vw, 28px);
   border-bottom: 1px solid var(--sm-border, #E4DED2);
   background: var(--sm-bg, #FAF7F0);
 }
@@ -91,15 +91,15 @@ const POPOUT_STYLES = `
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 38px;
-  padding: 6px 12px;
+  min-height: 40px;
+  padding: 8px 12px;
   border: 1px solid var(--sm-border, #E4DED2);
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--sm-surface, #FFFFFF);
   color: var(--sm-ink, #0F1D3A);
   font-size: 0.85rem;
-  font-weight: 700;
-  box-shadow: var(--sm-shadow-soft, 0 8px 24px rgba(15, 29, 58, 0.06));
+  font-weight: 500;
+  box-shadow: var(--sm-shadow-soft, 0 1px 3px rgba(0, 0, 0, 0.05));
   cursor: pointer;
 }
 :where(.v3-popout-pill:hover) {
@@ -114,21 +114,21 @@ const POPOUT_STYLES = `
 :where(.v3-popout-tag) {
   display: inline-flex;
   align-items: center;
-  min-height: 30px;
-  padding: 3px 10px;
-  border-radius: 999px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 6px;
   background: var(--sm-surface-tinted, #F4EFE6);
   border: 1px solid var(--sm-border, #E4DED2);
   color: var(--sm-ink-muted, #53627A);
   font-size: 0.76rem;
-  font-weight: 700;
+  font-weight: 500;
 }
 :where(.v3-popout-menu) {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
   z-index: 45;
-  width: min(300px, calc(100vw - 28px));
+  width: min(300px, calc(100vw - 32px));
   max-height: 68dvh;
   overflow-y: auto;
   padding: 12px;
@@ -136,7 +136,7 @@ const POPOUT_STYLES = `
   border: 1px solid var(--sm-border, #E4DED2);
   background: var(--sm-surface, #FFFFFF);
   color: var(--sm-ink, #0F1D3A);
-  box-shadow: var(--sm-shadow-elevated, 0 18px 46px rgba(15, 29, 58, 0.14));
+  box-shadow: var(--sm-shadow-elevated, 0 8px 24px rgba(0, 0, 0, 0.08));
 }
 :where(.v3-popout-menu-list) {
   list-style: none;
@@ -144,13 +144,13 @@ const POPOUT_STYLES = `
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 :where(.v3-popout-main) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 20px clamp(14px, 3vw, 32px) 48px;
+  padding: 20px clamp(16px, 3vw, 32px) 48px;
 }
 :where(.v3-popout-card-shell) {
   max-width: 960px;
@@ -213,7 +213,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
   const [loading, setLoading] = useState(() => Boolean(spaceId && cardId))
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState(() =>
-    !spaceId || !cardId ? "This Card link is missing its Space or Card details." : "",
+    !spaceId || !cardId ? "This Card link is missing its Space or Card details" : "",
   )
   const [notice, setNotice] = useState("")
   const [activeViewId, setActiveViewId] = useState("")
@@ -286,7 +286,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
   const loadPopoutSpace = useCallback(
     async (opts: { signal?: AbortSignal; quiet?: boolean } = {}) => {
       if (!spaceId || !cardId) {
-        setError("This Card link is missing its Space or Card details.")
+        setError("This Card link is missing its Space or Card details")
         setLoading(false)
         return
       }
@@ -302,7 +302,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
         applyLoadedSpace(detail)
       } catch (err) {
         if (opts.signal?.aborted) return
-        const msg = err instanceof Error ? err.message : "Could not open this Card right now."
+        const msg = err instanceof Error ? err.message : "Could not open this Card right now"
         setError(msg)
       } finally {
         if (!opts.signal?.aborted) {
@@ -324,7 +324,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
       })
       .catch((err) => {
         if (controller.signal.aborted) return
-        const msg = err instanceof Error ? err.message : "Could not open this Card right now."
+        const msg = err instanceof Error ? err.message : "Could not open this Card right now"
         setError(msg)
       })
       .finally(() => {
@@ -369,7 +369,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
       const msg =
         typeof payload.message === "string" && payload.message
           ? payload.message
-          : "Your access to this Space was updated."
+          : "Your access to this Space was updated"
       setError(msg)
     },
   })
@@ -550,7 +550,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
     } else if (res.status === "awaiting_approval" && res.task) {
       const createdTask = res.task
       setSpaceDetail((prev) => (prev ? { ...prev, tasks: [createdTask, ...prev.tasks] } : prev))
-      setNotice(res.message || "Needs your okay — saved for review in your Space.")
+      setNotice(res.message || "Needs your okay — saved for review in your Space")
     }
     return { status: res.status, message: res.message }
   }
@@ -583,7 +583,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
     } else if (res.status === "awaiting_approval" && res.task) {
       const createdTask = res.task
       setSpaceDetail((prev) => (prev ? { ...prev, tasks: [createdTask, ...prev.tasks] } : prev))
-      setNotice(res.message || "Needs your okay — saved for review in your Space.")
+      setNotice(res.message || "Needs your okay — saved for review in your Space")
     }
     return { status: res.status, message: res.message }
   }
@@ -648,7 +648,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
       )
       broadcastDataChange(`reaction:${targetCardId}`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save reaction.")
+      setError(err instanceof Error ? err.message : "Could not save reaction")
     }
   }
 
@@ -690,7 +690,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
   async function handleRefreshAll() {
     await loadPopoutSpace({ quiet: true })
     await refreshQueriesForEntity()
-    setNotice("Card refreshed.")
+    setNotice("Card refreshed")
   }
 
   async function handleDirectAddSubmit(event: FormEvent) {
@@ -704,9 +704,9 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
       await handleCreateRecord(entityId, directAddValues)
       setDirectAddOpen(false)
       setDirectAddValues({})
-      setNotice("Entry added.")
+      setNotice("Entry added")
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save entry.")
+      setError(err instanceof Error ? err.message : "Could not save entry")
     } finally {
       setDirectAddBusy(false)
     }
@@ -738,7 +738,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
             className="v3-btn v3-btn--ghost-xs"
             onClick={handleBackToSpace}
           >
-            <ArrowLeft size={14} aria-hidden="true" />
+            <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>Back to Space</span>
           </button>
 
@@ -763,7 +763,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
               <span className="v3-popout-pill-label">
                 {spaceDetail ? spaceDetail.space.name : "Space"}
               </span>
-              <ChevronDown size={15} aria-hidden="true" />
+              <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
 
             {spaceMenuOpen && (
@@ -776,7 +776,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                     aria-label="Close Space menu"
                     onClick={() => setSpaceMenuOpen(false)}
                   >
-                    <X size={15} aria-hidden="true" />
+                    <X size={16} strokeWidth={1.5} aria-hidden="true" />
                   </button>
                 </div>
 
@@ -819,7 +819,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                     className="v3-btn v3-btn--soft-xs"
                     onClick={handleBackToSpace}
                   >
-                    <ArrowLeft size={13} aria-hidden="true" />
+                    <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
                     <span>Back to Space</span>
                   </button>
                 </div>
@@ -838,7 +838,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
             disabled={loading || refreshing}
             onClick={() => void handleRefreshAll()}
           >
-            <RotateCcw size={15} className={refreshing ? "v3-spin" : ""} aria-hidden="true" />
+            <RotateCcw size={16} strokeWidth={1.5} className={refreshing ? "v3-spin" : ""} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -848,9 +848,9 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
             onClick={() => setExpanded((prev) => !prev)}
           >
             {expanded ? (
-              <Minimize2 size={15} aria-hidden="true" />
+              <Minimize2 size={16} strokeWidth={1.5} aria-hidden="true" />
             ) : (
-              <Maximize2 size={15} aria-hidden="true" />
+              <Maximize2 size={16} strokeWidth={1.5} aria-hidden="true" />
             )}
           </button>
           <button
@@ -860,7 +860,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
             title="Close"
             onClick={handleClosePopout}
           >
-            <X size={15} aria-hidden="true" />
+            <X size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
       </header>
@@ -870,7 +870,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
           <div className="v3-banners">
             {error && (
               <div className="v3-banner v3-banner--error" role="alert">
-                <AlertCircle size={18} aria-hidden="true" />
+                <AlertCircle size={18} strokeWidth={1.5} aria-hidden="true" />
                 <span>{error}</span>
                 <div className="v3-banner-actions">
                   <button
@@ -886,7 +886,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                     aria-label="Dismiss error"
                     onClick={() => setError("")}
                   >
-                    <X size={15} aria-hidden="true" />
+                    <X size={16} strokeWidth={1.5} aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -900,7 +900,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                   aria-label="Dismiss notice"
                   onClick={() => setNotice("")}
                 >
-                  <X size={15} aria-hidden="true" />
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -910,8 +910,8 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
         {loading ? (
           <section className="v3-skeleton-stage" aria-label="Loading Card">
             <div className="v3-skeleton-status">
-              <LoaderCircle className="v3-spin" size={18} aria-hidden="true" />
-              <span>Opening your Card…</span>
+              <LoaderCircle className="v3-spin" size={18} strokeWidth={1.5} aria-hidden="true" />
+              <span>Opening your Card</span>
             </div>
             <div className="v3-popout-card-shell">
               <div className="v3-skeleton-card" />
@@ -921,7 +921,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
           <section className="v3-empty-desk" role="status" aria-label="Card unavailable">
             <h1 className="v3-empty-desk-title">This Card isn’t available</h1>
             <p className="v3-empty-desk-copy">
-              {error || "It may have been moved, hidden, or removed from this Space."}
+              {error || "It may have been moved, hidden, or removed from this Space"}
             </p>
             <div className="v3-starter-chips">
               <button
@@ -936,7 +936,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                 className="v3-btn v3-btn--primary"
                 onClick={handleBackToSpace}
               >
-                <ArrowLeft size={14} aria-hidden="true" />
+                <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>Back to Space</span>
               </button>
             </div>
@@ -956,7 +956,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                       className="v3-btn v3-btn--ghost-xs"
                       onClick={handleBackFromDetail}
                     >
-                      <ArrowLeft size={14} aria-hidden="true" />
+                      <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
                       <span>Back</span>
                     </button>
                   )}
@@ -1000,7 +1000,11 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                         onClick={() => handleSelectView(view.id)}
                       >
                         <span>{view.label}</span>
-                        {recordCount > 0 && <span className="v3-badge-count">{recordCount}</span>}
+                        {recordCount > 0 && (
+                          <span className="v3-badge-count" style={{ fontVariantNumeric: "tabular-nums" }}>
+                            {recordCount}
+                          </span>
+                        )}
                       </button>
                     )
                   })}
@@ -1012,7 +1016,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                       style={{ marginLeft: "auto" }}
                       onClick={() => setDirectAddOpen(true)}
                     >
-                      <Plus size={13} aria-hidden="true" />
+                      <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
                       <span>Add</span>
                     </button>
                   )}
@@ -1022,7 +1026,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
 
             <div className="v3-card-body">
               {isDocSurface ? (
-                <Suspense fallback={<div className="v3-muted-note">Opening document…</div>}>
+                <Suspense fallback={<div className="v3-muted-note">Opening document</div>}>
                   <LazyLivingDocCard
                     spaceId={spaceDetail.space.id}
                     docId={activeView?.docId || card.docId || `doc-${card.id}`}
@@ -1052,7 +1056,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                 <CompanionCard
                   spaceId={spaceDetail.space.id}
                   companion={activeDocument.companion}
-                  onCelebrate={() => setNotice("Celebrated with companion!")}
+                  onCelebrate={() => setNotice("Celebrated with companion")}
                 />
               ) : activeView ? (
                 (() => {
@@ -1088,16 +1092,16 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                           if (activeView.id !== card.defaultViewId) {
                             setActiveViewId(card.defaultViewId)
                           }
-                          setNotice("Entry saved.")
+                          setNotice("Entry saved")
                         }}
                       />
                     ))
                   ) : (
-                    <p className="v3-muted-note">This Card view is ready.</p>
+                    <p className="v3-muted-note">This Card view is ready</p>
                   )
                 })()
               ) : (
-                <p className="v3-muted-note">This Card has no views yet.</p>
+                <p className="v3-muted-note">This Card has no views yet</p>
               )}
             </div>
 
@@ -1126,7 +1130,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
             <header className="v3-dialog-header">
               <h2
                 id="v3-popout-add-title"
-                style={{ fontSize: "1.1rem", fontWeight: 700, margin: 0, color: "var(--sm-ink)" }}
+                style={{ fontSize: "1.1rem", fontWeight: 600, margin: 0, color: "var(--sm-ink)" }}
               >
                 Add entry to {card.title}
               </h2>
@@ -1139,7 +1143,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                   setDirectAddValues({})
                 }}
               >
-                <X size={16} aria-hidden="true" />
+                <X size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             </header>
             <form
@@ -1149,7 +1153,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
               <div className="v3-dialog-scroll-body">
                 {(() => {
                   const entity = activeDocument.entities[primaryEntityId]
-                  if (!entity) return <p>No fields available yet.</p>
+                  if (!entity) return <p>No fields available yet</p>
                   return Object.entries(entity.fields).map(([fid, fspec]) => {
                     const fieldType = String(fspec.type)
                     const isNumeric =
@@ -1158,12 +1162,12 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                       fieldType === "rating" ||
                       fieldType === "progress"
                     return (
-                      <div key={fid} style={{ marginBottom: "14px" }}>
+                      <div key={fid} style={{ marginBottom: "16px" }}>
                         <label
                           style={{
                             display: "block",
                             fontSize: "0.85rem",
-                            fontWeight: 600,
+                            fontWeight: 500,
                             marginBottom: "4px",
                             color: "var(--sm-ink)",
                           }}
@@ -1179,7 +1183,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                               setDirectAddValues((v) => ({ ...v, [fid]: e.target.value }))
                             }
                           >
-                            <option value="">Select {fspec.label.toLowerCase()}…</option>
+                            <option value="">Select {fspec.label.toLowerCase()}</option>
                             {fspec.options.map((opt) => (
                               <option key={opt} value={opt}>
                                 {opt}
@@ -1225,7 +1229,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                             type="text"
                             className="v3-input"
                             required={Boolean(fspec.required)}
-                            placeholder={fspec.placeholder || `Enter ${fspec.label.toLowerCase()}…`}
+                            placeholder={fspec.placeholder || `Enter ${fspec.label.toLowerCase()}`}
                             value={(directAddValues[fid] as string | undefined) ?? ""}
                             onChange={(e) =>
                               setDirectAddValues((v) => ({ ...v, [fid]: e.target.value }))
@@ -1250,7 +1254,7 @@ export function PopoutCardPage({ spaceId, cardId, onBackToSpace }: PopoutCardPag
                   Cancel
                 </button>
                 <button type="submit" className="v3-btn v3-btn--primary" disabled={directAddBusy}>
-                  {directAddBusy ? "Saving…" : "Save entry"}
+                  {directAddBusy ? "Saving" : "Save entry"}
                 </button>
               </footer>
             </form>

@@ -57,7 +57,7 @@ export function TagsFieldInput({
                   aria-label={`Remove ${tag}`}
                   onClick={() => removeTag(tag)}
                 >
-                  <X size={11} aria-hidden="true" />
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               )}
             </span>
@@ -70,7 +70,7 @@ export function TagsFieldInput({
             id={inputId}
             type="text"
             className="v3-input"
-            placeholder={field.placeholder || "Type tag & press Enter…"}
+            placeholder={field.placeholder || "Type tag & press Enter"}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}

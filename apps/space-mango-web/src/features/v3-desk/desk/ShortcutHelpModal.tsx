@@ -41,7 +41,7 @@ export function ShortcutHelpModal({
             aria-label="Close keyboard shortcuts"
             onClick={onClose}
           >
-            <X size={16} aria-hidden="true" />
+            <X size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </header>
         <div className="v3-dialog-scroll-body">

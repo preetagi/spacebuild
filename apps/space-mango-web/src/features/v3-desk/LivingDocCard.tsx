@@ -10,10 +10,10 @@ import {
   CheckSquare,
   FileText,
   Heading2,
+  Layers,
   ListPlus,
   LoaderCircle,
   Lock,
-  Sparkles,
 } from "lucide-react"
 import { getDoc, saveDoc } from "./api"
 import { track } from "../../lib/track"
@@ -118,7 +118,7 @@ function SpaceEmbedNodeView({ node }: { node: { attrs: Record<string, unknown> }
     return (
       <NodeViewWrapper className="v3-doc-block v3-doc-embed-wrap v3-doc-embed-wrap--locked" contentEditable={false}>
         <div className="v3-embed-header-tag">
-          <Lock size={14} aria-hidden="true" />
+          <Lock size={16} strokeWidth={1.5} aria-hidden="true" />
           <span>{String(attrs.reason || "This live element is visible only to permitted Space members.")}</span>
         </div>
       </NodeViewWrapper>
@@ -273,7 +273,7 @@ function markdownToProseMirrorDoc(markdown: string, fallbackTitle: string): Reco
       type: "doc",
       content: [
         { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: fallbackTitle || "Notes" }] },
-        { type: "paragraph", content: [{ type: "text", text: "Write notes or type / to insert a live table, form, chart, or checklist." }] },
+        { type: "paragraph", content: [{ type: "text", text: "Write notes or type / to insert a live table, form, chart, or checklist" }] },
       ],
     }
   }
@@ -438,7 +438,7 @@ export function LivingDocCard(props: LivingDocCardProps) {
       TaskList,
       TaskItem.configure({ nested: true }),
       Placeholder.configure({
-        placeholder: "Write notes or type / to insert a live table, form, chart, or checklist…",
+        placeholder: "Write notes or type / to insert a live table, form, chart, or checklist",
       }),
       SpaceEmbedNode,
     ],
@@ -629,7 +629,7 @@ export function LivingDocCard(props: LivingDocCardProps) {
       <div className="v3-living-doc" data-card-surface="default">
         <div className="v3-doc-status-bar">
           <div className="v3-doc-status-left">
-            <FileText className="v3-doc-icon" aria-hidden="true" />
+            <FileText className="v3-doc-icon" size={18} strokeWidth={1.5} aria-hidden="true" />
             <span className="v3-doc-title-text">{title}</span>
           </div>
           <div className="v3-doc-status-right" style={{ position: "relative" }}>
@@ -639,12 +639,12 @@ export function LivingDocCard(props: LivingDocCardProps) {
               <>
                 {saveStatus === "saving" && (
                   <span className="v3-doc-saving">
-                    <LoaderCircle className="v3-spinner" size={14} aria-hidden="true" /> Saving…
+                    <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" /> Saving
                   </span>
                 )}
                 {saveStatus === "saved" && (
                   <span className="v3-doc-saved">
-                    <Check className="v3-check" size={14} aria-hidden="true" /> Saved
+                    <Check className="v3-check" size={16} strokeWidth={1.5} aria-hidden="true" /> Saved
                   </span>
                 )}
                 {saveStatus === "unsaved" && (
@@ -658,7 +658,7 @@ export function LivingDocCard(props: LivingDocCardProps) {
                     aria-haspopup="menu"
                     onClick={() => setInsertMenuOpen((v) => !v)}
                   >
-                    <ListPlus size={13} aria-hidden="true" />
+                    <ListPlus size={16} strokeWidth={1.5} aria-hidden="true" />
                     <span>Insert</span>
                   </button>
                 )}
@@ -678,7 +678,7 @@ export function LivingDocCard(props: LivingDocCardProps) {
                     setInsertMenuOpen(false)
                   }}
                 >
-                  <span><Heading2 size={14} aria-hidden="true" style={{ display: "inline", marginRight: 6 }} />Heading</span>
+                  <span><Heading2 size={16} strokeWidth={1.5} aria-hidden="true" style={{ display: "inline", marginRight: 8 }} />Heading</span>
                 </button>
                 <button
                   type="button"
@@ -691,7 +691,7 @@ export function LivingDocCard(props: LivingDocCardProps) {
                     setInsertMenuOpen(false)
                   }}
                 >
-                  <span><CheckSquare size={14} aria-hidden="true" style={{ display: "inline", marginRight: 6 }} />Checklist</span>
+                  <span><CheckSquare size={16} strokeWidth={1.5} aria-hidden="true" style={{ display: "inline", marginRight: 8 }} />Checklist</span>
                 </button>
                 <div className="v3-popover-divider" />
                 {DOC_EMBED_MENU_ITEMS.slice(0, 8).map((item) => (
@@ -703,7 +703,7 @@ export function LivingDocCard(props: LivingDocCardProps) {
                     onClick={() => insertEmbed(item.type)}
                   >
                     <span>
-                      <Sparkles size={14} aria-hidden="true" style={{ display: "inline", marginRight: 6 }} />
+                      <Layers size={16} strokeWidth={1.5} aria-hidden="true" style={{ display: "inline", marginRight: 8 }} />
                       {item.label}
                     </span>
                   </button>
@@ -724,15 +724,15 @@ export function LivingDocCard(props: LivingDocCardProps) {
               gap: "8px",
               flexWrap: "wrap",
               padding: "8px 12px",
-              borderRadius: "10px",
+              borderRadius: "8px",
               marginBottom: "8px",
               background: "var(--v3-warn-bg, #FEF3C7)",
               color: "var(--v3-warn-ink, #92400E)",
-              fontSize: "0.84rem",
+              fontSize: "0.875rem",
             }}
           >
             <span>{conflictState.message}</span>
-            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <button
                 type="button"
                 className="v3-btn v3-btn--soft-xs"
@@ -765,7 +765,7 @@ export function LivingDocCard(props: LivingDocCardProps) {
                   className="v3-slash-item"
                   onClick={() => insertEmbed(item.type)}
                 >
-                  <Sparkles className="v3-slash-icon" aria-hidden="true" />
+                  <Layers className="v3-slash-icon" size={16} strokeWidth={1.5} aria-hidden="true" />
                   <div>
                     <div className="v3-slash-label">{item.label}</div>
                     <div className="v3-slash-sub">{item.subtitle}</div>

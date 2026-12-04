@@ -123,7 +123,7 @@ export default function TableBlock({
   if (!entity) {
     return (
       <div className="v3-block-empty" role="status">
-        Table data is not configured yet.
+        Table data is not configured yet
       </div>
     )
   }
@@ -253,12 +253,12 @@ export default function TableBlock({
         {block.props.title && <h3 className="v3-block-title">{block.props.title}</h3>}
         <div className="v3-table-controls">
           <label className="v3-search-box">
-            <Search size={15} aria-hidden="true" />
+            <Search size={16} strokeWidth={1.5} aria-hidden="true" />
             <span className="v3-sr-only">Search {entity.label}</span>
             <input
               type="search"
               className="v3-search-input"
-              placeholder={`Search ${entity.label.toLowerCase()}…`}
+              placeholder={`Search ${entity.label.toLowerCase()}`}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
@@ -280,7 +280,7 @@ export default function TableBlock({
               title={listMode ? "Switch to table view" : "Switch to list view"}
               onClick={() => setListMode((prev) => !prev)}
             >
-              {listMode ? <Table2 size={14} aria-hidden="true" /> : <List size={14} aria-hidden="true" />}
+              {listMode ? <Table2 size={16} strokeWidth={1.5} aria-hidden="true" /> : <List size={16} strokeWidth={1.5} aria-hidden="true" />}
               <span className="hidden sm:inline">{listMode ? "Table" : "List"}</span>
             </button>
             <button
@@ -289,7 +289,7 @@ export default function TableBlock({
               title="Scan barcode or QR code"
               onClick={() => setScannerOpen(true)}
             >
-              <QrCode size={14} aria-hidden="true" />
+              <QrCode size={16} strokeWidth={1.5} aria-hidden="true" />
               <span className="hidden sm:inline">Scan</span>
             </button>
             <button
@@ -298,8 +298,8 @@ export default function TableBlock({
               onClick={handleExport}
               disabled={exporting || rawRecords.length === 0}
             >
-              <Download size={15} aria-hidden="true" />
-              <span>{exporting ? "Exporting…" : "CSV"}</span>
+              <Download size={16} strokeWidth={1.5} aria-hidden="true" />
+              <span>{exporting ? "Exporting" : "CSV"}</span>
             </button>
         </div>
       </div>
@@ -313,14 +313,14 @@ export default function TableBlock({
       {rawRecords.length === 0 ? (
         addingInline ? (
           <form
-            className="rounded-2xl border border-[#0F1D3A]/15 bg-[#FAF7F0] p-4"
+            className="rounded-2xl border border-[var(--sm-border)] bg-[var(--sm-surface-subtle)] p-4"
             onSubmit={(e) => {
               e.preventDefault()
               void saveInlineAdd()
             }}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
-              <strong className="text-sm font-semibold text-[#0F1D3A]">
+              <strong className="text-sm font-semibold text-[var(--sm-ink)]">
                 New {entity.label}
               </strong>
             </div>
@@ -329,7 +329,7 @@ export default function TableBlock({
                 const field = entity.fields[fid]
                 if (!field || field.formula) return null
                 return (
-                  <label key={fid} className="flex flex-col gap-1 text-xs font-medium text-[#0F1D3A]">
+                  <label key={fid} className="flex flex-col gap-1 text-xs font-medium text-[var(--sm-ink)]">
                     <span>
                       {field.label}
                       {field.required ? " *" : ""}
@@ -353,7 +353,7 @@ export default function TableBlock({
                 disabled={savingInline}
                 className="v3-btn v3-btn--primary"
               >
-                {savingInline ? "Saving…" : "Save entry"}
+                {savingInline ? "Saving" : "Save entry"}
               </button>
               <button
                 type="button"
@@ -367,24 +367,24 @@ export default function TableBlock({
           </form>
         ) : (
           <div className="v3-table-empty" role="status">
-            <p>No {entity.label.toLowerCase()} recorded yet.</p>
+            <p>No {entity.label.toLowerCase()} recorded yet</p>
             {writable ? (
               <button
                 type="button"
                 className="v3-btn v3-btn--primary mt-2"
                 onClick={openInlineAdd}
               >
-                <Plus size={15} aria-hidden="true" />
+                <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>Add first entry</span>
               </button>
             ) : (
-              <span>Entries will appear here once added.</span>
+              <span>Entries will appear here once added</span>
             )}
           </div>
         )
       ) : filteredLength === 0 ? (
         <div className="v3-table-empty" role="status">
-          <p>No matching {entity.label.toLowerCase()}.</p>
+          <p>No matching {entity.label.toLowerCase()}</p>
           <button type="button" className="v3-btn v3-btn--ghost" onClick={() => setSearch("")}>
             Clear search
           </button>
@@ -394,7 +394,7 @@ export default function TableBlock({
           {/* Responsive single-column interactive list fallback at narrow widths or when List mode is selected (#6) */}
           {(listMode || mobileFallbackEnabled) && (
             <ul
-              className={`divide-y divide-stone-100 rounded-lg border border-stone-200 bg-white ${
+              className={`divide-y divide-[var(--sm-border)] rounded-lg border border-[var(--sm-border)] bg-[var(--sm-surface)] ${
                 listMode ? "block" : "block sm:hidden"
               }`}
               role="list"
@@ -421,13 +421,13 @@ export default function TableBlock({
                     <button
                       type="button"
                       onClick={() => handleOpenRow(record)}
-                      className={`flex w-full flex-col gap-0.5 text-left hover:bg-stone-50 focus:bg-amber-50/50 focus:outline-none ${
-                        density === "compact" ? "px-3 py-1.5" : "px-3.5 py-2.5"
+                      className={`flex w-full flex-col gap-1 text-left hover:bg-[var(--sm-surface-subtle)] focus-visible:bg-[var(--sm-surface-tinted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v3-focus)] ${
+                        density === "compact" ? "px-3 py-2" : "px-4 py-3"
                       }`}
                     >
-                      <span className="truncate text-sm font-medium text-stone-900">{primaryLabel}</span>
+                      <span className="truncate text-sm font-medium text-[var(--sm-ink)]">{primaryLabel}</span>
                       {secondaryPairs.length > 0 && (
-                        <span className="truncate text-xs text-stone-500">
+                        <span className="truncate text-xs text-[var(--sm-ink-muted)]">
                           {secondaryPairs.map((p) => `${p.label}: ${p.value}`).join(" · ")}
                         </span>
                       )}
@@ -440,7 +440,7 @@ export default function TableBlock({
 
           {!listMode && (
             <div className={`v3-table-scroll ${mobileFallbackEnabled ? "hidden sm:block" : "block"}`}>
-              <table className={`v3-table ${density === "compact" ? "text-xs [&_td]:py-1 [&_th]:py-1.5" : ""}`}>
+              <table className={`v3-table ${density === "compact" ? "text-xs [&_td]:py-1 [&_th]:py-2" : ""}`}>
                 <thead>
                   {table.getHeaderGroups().map((headerGroup) => (
                     <tr key={headerGroup.id}>
@@ -459,11 +459,11 @@ export default function TableBlock({
                             >
                               <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
                               {sorted === "asc" ? (
-                                <ArrowUp size={13} aria-hidden="true" />
+                                <ArrowUp size={16} strokeWidth={1.5} aria-hidden="true" />
                               ) : sorted === "desc" ? (
-                                <ArrowDown size={13} aria-hidden="true" />
+                                <ArrowDown size={16} strokeWidth={1.5} aria-hidden="true" />
                               ) : (
-                                <ArrowUpDown size={13} aria-hidden="true" />
+                                <ArrowUpDown size={16} strokeWidth={1.5} aria-hidden="true" />
                               )}
                             </button>
                           </th>
@@ -525,7 +525,7 @@ export default function TableBlock({
           >
             Previous
           </button>
-          <span className="v3-pagination-meta">
+          <span className="v3-pagination-meta tabular-nums">
             Page {pageIndex + 1} of {pageCount}
           </span>
           <button

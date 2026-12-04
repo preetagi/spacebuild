@@ -1237,6 +1237,8 @@ export function createV3Router({
           openCardIds: body.openCardIds,
           activeCardId: body.activeCardId ?? null,
           activeViewId: body.activeViewId ?? null,
+          layoutMode: body.layoutMode ?? 'sidebar',
+          canvasContext: body.canvasContext ?? null,
           clientId: body.clientId ?? null,
           turnId: body.turnId ?? null,
           connectors: listConnectorsForActor(principal),
@@ -1285,6 +1287,8 @@ export function createV3Router({
             openCardIds: body.openCardIds,
             activeCardId: body.activeCardId ?? null,
             activeViewId: body.activeViewId ?? null,
+            layoutMode: body.layoutMode ?? 'sidebar',
+            canvasContext: body.canvasContext ?? null,
             clientId: body.clientId ?? null,
             turnId: body.turnId ?? null,
             connectors: listConnectorsForActor(principal),
@@ -1315,6 +1319,8 @@ export function createV3Router({
           openCardIds: body.openCardIds,
           activeCardId: body.activeCardId ?? null,
           activeViewId: body.activeViewId ?? null,
+          layoutMode: body.layoutMode ?? 'sidebar',
+          canvasContext: body.canvasContext ?? null,
           clientId: body.clientId ?? null,
           turnId: body.turnId ?? null,
           connectors: listConnectorsForActor(principal),
@@ -1340,9 +1346,15 @@ export function createV3Router({
             const block = blocks.find(
               (b) => b?.toolUseId === body.toolUseId && (b.type === 'action_card' || b.type === 'question_card')
             );
-            const actionName = String(
+            let actionName = String(
               block?.actionKind || block?.nextTool || block?.payload?.actionKind || block?.payload?.nextTool || ''
             );
+            if (!actionName && block?.type === 'question_card' && Array.isArray(block.choices)) {
+              const matchedChoice = body.choiceId
+                ? block.choices.find((c) => c?.id === body.choiceId)
+                : block.choices[0];
+              actionName = String(matchedChoice?.actionKind || matchedChoice?.nextTool || '');
+            }
             isLlmBuildDecision = ['create_space', 'evolve_space', 'create_custom_widget'].includes(actionName);
           } catch {
             // Let executePendingDecision handle missing thread/message errors
@@ -1365,7 +1377,12 @@ export function createV3Router({
         if (isLlmBuildDecision) {
           await recordBuildSpend(actor, 25);
         }
-        sendJson(res, 200, result);
+        sendJson(res, 200, {
+          ...result,
+          canvasCommands: Array.isArray(result?.canvasCommands) ? result.canvasCommands : [],
+          createdSpace: result?.createdSpace ?? null,
+          updatedSpace: result?.updatedSpace ?? null,
+        });
         return true;
       }
 

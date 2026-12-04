@@ -60,8 +60,8 @@ export default function TimelineBlock({
       {block.props.title && <h3 className="v3-block-title">{block.props.title}</h3>}
       {sortedRecords.length === 0 ? (
         <div className="v3-table-empty" role="status">
-          <p>No timeline milestones yet.</p>
-          <span>Add items with target dates to track phases here.</span>
+          <p>No timeline milestones yet</p>
+          <span>Add items with target dates to track phases here</span>
         </div>
       ) : (
         <ol className="v3-timeline-list">
@@ -93,7 +93,7 @@ export default function TimelineBlock({
                   onClick={() => openRowDetail(block.props.entityId, rec)}
                 >
                   <div className="v3-timeline-card-head">
-                    <span className="v3-timeline-date">{dateText}</span>
+                    <span className="v3-timeline-date tabular-nums">{dateText}</span>
                     {statusVal !== undefined && statusVal !== null && statusVal !== "" && (
                       <span className={`v3-status-pill ${statusToneClass(statusVal)}`}>
                         {String(statusVal)}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type RefObject } from "react"
+import { useEffect, useMemo, useRef, type RefObject } from "react"
 import type { SpaceCardDefinition as CardSpec, SpaceRole } from "@space-mango/spec"
 import {
   flushTelemetry,
@@ -11,7 +11,7 @@ import { listConnectors, listMemoryPrinciples, type RequestOptions } from "../ap
 import { canShapeRole } from "./desk-helpers"
 import { useKeyboardShortcuts } from "./useKeyboardShortcuts"
 import type { DeskUIState } from "./useDeskState"
-import type { HomePinItem } from "./ui-types"
+import type { DeskLayoutMode, HomePinItem } from "./ui-types"
 
 export const DESK_TELEMETRY_EVENTS = [
   "prompt_submitted",
@@ -103,6 +103,8 @@ export type UseDeskEffectsOptions = {
   patch: (nextPatch: Partial<DeskUIState>) => void
   actorId?: string
   initialSpaceId?: string
+  layoutMode?: DeskLayoutMode
+  isMobileViewport?: boolean
   showNebula: boolean
   currentRole: SpaceRole
   visibleCards: CardSpec[]
@@ -131,6 +133,8 @@ export function useDeskEffects({
   patch,
   actorId,
   initialSpaceId,
+  layoutMode = "sidebar",
+  isMobileViewport = false,
   showNebula,
   currentRole,
   visibleCards,
@@ -154,6 +158,31 @@ export function useDeskEffects({
 }: UseDeskEffectsOptions) {
   const { spaceDetail, shareToken } = state
   const telemetry = useDeskTelemetry(spaceDetail?.space.id ?? initialSpaceId)
+  const hasAutoExpandedChatRef = useRef(false)
+
+  useEffect(() => {
+    if (
+      !hasAutoExpandedChatRef.current &&
+      showNebula &&
+      layoutMode === "sidebar" &&
+      !shareToken &&
+      Boolean(spaceDetail) &&
+      !isMobileViewport
+    ) {
+      hasAutoExpandedChatRef.current = true
+      if (!state.chatExpanded) {
+        setField("chatExpanded", true)
+      }
+    }
+  }, [
+    showNebula,
+    layoutMode,
+    shareToken,
+    spaceDetail,
+    isMobileViewport,
+    state.chatExpanded,
+    setField,
+  ])
 
   useEffect(() => {
     if (!actorId) return

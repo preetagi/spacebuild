@@ -18,7 +18,7 @@ export default function CardLinkBlock({
           <span className="v3-card-link-desc">{block.props.description}</span>
         )}
       </div>
-      <ArrowRight size={18} aria-hidden="true" />
+      <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
     </button>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react"
 import {
   ArrowUp,
+  Check,
   CornerDownRight,
   History,
   LoaderCircle,
@@ -13,11 +14,15 @@ import {
 import type { SpaceCardDefinition as CardSpec, SpaceRole } from "@space-mango/spec"
 import { track } from "@/lib/track"
 import { NebulaMessageBlocks } from "../NebulaMessageBlocks"
-import { isRetryableMessageStatus, isStreamingMessageStatus } from "./desk-helpers"
+import {
+  isRetryableMessageStatus,
+  isStreamingMessageStatus,
+  resolveAppIconSrc,
+} from "./desk-helpers"
 import type { NebulaAssistantDrawerTab } from "./NebulaAssistantDrawer"
 import type { ChatRuntime } from "./useChatRuntime"
 import type { NebulaV5Runtime } from "./useNebulaV5Runtime"
-import type { BackgroundJobInfo, PollData, SpaceDetailResponse } from "./ui-types"
+import type { BackgroundJobInfo, DeskLayoutMode, PollData, SpaceDetailResponse } from "./ui-types"
 
 const QUICK_CHIPS = [
   { label: "What needs attention", prompt: "What needs my attention today?" },
@@ -53,6 +58,8 @@ export type ChatPanelProps = {
   onOpenBuildSpace: (spaceId: string, cardId?: string | null) => Promise<void>
   onVotePoll: (spaceId: string, pollId: string, optionIds: string[]) => Promise<void>
   onClosePoll: (spaceId: string, pollId: string) => Promise<void>
+  layoutMode?: DeskLayoutMode
+  isSidebarPane?: boolean
 }
 
 export function ChatPanel({
@@ -80,8 +87,11 @@ export function ChatPanel({
   onOpenBuildSpace,
   onVotePoll,
   onClosePoll,
+  layoutMode,
+  isSidebarPane = false,
 }: ChatPanelProps) {
   const isBusy = runtime.busy
+  const centerPane = Boolean(isSidebarPane) && layoutMode !== "canvas"
   const seenJobIdsRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
@@ -137,7 +147,7 @@ export function ChatPanel({
                 className="v3-pill-action v3-chat-stop-btn"
                 onClick={() => void runtime.stop()}
               >
-                <Square size={11} fill="currentColor" aria-hidden="true" />
+                <Square size={16} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
                 <span>Stop generating</span>
               </button>
             )}
@@ -149,7 +159,7 @@ export function ChatPanel({
                   disabled={publishBusy}
                   onClick={() => void onPublishDraft()}
                 >
-                  {publishBusy ? "Updating…" : "Update team"}
+                  {publishBusy ? "Updating" : "Update team"}
                 </button>
                 <button
                   type="button"
@@ -164,7 +174,7 @@ export function ChatPanel({
             {currentRole === "owner" && totalApprovalBadge > 0 && (
               <button
                 type="button"
-                className="v3-pill-action v3-pill-action--navy"
+                className="v3-pill-action v3-pill-action--navy tabular-nums"
                 onClick={onOpenShareMenu}
               >
                 {totalApprovalBadge} waiting approval
@@ -190,14 +200,14 @@ export function ChatPanel({
                 />
                 <div className="v3-job-info">
                   <div className="v3-job-title">
-                    {job.title || `Building ${job.spaceName || "Space"}…`}
+                    {job.title || `Building ${job.spaceName || "Space"}`}
                   </div>
                   <div className="v3-job-stage">
                     {job.status === "completed"
                       ? "Ready on your desk"
                       : job.status === "failed"
                         ? "Could not complete"
-                        : job.progressStage || "Working in background…"}
+                        : job.progressStage || "Working in background"}
                   </div>
                 </div>
                 {(job.status === "running" || job.status === "pending") && (
@@ -245,7 +255,7 @@ export function ChatPanel({
             id="v3-nebula-bar-input"
             type="text"
             className="v3-nebula-input"
-            placeholder="Ask Nebula…"
+            placeholder="Ask Nebula"
             value={runtime.draft}
             onChange={(e) => runtime.setDraft(e.target.value)}
             onKeyDown={handleComposerKeyDown}
@@ -256,7 +266,7 @@ export function ChatPanel({
             className="v3-btn v3-btn--ghost-xs"
             onClick={onExpandChat}
           >
-            <MessageSquare size={15} aria-hidden="true" />
+            <MessageSquare size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>Chat</span>
           </button>
           <button
@@ -266,9 +276,9 @@ export function ChatPanel({
             disabled={isBusy || !runtime.draft.trim()}
           >
             {isBusy ? (
-              <LoaderCircle className="v3-spin" size={16} aria-hidden="true" />
+              <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />
             ) : (
-              <ArrowUp size={16} aria-hidden="true" />
+              <ArrowUp size={16} strokeWidth={1.5} aria-hidden="true" />
             )}
           </button>
         </form>
@@ -277,19 +287,28 @@ export function ChatPanel({
   }
 
   return (
-    <aside className="v3-chat-panel" aria-label="Nebula Chat">
+    <aside
+      className={centerPane ? "v3-chat-panel v3-chat-panel--center" : "v3-chat-panel"}
+      aria-label="Nebula Chat"
+    >
       <div className="v3-chat-header">
         <div className="v3-chat-header-top">
           <div className="v3-chat-title-wrap">
             <img
-              src="/assets/agent-icons/nebula.svg"
+              src={
+                centerPane && spaceDetail
+                  ? resolveAppIconSrc(spaceDetail.space.icon)
+                  : "/assets/agent-icons/nebula.svg"
+              }
               alt=""
               className="v3-nebula-pill-icon"
               onError={(e) => {
                 e.currentTarget.src = "/brand/space-mango-orbit.png"
               }}
             />
-            <h2 className="v3-chat-title">Chat</h2>
+            <h2 className="v3-chat-title">
+              {centerPane ? (spaceDetail ? spaceDetail.space.name : "Nebula") : "Chat"}
+            </h2>
           </div>
           <div className="v3-row-btn-group">
             <button
@@ -298,7 +317,7 @@ export function ChatPanel({
               onClick={onToggleHistory}
               aria-label="Toggle chat history"
             >
-              <History size={14} aria-hidden="true" />
+              <History size={16} strokeWidth={1.5} aria-hidden="true" />
               <span>History</span>
             </button>
             <button
@@ -306,7 +325,7 @@ export function ChatPanel({
               className="v3-btn v3-btn--ghost-xs"
               onClick={() => void runtime.newThread()}
             >
-              <Plus size={14} aria-hidden="true" />
+              <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
               <span>New</span>
             </button>
             <button
@@ -315,7 +334,7 @@ export function ChatPanel({
               aria-label="Hide Chat panel"
               onClick={onCollapseChat}
             >
-              <X size={16} aria-hidden="true" />
+              <X size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -324,7 +343,7 @@ export function ChatPanel({
           <div className="v3-history-drawer" role="region" aria-label="Chat threads history">
             <div className="v3-history-title">Chat History</div>
             {runtime.threads.length === 0 ? (
-              <p className="v3-muted-note">No saved chats yet.</p>
+              <p className="v3-muted-note">No saved chats yet</p>
             ) : (
               runtime.threads.map((th) => (
                 <div
@@ -337,10 +356,10 @@ export function ChatPanel({
                     onCloseHistory()
                   }}
                 >
-                  <span style={{ fontWeight: th.id === runtime.activeThreadId ? 700 : 500 }}>
+                  <span style={{ fontWeight: th.id === runtime.activeThreadId ? 600 : 500 }}>
                     {th.title || "Chat conversation"}
                   </span>
-                  <span style={{ fontSize: "0.75rem", color: "var(--sm-ink-muted)" }}>
+                  <span className="tabular-nums" style={{ fontSize: "0.75rem", color: "var(--sm-ink-muted)" }}>
                     {new Date(th.updatedAt).toLocaleDateString()}
                   </span>
                 </div>
@@ -349,15 +368,25 @@ export function ChatPanel({
           </div>
         )}
 
-        <div className="v3-viewing-chip">
-          <span>
-            Viewing:{" "}
-            <strong>
-              {spaceDetail ? spaceDetail.space.name : "New Space"}
-              {activeContextCard ? ` / ${activeContextCard.title}` : ""}
-            </strong>
-          </span>
-        </div>
+        {centerPane ? (
+          activeContextCard && (
+            <div className="v3-viewing-chip">
+              <span>
+                Active card: <strong>{activeContextCard.title}</strong>
+              </span>
+            </div>
+          )
+        ) : (
+          <div className="v3-viewing-chip">
+            <span>
+              Viewing:{" "}
+              <strong>
+                {spaceDetail ? spaceDetail.space.name : "New Space"}
+                {activeContextCard ? ` / ${activeContextCard.title}` : ""}
+              </strong>
+            </span>
+          </div>
+        )}
 
         {spaceDetail?.hasDraft && (
           <div className="v3-chat-draft-bar">
@@ -397,10 +426,10 @@ export function ChatPanel({
             />
             <div className="v3-job-info">
               <div className="v3-job-title">
-                {job.title || `Building ${job.spaceName || "Space"}…`}
+                {job.title || `Building ${job.spaceName || "Space"}`}
               </div>
               <div className="v3-job-stage">
-                {job.progressStage || "Working in background…"}
+                {job.progressStage || "Working in background"}
               </div>
             </div>
             {(job.status === "running" || job.status === "pending") && (
@@ -426,8 +455,12 @@ export function ChatPanel({
 
         {runtime.messages.length === 0 ? (
           <div className="v3-chat-empty">
-            <p>Ask Nebula what needs attention, update an item, or build a new Space.</p>
-            <span>You can switch Spaces top-left at any time while keeping Chat open.</span>
+            <p>Ask Nebula what needs attention, update an item, or build a new Space</p>
+            <span>
+              {centerPane
+                ? "Each Space keeps its own conversation with Nebula"
+                : "You can switch Spaces top-left at any time while keeping Chat open"}
+            </span>
           </div>
         ) : (
           runtime.messages.map((msg) => {
@@ -449,7 +482,7 @@ export function ChatPanel({
               >
                 {msg.parentMessageId && (
                   <div className="v3-reply-quote">
-                    <CornerDownRight size={12} aria-hidden="true" />
+                    <CornerDownRight size={16} strokeWidth={1.5} aria-hidden="true" />
                     <span>
                       {parentMsg
                         ? parentMsg.content.slice(0, 48) +
@@ -485,9 +518,9 @@ export function ChatPanel({
                   <p>
                     {msg.content ||
                       (isStreaming
-                        ? "Thinking…"
+                        ? "Thinking"
                         : msg.status === "cancelled"
-                          ? "Response stopped."
+                          ? "Response stopped"
                           : "")}
                   </p>
                 )}
@@ -496,34 +529,44 @@ export function ChatPanel({
                   <div className="v3-chat-retry-row">
                     <span className="v3-chat-stopped-label">
                       {msg.status === "cancelled"
-                        ? "Stopped before finishing."
-                        : "Couldn’t finish that reply."}
+                        ? "Stopped before finishing"
+                        : "Couldn’t finish that reply"}
                     </span>
                     <button
                       type="button"
                       className="v3-btn v3-btn--soft v3-btn--xs"
                       onClick={() => void runtime.retry(msg)}
                     >
-                      <RotateCcw size={13} aria-hidden="true" />
+                      <RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" />
                       <span>Try again</span>
                     </button>
                   </div>
                 )}
 
                 <div className="v3-chat-msg-footer">
-                  {msg.role === "assistant" && !isStreaming && !isRetryable && <span>✓</span>}
-                  {msg.replyCount ? <span>→ {msg.replyCount} replies</span> : null}
+                  {msg.role === "assistant" && !isStreaming && !isRetryable && (
+                    <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+                  )}
+                  {msg.replyCount ? (
+                    <span
+                      className="tabular-nums"
+                      style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
+                    >
+                      <CornerDownRight size={16} strokeWidth={1.5} aria-hidden="true" />
+                      <span>{msg.replyCount} replies</span>
+                    </span>
+                  ) : null}
                   {!runtime.busy && !isStreaming && (
                     <button
                       type="button"
                       className="v3-btn v3-btn--ghost-xs"
-                      style={{ marginLeft: "auto", padding: "1px 6px", fontSize: "0.72rem" }}
+                      style={{ marginLeft: "auto", padding: "4px 8px", fontSize: "0.75rem" }}
                       onClick={() => {
                         runtime.setReplyingTo(msg)
                         chatInputRef.current?.focus()
                       }}
                     >
-                      <CornerDownRight size={11} aria-hidden="true" />
+                      <CornerDownRight size={16} strokeWidth={1.5} aria-hidden="true" />
                       <span>Reply</span>
                     </button>
                   )}
@@ -569,7 +612,7 @@ export function ChatPanel({
               aria-label="Cancel reply"
               onClick={() => runtime.setReplyingTo(null)}
             >
-              <X size={13} aria-hidden="true" />
+              <X size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
         )}
@@ -581,7 +624,7 @@ export function ChatPanel({
           id="v3-chat-textarea"
           className="v3-chat-textarea"
           rows={2}
-          placeholder="Ask Nebula…"
+          placeholder="Ask Nebula"
           value={runtime.draft}
           onChange={(e) => runtime.setDraft(e.target.value)}
           onKeyDown={handleComposerKeyDown}
@@ -594,7 +637,7 @@ export function ChatPanel({
               className="v3-btn v3-btn--ghost-xs v3-chat-stop-btn"
               onClick={() => void runtime.stop()}
             >
-              <Square size={12} fill="currentColor" aria-hidden="true" />
+              <Square size={16} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
               <span>Stop generating</span>
             </button>
           ) : (
@@ -607,9 +650,9 @@ export function ChatPanel({
             disabled={isBusy || !runtime.draft.trim()}
           >
             {isBusy ? (
-              <LoaderCircle className="v3-spin" size={16} aria-hidden="true" />
+              <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />
             ) : (
-              <ArrowUp size={16} aria-hidden="true" />
+              <ArrowUp size={16} strokeWidth={1.5} aria-hidden="true" />
             )}
           </button>
         </div>

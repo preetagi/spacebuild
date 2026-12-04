@@ -136,7 +136,7 @@ test('living-doc-blocks: slash insert of live table & poll inside Living Doc + C
   // Verify Columns([LivingDoc, Table]) renders both columns cleanly
   await expect(page.getByRole('heading', { name: 'Notes & Budget' })).toBeVisible();
   await expect(page.getByText('Flight and hotel notes')).toBeVisible();
-  await expect(page.getByText('Train Pass')).toBeVisible();
+  await expect(page.getByText('Train Pass').locator('visible=true').first()).toBeVisible();
 
   // Focus the Tiptap ProseMirror editor inside Living Doc and trigger "/" slash menu for Team Poll
   const editor = page.locator('.ProseMirror').first();
@@ -164,8 +164,8 @@ test('living-doc-blocks: slash insert of live table & poll inside Living Doc + C
   await expect(tableSlashItem).toBeVisible();
   await tableSlashItem.click();
 
-  // Verify embedded Live Table renders inside the Living Doc (now 2 tables showing Train Pass)
-  await expect(page.getByText('Train Pass')).toHaveCount(2);
+  // Verify embedded Live Table renders inside the Living Doc (now 2 visible tables showing Train Pass)
+  await expect(page.getByText('Train Pass').locator('visible=true')).toHaveCount(2);
 
   v4Guard.assertClean();
 });
@@ -189,13 +189,14 @@ test('Cards reflow when Chat reduces the available Desk width', async ({ page, c
   await page.setViewportSize({ width: 1024, height: 936 });
   await page.goto('/?login=1');
 
-  const grid = page.locator('.v3-cards-grid--two');
+  const grid = page.locator('.v3-cards-grid');
   const columns = () => grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-  await expect.poll(columns).toBe(2);
-
-  await page.getByRole('button', { name: 'Chat', exact: true }).click();
   const chat = page.getByRole('complementary', { name: 'Nebula Chat' });
+  const spaceRail = page.getByRole('navigation', { name: 'Spaces' });
+
+  // 3-pane desktop Sidebar mode auto-opens Chat and focuses the active Card cleanly
   await expect(chat).toBeVisible();
+  await expect(spaceRail).toBeVisible();
   await expect.poll(columns).toBe(1);
 
   const notesCard = page.locator('[data-card-id="card_split"]');
@@ -204,7 +205,9 @@ test('Cards reflow when Chat reduces the available Desk width', async ({ page, c
   await expect(notesCard.getByRole('button', { name: 'CSV', exact: true })).toBeVisible();
 
   const cardControlsFit = () => page.evaluate(() => {
-    const chatLeft = document.querySelector('.v3-chat-panel')?.getBoundingClientRect().left ?? window.innerWidth;
+    const chatEl = document.querySelector('.v3-chat-panel');
+    const chatRect = chatEl?.getBoundingClientRect();
+    const isCenterChat = Boolean(chatEl?.classList.contains('v3-chat-panel--center'));
     const controls = document.querySelectorAll([
       '.v3-card-title', '.v3-card-window-actions button', '.v3-doc-title-text',
       '.v3-doc-status-right button', '.v3-table-controls input', '.v3-table-controls button',
@@ -213,24 +216,52 @@ test('Cards reflow when Chat reduces the available Desk width', async ({ page, c
       const container = control.closest('.v3-card-header, .v3-doc-status-bar, .v3-table-toolbar')!;
       const bounds = container.getBoundingClientRect();
       const { left, right } = control.getBoundingClientRect();
-      return left >= bounds.left && right <= bounds.right && right <= chatLeft;
+      const chatClear = !chatRect
+        ? true
+        : isCenterChat
+          ? left >= chatRect.right - 1
+          : right <= chatRect.left + 1;
+      return left >= bounds.left && right <= bounds.right && chatClear;
     });
   });
 
+  const threePaneOrdered = () => page.evaluate(() => {
+    const rail = document.querySelector('.v3-space-rail')?.getBoundingClientRect();
+    const centerChat = document.querySelector('.v3-chat-panel--center')?.getBoundingClientRect();
+    const main = document.querySelector('.v3-desk-main')?.getBoundingClientRect();
+    if (!rail || !centerChat || !main) return false;
+    return rail.right <= centerChat.left + 1 && centerChat.right <= main.left + 1;
+  });
+
+  await expect.poll(threePaneOrdered).toBe(true);
+  await expect.poll(cardControlsFit).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('cards-with-chat.png'), animations: 'disabled' });
+
+  // Collapsing Chat in 3-pane mode restores the 2-card grid cleanly
+  await page.getByRole('button', { name: 'Hide Chat panel' }).click();
+  await expect(chat).toBeHidden();
+  await expect.poll(columns).toBe(2);
   await expect.poll(cardControlsFit).toBe(true);
   await expect.poll(() => page.locator('[data-card-id="card_schedule"]').evaluate((card) => {
     const header = card.querySelector('.v3-card-header')!;
     const nav = card.querySelector('.v3-card-bottom-nav')!;
     return nav.getBoundingClientRect().top >= header.getBoundingClientRect().bottom;
   })).toBe(true);
-  await page.screenshot({ path: testInfo.outputPath('cards-with-chat.png'), animations: 'disabled' });
+
+  // Re-opening via the Chat button restores 3-pane focused layout at 1024px and 1280px
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+  await expect(chat).toBeVisible();
+  await expect.poll(columns).toBe(1);
+  await expect.poll(threePaneOrdered).toBe(true);
+  await expect.poll(cardControlsFit).toBe(true);
 
   await page.setViewportSize({ width: 1280, height: 936 });
-  await expect.poll(columns).toBe(2);
+  await expect.poll(threePaneOrdered).toBe(true);
   await expect.poll(cardControlsFit).toBe(true);
 
   await page.getByRole('button', { name: 'Hide Chat panel' }).click();
   await expect.poll(columns).toBe(2);
+  await expect.poll(cardControlsFit).toBe(true);
 
   await page.setViewportSize({ width: 320, height: 844 });
   await expect.poll(columns).toBe(1);

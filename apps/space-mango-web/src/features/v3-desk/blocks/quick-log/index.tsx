@@ -176,16 +176,16 @@ export default function QuickLogBlock({
         ok: true,
         text:
           res.status === "awaiting_approval"
-            ? res.message || "Sent for approval."
+            ? res.message || "Sent for approval"
             : feedbackLabel
-              ? `Logged ${feedbackLabel}!`
-              : "Logged!",
+              ? `Logged ${feedbackLabel}`
+              : "Logged",
       })
       onRecordCreated?.()
     } catch (err) {
       setStatusMsg({
         ok: false,
-        text: err instanceof Error ? err.message : "Could not log right now.",
+        text: err instanceof Error ? err.message : "Could not log right now",
       })
     } finally {
       setBusyKey(null)
@@ -217,20 +217,20 @@ export default function QuickLogBlock({
                   type="button"
                   disabled={!writable || busyKey !== null || !entity}
                   onClick={() => void submitQuickLog(preset.key, preset.values, preset.label)}
-                  className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF8A00] disabled:cursor-not-allowed disabled:opacity-55 ${
+                  className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v3-focus)] disabled:cursor-not-allowed disabled:opacity-55 ${
                     isConfirmed
-                      ? "border-[#FF8A00] bg-[#FFF3E0] text-[#0F1D3A]"
-                      : "border-[#0F1D3A]/15 bg-[#FAF7F0] text-[#0F1D3A] hover:border-[#FF8A00] hover:bg-[#FFF8EE]"
+                      ? "border-[var(--sm-accent)] bg-[var(--v3-warning-bg)] text-[var(--sm-ink)]"
+                      : "border-[var(--sm-border-strong)] bg-[var(--sm-surface-subtle)] text-[var(--sm-ink)] hover:border-[var(--sm-accent)] hover:bg-[var(--sm-surface-tinted)]"
                   }`}
                 >
                   {isBusy ? (
-                    <LoaderCircle className="v3-spin" size={15} aria-hidden="true" />
+                    <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />
                   ) : isConfirmed ? (
-                    <Check size={15} className="text-[#FF8A00]" aria-hidden="true" />
+                    <Check size={16} strokeWidth={1.5} aria-hidden="true" />
                   ) : (
-                    <Plus size={14} className="text-[#FF8A00]" aria-hidden="true" />
+                    <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
                   )}
-                  <span>{isBusy ? "Logging…" : preset.label}</span>
+                  <span>{isBusy ? "Logging" : preset.label}</span>
                 </button>
               )
             })}
@@ -244,11 +244,11 @@ export default function QuickLogBlock({
           onClick={() => void submitQuickLog("primary")}
         >
           {busyKey === "primary" ? (
-            <LoaderCircle className="v3-spin" size={16} aria-hidden="true" />
+            <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />
           ) : (
-            <Plus size={16} aria-hidden="true" />
+            <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
           )}
-          <span>{busyKey === "primary" ? "Logging…" : buttonText}</span>
+          <span>{busyKey === "primary" ? "Logging" : buttonText}</span>
         </button>
 
         {statusMsg && (

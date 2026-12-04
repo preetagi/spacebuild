@@ -1,9 +1,32 @@
 import { useState } from "react"
+import { Award, Flame, Heart, PartyPopper, ThumbsUp } from "lucide-react"
 import type { SpaceBlockFor } from "@space-mango/spec"
 import type { ReactionSummary } from "../../desk/ui-types"
 import type { BlockComponentProps, BlockRendererProps } from "../shared/types"
 
 const DEFAULT_REACTION_EMOJIS = ["🎉", "🔥", "🙌", "👏"]
+
+const REACTION_LABELS: Record<string, string> = {
+  "🎉": "celebrate",
+  "🔥": "fire",
+  "🙌": "cheer",
+  "👏": "applause",
+}
+
+function renderReactionIcon(emoji: string) {
+  switch (emoji) {
+    case "🎉":
+      return <PartyPopper size={16} strokeWidth={1.5} aria-hidden="true" />
+    case "🔥":
+      return <Flame size={16} strokeWidth={1.5} aria-hidden="true" />
+    case "🙌":
+      return <Heart size={16} strokeWidth={1.5} aria-hidden="true" />
+    case "👏":
+      return <ThumbsUp size={16} strokeWidth={1.5} aria-hidden="true" />
+    default:
+      return <Heart size={16} strokeWidth={1.5} aria-hidden="true" />
+  }
+}
 
 export function ReactionBarBlock({
   block,
@@ -49,12 +72,12 @@ export function ReactionBarBlock({
               type="button"
               className={`v3-emoji-pill ${active ? "v3-emoji-pill--active" : ""}`}
               aria-pressed={active}
-              aria-label={`React with ${emoji}, ${count} so far`}
+              aria-label={`React with ${REACTION_LABELS[emoji] ?? "reaction"}, ${count} so far`}
               disabled={busyKey !== null}
               onClick={() => void triggerReaction(emoji, false)}
             >
-              <span aria-hidden="true">{emoji}</span>
-              {count > 0 && <span className="v3-emoji-count">{count}</span>}
+              <span aria-hidden="true">{renderReactionIcon(emoji)}</span>
+              {count > 0 && <span className="v3-emoji-count tabular-nums">{count}</span>}
             </button>
           )
         })}
@@ -69,10 +92,10 @@ export function ReactionBarBlock({
         disabled={busyKey !== null}
         onClick={() => void triggerReaction("🙌", true)}
       >
-        <span aria-hidden="true">🙌</span>
+        <Award size={16} strokeWidth={1.5} aria-hidden="true" />
         <span>Cheer</span>
         {(reactions?.totalCheers ?? 0) > 0 && (
-          <span className="v3-cheer-count">{reactions?.totalCheers}</span>
+          <span className="v3-cheer-count tabular-nums">{reactions?.totalCheers}</span>
         )}
       </button>
     </div>

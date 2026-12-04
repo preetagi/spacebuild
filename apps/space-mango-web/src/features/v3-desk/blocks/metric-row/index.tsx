@@ -12,9 +12,12 @@ export default function MetricRowBlock({
   recordsByEntity,
   queries,
 }: BlockComponentProps<SpaceBlockFor<"metric-row">>) {
+  const items = Array.isArray(block.props?.items) ? block.props.items : []
+  if (items.length === 0) return null
+
   return (
     <div className="v3-metric-row" role="group" aria-label="Key numbers">
-      {block.props.items.map((item, idx) => {
+      {items.map((item, idx) => {
         const querySpec = item.queryId ? document.queries?.[item.queryId] : undefined
         const queryEntity = querySpec ? document.entities?.[querySpec.entityId] : undefined
         const queryField =
@@ -68,7 +71,7 @@ export default function MetricRowBlock({
         return (
           <div key={`${item.queryId ?? idx}-${item.label}`} className={`v3-metric-card ${variantClass}`}>
             <span className="v3-metric-label">{item.label}</span>
-            <strong className="v3-metric-value">
+            <strong className="v3-metric-value tabular-nums">
               {item.prefix ?? ""}
               {formatted}
               {item.suffix ?? ""}

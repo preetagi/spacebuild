@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Dialog } from "@base-ui/react/dialog"
-import { AlertCircle, Check, LoaderCircle, Sparkles, X } from "lucide-react"
+import { AlertCircle, Check, Layers, LoaderCircle, X } from "lucide-react"
 import type { QueryResult, SpaceRecord } from "./desk/ui-types"
 import {
   WIDGET_SANDBOX_PATH,
@@ -118,8 +118,7 @@ function RequestActionModal({
             position: "fixed",
             inset: 0,
             zIndex: 130,
-            backgroundColor: "rgba(15, 29, 58, 0.52)",
-            backdropFilter: "blur(4px)",
+            backgroundColor: "rgba(0, 0, 0, 0.45)",
           }}
         />
         <Dialog.Popup
@@ -135,8 +134,8 @@ function RequestActionModal({
             backgroundColor: "var(--sm-surface, #FFFFFF)",
             color: "var(--sm-ink, #0F1D3A)",
             border: "1px solid var(--sm-border, #E4DED2)",
-            borderRadius: "20px",
-            boxShadow: "0 24px 60px rgba(15, 29, 58, 0.24)",
+            borderRadius: "16px",
+            boxShadow: "0 8px 24px rgba(0, 0, 0, 0.12)",
             display: "flex",
             flexDirection: "column",
             overflow: "hidden",
@@ -144,7 +143,7 @@ function RequestActionModal({
         >
           <header
             style={{
-              padding: "18px 22px 14px",
+              padding: "16px 20px 12px",
               borderBottom: "1px solid var(--sm-border, #E4DED2)",
               backgroundColor: "var(--sm-surface, #FFFFFF)",
               display: "flex",
@@ -157,12 +156,10 @@ function RequestActionModal({
               <span
                 style={{
                   display: "block",
-                  fontSize: "0.72rem",
-                  fontWeight: 700,
-                  letterSpacing: "0.04em",
-                  textTransform: "uppercase",
+                  fontSize: "0.75rem",
+                  fontWeight: 500,
                   color: "var(--sm-ink-muted, #53627A)",
-                  marginBottom: "3px",
+                  marginBottom: "4px",
                 }}
               >
                 {cardTitle || "Live Card"}
@@ -170,8 +167,8 @@ function RequestActionModal({
               <Dialog.Title
                 style={{
                   margin: 0,
-                  fontSize: "1.08rem",
-                  fontWeight: 700,
+                  fontSize: "1.125rem",
+                  fontWeight: 600,
                   color: "var(--sm-ink, #0F1D3A)",
                 }}
               >
@@ -186,7 +183,7 @@ function RequestActionModal({
                   aria-label="Close"
                   disabled={busy}
                 >
-                  <X size={18} aria-hidden="true" />
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               }
             />
@@ -195,7 +192,7 @@ function RequestActionModal({
           <div
             className="max-h-[88vh] overflow-y-auto"
             style={{
-              padding: "18px 22px",
+              padding: "16px 20px",
               display: "flex",
               flexDirection: "column",
               gap: "12px",
@@ -205,8 +202,8 @@ function RequestActionModal({
               <>
                 <div
                   style={{
-                    fontSize: "0.95rem",
-                    fontWeight: 700,
+                    fontSize: "0.9375rem",
+                    fontWeight: 600,
                     color: "var(--sm-ink, #0F1D3A)",
                   }}
                 >
@@ -215,13 +212,13 @@ function RequestActionModal({
                 <Dialog.Description
                   style={{
                     margin: 0,
-                    fontSize: "0.88rem",
+                    fontSize: "0.875rem",
                     lineHeight: 1.55,
                     color: "var(--sm-ink-muted, #53627A)",
                   }}
                 >
                   {pendingAction.summary ||
-                    "Review this change before applying it to your Space."}
+                    "Review this change before applying it to your Space"}
                 </Dialog.Description>
               </>
             )}
@@ -233,16 +230,16 @@ function RequestActionModal({
                   display: "flex",
                   alignItems: "center",
                   gap: "8px",
-                  padding: "10px 12px",
-                  borderRadius: "12px",
+                  padding: "8px 12px",
+                  borderRadius: "8px",
                   background: "var(--v3-danger-bg, #FEF3F2)",
                   border: "1px solid #F5BFB9",
                   color: "var(--v3-danger, #B42318)",
-                  fontSize: "0.83rem",
-                  fontWeight: 600,
+                  fontSize: "0.8125rem",
+                  fontWeight: 500,
                 }}
               >
-                <AlertCircle size={15} aria-hidden="true" />
+                <AlertCircle size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>{errorText}</span>
               </div>
             )}
@@ -250,13 +247,13 @@ function RequestActionModal({
 
           <footer
             style={{
-              padding: "14px 22px",
+              padding: "12px 20px",
               borderTop: "1px solid var(--sm-border, #E4DED2)",
               backgroundColor: "var(--sm-surface, #FFFFFF)",
               display: "flex",
               alignItems: "center",
               justifyContent: "flex-end",
-              gap: "10px",
+              gap: "8px",
             }}
           >
             <button
@@ -275,12 +272,12 @@ function RequestActionModal({
             >
               {busy ? (
                 <>
-                  <LoaderCircle className="v3-spin" size={15} aria-hidden="true" />
-                  <span>Confirming…</span>
+                  <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Confirming</span>
                 </>
               ) : (
                 <>
-                  <Check size={15} aria-hidden="true" />
+                  <Check size={16} strokeWidth={1.5} aria-hidden="true" />
                   <span>Confirm</span>
                 </>
               )}
@@ -373,13 +370,13 @@ function SandboxedLiveCardInstance(
 
       const assertEntityBound = (entityId: string) => {
         if (!entityId || !allowedEntities.includes(entityId)) {
-          throw new Error("This Live Card isn’t connected to that list.")
+          throw new Error("This Live Card isn’t connected to that list")
         }
       }
 
       if (method === "listRecords") {
         if (!isAllowedWidgetCapability(caps, "read", isReadOnly)) {
-          throw new Error("Reading entries is not enabled for this Live Card.")
+          throw new Error("Reading entries is not enabled for this Live Card")
         }
         const entityId = String(params.entityId ?? "")
         assertEntityBound(entityId)
@@ -402,12 +399,12 @@ function SandboxedLiveCardInstance(
 
       if (method === "createRecord") {
         if (!isAllowedWidgetCapability(caps, "write", isReadOnly)) {
-          throw new Error("This Live Card is view-only.")
+          throw new Error("This Live Card is view-only")
         }
         const entityId = String(params.entityId ?? "")
         assertEntityBound(entityId)
         if (!current.onCreateRecord) {
-          throw new Error("Adding entries isn’t available right now.")
+          throw new Error("Adding entries isn’t available right now")
         }
         const values =
           params.values && typeof params.values === "object"
@@ -418,16 +415,16 @@ function SandboxedLiveCardInstance(
 
       if (method === "updateRecord") {
         if (!isAllowedWidgetCapability(caps, "write", isReadOnly)) {
-          throw new Error("This Live Card is view-only.")
+          throw new Error("This Live Card is view-only")
         }
         const entityId = String(params.entityId ?? "")
         assertEntityBound(entityId)
         const recordId = String(params.recordId ?? "")
         if (!recordId) {
-          throw new Error("Choose an entry to update first.")
+          throw new Error("Choose an entry to update first")
         }
         if (!current.onUpdateRecord) {
-          throw new Error("Updating entries isn’t available right now.")
+          throw new Error("Updating entries isn’t available right now")
         }
         const values =
           params.values && typeof params.values === "object"
@@ -440,16 +437,16 @@ function SandboxedLiveCardInstance(
 
       if (method === "deleteRecord") {
         if (!isAllowedWidgetCapability(caps, "write", isReadOnly)) {
-          throw new Error("This Live Card is view-only.")
+          throw new Error("This Live Card is view-only")
         }
         const entityId = String(params.entityId ?? "")
         assertEntityBound(entityId)
         const recordId = String(params.recordId ?? "")
         if (!recordId) {
-          throw new Error("Choose an entry to remove first.")
+          throw new Error("Choose an entry to remove first")
         }
         if (!current.onDeleteRecord) {
-          throw new Error("Removing entries isn’t available right now.")
+          throw new Error("Removing entries isn’t available right now")
         }
         const res = await current.onDeleteRecord(entityId, recordId)
         return res ?? { status: "deleted", deletedId: recordId }
@@ -457,11 +454,11 @@ function SandboxedLiveCardInstance(
 
       if (method === "runQuery") {
         if (!isAllowedWidgetCapability(caps, "read", isReadOnly)) {
-          throw new Error("Reading summaries is not enabled for this Live Card.")
+          throw new Error("Reading summaries is not enabled for this Live Card")
         }
         const queryId = String(params.queryId ?? "")
         if (!queryId) {
-          throw new Error("Specify which summary to check.")
+          throw new Error("Specify which summary to check")
         }
         if (current.onRunQuery) {
           return await current.onRunQuery(queryId)
@@ -470,12 +467,12 @@ function SandboxedLiveCardInstance(
         if (localResult) {
           return localResult
         }
-        throw new Error("That summary isn’t available in this Live Card.")
+        throw new Error("That summary isn’t available in this Live Card")
       }
 
       if (method === "requestAction") {
         if (!isAllowedWidgetCapability(caps, "request_action", isReadOnly)) {
-          throw new Error("This Live Card is view-only.")
+          throw new Error("This Live Card is view-only")
         }
         const payload =
           params.payload && typeof params.payload === "object"
@@ -485,7 +482,7 @@ function SandboxedLiveCardInstance(
           assertEntityBound(String(payload.entityId))
         }
         if (pendingActionRef.current) {
-          throw new Error("Finish the current confirmation first.")
+          throw new Error("Finish the current confirmation first")
         }
         setActionError("")
         setPendingAction({
@@ -499,7 +496,7 @@ function SandboxedLiveCardInstance(
         return undefined
       }
 
-      throw new Error("That action isn’t supported by this Live Card.")
+      throw new Error("That action isn’t supported by this Live Card")
     }
 
     const handlePortMessage = (event: MessageEvent<WidgetClientPortMessageV4>) => {
@@ -534,7 +531,7 @@ function SandboxedLiveCardInstance(
             const message =
               err instanceof Error && err.message
                 ? err.message
-                : "Could not complete that request."
+                : "Could not complete that request"
             sendRpcError(msg.callId, message)
           })
       }
@@ -681,7 +678,7 @@ function SandboxedLiveCardInstance(
       const msg =
         err instanceof Error && err.message
           ? err.message
-          : "Could not complete that action right now."
+          : "Could not complete that action right now"
       setActionError(msg)
     } finally {
       setActionBusy(false)
@@ -708,11 +705,10 @@ function SandboxedLiveCardInstance(
         width: "100%",
         height: `${heightPx}px`,
         minHeight: `${clampWidgetHeight(minHeightPx, minHeightPx, maxHeightPx)}px`,
-        borderRadius: "14px",
+        borderRadius: "12px",
         overflow: "hidden",
         border: "1px solid var(--sm-border, #E4DED2)",
         background: "var(--sm-surface, #FFFFFF)",
-        transition: "height 160ms ease",
       }}
     >
       {!revealed && (
@@ -726,19 +722,15 @@ function SandboxedLiveCardInstance(
             flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
-            gap: "10px",
+            gap: "8px",
             padding: "20px",
             background: "var(--sm-surface-subtle, #F5EFEB)",
             color: "var(--sm-ink-muted, #53627A)",
           }}
         >
-          <Sparkles
-            size={20}
-            style={{ color: "var(--sm-accent, #FF8A00)" }}
-            aria-hidden="true"
-          />
-          <span style={{ fontSize: "0.86rem", fontWeight: 600 }}>
-            Opening {title || "Live Card"}…
+          <Layers size={16} strokeWidth={1.5} aria-hidden="true" />
+          <span style={{ fontSize: "0.875rem", fontWeight: 500 }}>
+            Opening {title || "Live Card"}
           </span>
         </div>
       )}
@@ -756,7 +748,7 @@ function SandboxedLiveCardInstance(
           border: 0,
           background: "transparent",
           opacity: revealed ? 1 : 0,
-          transition: "opacity 160ms ease",
+          transition: "opacity 180ms cubic-bezier(0.22, 1, 0.36, 1)",
         }}
       />
 

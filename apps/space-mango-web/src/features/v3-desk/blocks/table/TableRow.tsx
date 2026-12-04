@@ -87,7 +87,7 @@ export function TableRow({
             )
             return (
               <td key={fid}>
-                <span className="text-xs font-medium text-[#53627A]" title="Computed formula field">
+                <span className="text-xs font-medium tabular-nums text-[var(--sm-ink-muted)]" title="Computed formula field">
                   {formatCellValue(previewValue, field)}
                 </span>
               </td>
@@ -120,7 +120,7 @@ export function TableRow({
                 onClick={() => onOpenRow(record)}
               >
                 <span>{formatted}</span>
-                <ArrowRight size={13} aria-hidden="true" />
+                <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             </td>
           )
@@ -194,7 +194,7 @@ export function TableRow({
               disabled={isBusy}
               onClick={() => onSaveEdit(record)}
             >
-              <Check size={15} aria-hidden="true" />
+              <Check size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -202,7 +202,7 @@ export function TableRow({
               aria-label="Cancel editing"
               onClick={onCancelEdit}
             >
-              <X size={15} aria-hidden="true" />
+              <X size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
         ) : isDeleting ? (
@@ -233,7 +233,7 @@ export function TableRow({
                 title="Open details"
                 onClick={() => onOpenRowDetail(entityId, record)}
               >
-                <Maximize2 size={14} aria-hidden="true" />
+                <Maximize2 size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             )}
             {allowEdit && (
@@ -243,7 +243,7 @@ export function TableRow({
                 aria-label="Edit item"
                 onClick={() => onBeginEdit(record)}
               >
-                <Pencil size={15} aria-hidden="true" />
+                <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             )}
             {allowDelete && (
@@ -253,7 +253,7 @@ export function TableRow({
                 aria-label="Remove item"
                 onClick={() => onRequestDelete(record.id)}
               >
-                <Trash2 size={15} aria-hidden="true" />
+                <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             )}
           </div>

@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react"
-import { LoaderCircle, Sparkles } from "lucide-react"
+import { LoaderCircle, Wand2 } from "lucide-react"
 import type {
   CardAccess as CardAccessLevel,
   SpaceBlockFor,
@@ -134,7 +134,7 @@ function FormBlockInner({
       } else {
         setFeedback({
           kind: "success",
-          text: isEditMode ? "Changes saved." : "Added successfully.",
+          text: isEditMode ? "Changes saved" : "Added successfully",
         })
         if (!isEditMode) {
           setValues(buildInitialFormValues(block.props.fieldIds, entity, null))
@@ -202,18 +202,18 @@ function FormBlockInner({
               aria-busy={aiBusy}
             >
               {aiBusy ? (
-                <LoaderCircle className="v3-spin" size={16} aria-hidden="true" />
+                <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />
               ) : (
-                <Sparkles size={16} aria-hidden="true" />
+                <Wand2 size={16} strokeWidth={1.5} aria-hidden="true" />
               )}
-              <span>{aiBusy ? "Working…" : aiTask.label}</span>
+              <span>{aiBusy ? "Working" : aiTask.label}</span>
             </button>
           </div>
         )}
       </div>
 
       {isEditMode && !activeRecord ? (
-        <p className="v3-muted-note">No items yet. Add one first to edit its details here.</p>
+        <p className="v3-muted-note">No items yet — add one first to edit its details here</p>
       ) : (
         <div className="v3-form-grid">
           {block.props.fieldIds.map((fieldId) => {
@@ -281,7 +281,7 @@ function FormBlockInner({
           disabled={!writable || submitting || (isEditMode && !activeRecord)}
           aria-busy={submitting}
         >
-          {submitting ? <LoaderCircle className="v3-spin" size={16} aria-hidden="true" /> : null}
+          {submitting ? <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" /> : null}
           <span>
             {block.props.submitLabel ?? (isEditMode ? "Save changes" : `Add ${entity.label.replace(/s$/, "")}`)}
           </span>
@@ -320,7 +320,7 @@ export default function FormBlock({
   if (!entity) {
     return (
       <div className="v3-block-empty" role="status">
-        This form is waiting for its data fields.
+        This form is waiting for its data fields
       </div>
     )
   }

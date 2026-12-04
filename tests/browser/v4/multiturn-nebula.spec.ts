@@ -82,6 +82,8 @@ test('multiturn-nebula: typo prompt -> confirm via "yes" and button without conf
   const createdSpaces: string[] = [];
   let turnCounter = 0;
   let shouldDelayForStop = false;
+  let delayedTurnStartedResolve: (() => void) | null = null;
+  let delayedTurnStarted = Promise.resolve();
   let releaseDelayedTurn: (() => void) | null = null;
 
   const backend = await installMockBackend(context, {
@@ -92,6 +94,7 @@ test('multiturn-nebula: typo prompt -> confirm via "yes" and button without conf
 
       if (shouldDelayForStop) {
         shouldDelayForStop = false;
+        delayedTurnStartedResolve?.();
         await new Promise<void>((resolve) => {
           releaseDelayedTurn = resolve;
           setTimeout(resolve, 4000);
@@ -214,8 +217,11 @@ test('multiturn-nebula: typo prompt -> confirm via "yes" and button without conf
   await expect(page.getByRole('heading', { name: 'Daily Tasks' })).toBeVisible();
 
   // 1) Typo prompt -> confirm via "yes" without conflating open Space
-  await page.getByRole('button', { name: 'Chat', exact: true }).click();
   const chatTextarea = page.locator('#v3-chat-textarea');
+  if (!(await chatTextarea.isVisible())) {
+    await page.getByRole('button', { name: 'Chat', exact: true }).click();
+  }
+  await expect(chatTextarea).toBeVisible();
   await chatTextarea.fill('make me home renovation all');
   await chatTextarea.press('Enter');
 
@@ -241,14 +247,18 @@ test('multiturn-nebula: typo prompt -> confirm via "yes" and button without conf
 
   // 3) Stop & Retry leaves 0 duplicate user or assistant messages
   shouldDelayForStop = true;
+  delayedTurnStarted = new Promise<void>((resolve) => {
+    delayedTurnStartedResolve = resolve;
+  });
   await chatTextarea.fill('Summarize my renovation checklist');
   await chatTextarea.press('Enter');
 
   const stopBtn = page.getByRole('button', { name: 'Stop generating' });
   await expect(stopBtn).toBeVisible();
+  await delayedTurnStarted;
   await stopBtn.click({ force: true });
   releaseDelayedTurn?.();
-  await expect(page.getByText('Stopped before finishing.')).toBeVisible();
+  await expect(page.getByText('Stopped before finishing')).toBeVisible();
 
   const retryBtn = page
     .getByRole('complementary', { name: 'Nebula Chat' })

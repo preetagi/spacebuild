@@ -96,6 +96,23 @@ function finalizeAggregation(
   return Math.round(sum * 100) / 100
 }
 
+const CHART_TOOLTIP_PROPS = {
+  contentStyle: {
+    backgroundColor: "var(--sm-surface)",
+    borderColor: "var(--sm-border)",
+    color: "var(--sm-ink)",
+    borderRadius: "10px",
+    fontVariantNumeric: "tabular-nums" as const,
+  },
+  itemStyle: {
+    color: "var(--sm-ink)",
+    fontVariantNumeric: "tabular-nums" as const,
+  },
+  labelStyle: {
+    color: "var(--sm-ink-muted)",
+  },
+}
+
 export default function ChartBlock({
   block,
   document,
@@ -183,43 +200,44 @@ export default function ChartBlock({
 
       {series.length === 0 ? (
         <div className="v3-table-empty" role="status">
-          <p>No chart data yet.</p>
-          <span>Entries will show here automatically as they are logged.</span>
+          <p>No chart data yet</p>
+          <span>Entries will show here automatically as they are logged</span>
         </div>
       ) : (
-        <div className="v3-recharts-wrap" style={{ width: "100%", height: 220 }}>
+        <div className="v3-recharts-wrap tabular-nums" style={{ width: "100%", height: 280 }}>
           <ResponsiveContainer width="100%" height="100%">
             {block.props.chartType === "line" ? (
               <LineChart data={series} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(15, 29, 58, 0.08)" />
-                <XAxis dataKey="label" tick={{ fill: "#53627A", fontSize: 12 }} />
-                <YAxis tick={{ fill: "#53627A", fontSize: 12 }} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--sm-border)" />
+                <XAxis dataKey="label" tick={{ fill: "var(--sm-ink-muted)", fontSize: 12 }} />
+                <YAxis tick={{ fill: "var(--sm-ink-muted)", fontSize: 12 }} />
+                <Tooltip {...CHART_TOOLTIP_PROPS} />
                 <Line
                   type="monotone"
                   dataKey="value"
-                  stroke="#F4A236"
-                  strokeWidth={3}
-                  dot={{ fill: "#0F1D3A", r: 4 }}
+                  stroke="var(--sm-accent)"
+                  strokeWidth={2}
+                  dot={{ fill: "var(--sm-ink)", r: 4 }}
                 />
               </LineChart>
             ) : block.props.chartType === "area" ? (
               <AreaChart data={series} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(15, 29, 58, 0.08)" />
-                <XAxis dataKey="label" tick={{ fill: "#53627A", fontSize: 12 }} />
-                <YAxis tick={{ fill: "#53627A", fontSize: 12 }} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--sm-border)" />
+                <XAxis dataKey="label" tick={{ fill: "var(--sm-ink-muted)", fontSize: 12 }} />
+                <YAxis tick={{ fill: "var(--sm-ink-muted)", fontSize: 12 }} />
+                <Tooltip {...CHART_TOOLTIP_PROPS} />
                 <Area
                   type="monotone"
                   dataKey="value"
-                  stroke="#F4A236"
-                  fill="rgba(244, 162, 54, 0.25)"
-                  strokeWidth={2.5}
+                  stroke="var(--sm-accent)"
+                  fill="var(--sm-accent-highlight)"
+                  fillOpacity={0.25}
+                  strokeWidth={2}
                 />
               </AreaChart>
             ) : block.props.chartType === "donut" ? (
               <PieChart>
-                <Tooltip />
+                <Tooltip {...CHART_TOOLTIP_PROPS} />
                 <Pie
                   data={series}
                   dataKey="value"
@@ -235,13 +253,20 @@ export default function ChartBlock({
               </PieChart>
             ) : (
               <BarChart data={series} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(15, 29, 58, 0.08)" />
-                <XAxis dataKey="label" tick={{ fill: "#53627A", fontSize: 12 }} />
-                <YAxis tick={{ fill: "#53627A", fontSize: 12 }} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--sm-border)" />
+                <XAxis dataKey="label" tick={{ fill: "var(--sm-ink-muted)", fontSize: 12 }} />
+                <YAxis tick={{ fill: "var(--sm-ink-muted)", fontSize: 12 }} />
+                <Tooltip {...CHART_TOOLTIP_PROPS} />
                 <Bar dataKey="value" radius={[6, 6, 0, 0]}>
                   {series.map((entry, idx) => (
-                    <Cell key={entry.label} fill={CHART_PALETTE[idx % CHART_PALETTE.length]} />
+                    <Cell
+                      key={entry.label}
+                      fill={
+                        idx === series.length - 1
+                          ? "var(--sm-accent)"
+                          : "var(--sm-border-strong)"
+                      }
+                    />
                   ))}
                 </Bar>
               </BarChart>

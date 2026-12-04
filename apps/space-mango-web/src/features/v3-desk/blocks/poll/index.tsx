@@ -1,10 +1,58 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Check, EyeOff, LoaderCircle } from "lucide-react"
 import type { SpaceBlockFor } from "@space-mango/spec"
 import { closeSpacePoll, createSpacePoll, listSpacePolls, voteSpacePoll } from "../../api"
 import type { PollData } from "../../desk/ui-types"
 import { canWriteAccess } from "../shared/formatters"
 import type { BlockComponentProps } from "../shared/types"
+
+function areStringArraysEqual(a: string[] | undefined, b: string[] | undefined): boolean {
+  const left = a ?? []
+  const right = b ?? []
+  if (left.length !== right.length) return false
+  for (let i = 0; i < left.length; i += 1) {
+    if (left[i] !== right[i]) return false
+  }
+  return true
+}
+
+function arePollsEqual(a: PollData | null | undefined, b: PollData): boolean {
+  if (!a) return false
+  if (a === b) return true
+  if (
+    a.id !== b.id ||
+    a.spaceId !== b.spaceId ||
+    (a.cardId ?? null) !== (b.cardId ?? null) ||
+    (a.threadId ?? null) !== (b.threadId ?? null) ||
+    a.question !== b.question ||
+    Boolean(a.allowMultiple) !== Boolean(b.allowMultiple) ||
+    Boolean(a.anonymous) !== Boolean(b.anonymous) ||
+    a.status !== b.status ||
+    a.createdBy !== b.createdBy ||
+    a.createdAt !== b.createdAt ||
+    (a.closedAt ?? null) !== (b.closedAt ?? null) ||
+    (a.totalVotes ?? 0) !== (b.totalVotes ?? 0) ||
+    a.canClose !== b.canClose ||
+    !areStringArraysEqual(a.viewerVotedOptionIds, b.viewerVotedOptionIds) ||
+    a.options.length !== b.options.length
+  ) {
+    return false
+  }
+  for (let i = 0; i < a.options.length; i += 1) {
+    const ao = a.options[i]
+    const bo = b.options[i]
+    if (
+      ao.id !== bo.id ||
+      ao.label !== bo.label ||
+      ao.count !== bo.count ||
+      ao.percentage !== bo.percentage ||
+      !areStringArraysEqual(ao.voters, bo.voters)
+    ) {
+      return false
+    }
+  }
+  return true
+}
 
 export default function PollBlock({
   block,
@@ -17,11 +65,23 @@ export default function PollBlock({
   onVotePoll,
   onClosePoll,
 }: BlockComponentProps<SpaceBlockFor<"poll">>) {
-  const [localPoll, setLocalPoll] = useState<PollData | null>(null)
+  const [localPollEntry, setLocalPollEntry] = useState<{ key: string; poll: PollData } | null>(null)
   const [fetchedKey, setFetchedKey] = useState("")
   const [busy, setBusy] = useState(false)
   const [errorMsg, setErrorMsg] = useState("")
-  const pollLookupKey = `${effectiveSpaceId}:${cardId}:${block.props.pollId ?? ""}:${block.props.question ?? ""}`
+  const pollLookupKey = `${effectiveSpaceId}:${cardId}:${block.id}:${block.props.pollId ?? ""}:${block.props.question ?? ""}`
+
+  const fetchedLookupKeyRef = useRef("")
+  const onPollUpdatedRef = useRef(onPollUpdated)
+  const pollsByIdRef = useRef(pollsById)
+
+  useEffect(() => {
+    onPollUpdatedRef.current = onPollUpdated
+  }, [onPollUpdated])
+
+  useEffect(() => {
+    pollsByIdRef.current = pollsById
+  }, [pollsById])
 
   const externalPoll =
     (block.props.pollId && pollsById?.[block.props.pollId]) ||
@@ -30,11 +90,17 @@ export default function PollBlock({
     ) ||
     null
 
-  const resolvedPoll = externalPoll ?? localPoll
+  const localPoll = localPollEntry?.key === pollLookupKey ? localPollEntry.poll : null
+  const resolvedPoll = externalPoll ?? (localPoll ? (pollsById?.[localPoll.id] ?? localPoll) : null)
+  const hasExternalPoll = Boolean(externalPoll)
 
   useEffect(() => {
-    if (!effectiveSpaceId || externalPoll) return
+    if (!effectiveSpaceId || hasExternalPoll || fetchedLookupKeyRef.current === pollLookupKey) {
+      return
+    }
     let cancelled = false
+    let settled = false
+    fetchedLookupKeyRef.current = pollLookupKey
     void listSpacePolls(effectiveSpaceId, cardId)
       .then((polls) => {
         if (cancelled) return
@@ -44,20 +110,27 @@ export default function PollBlock({
           polls[0] ||
           null
         if (found) {
-          setLocalPoll(found)
-          onPollUpdated?.(found)
+          setLocalPollEntry({ key: pollLookupKey, poll: found })
+          const existing = pollsByIdRef.current?.[found.id]
+          if (!arePollsEqual(existing, found)) {
+            onPollUpdatedRef.current?.(found)
+          }
         }
       })
       .catch(() => {
         // Non-fatal if polls haven't been created yet
       })
       .finally(() => {
+        settled = true
         if (!cancelled) setFetchedKey(pollLookupKey)
       })
     return () => {
       cancelled = true
+      if (!settled && fetchedLookupKeyRef.current === pollLookupKey) {
+        fetchedLookupKeyRef.current = ""
+      }
     }
-  }, [effectiveSpaceId, cardId, block.props.pollId, block.props.question, externalPoll, onPollUpdated, pollLookupKey])
+  }, [effectiveSpaceId, cardId, block.props.pollId, block.props.question, hasExternalPoll, pollLookupKey])
 
   const loading = Boolean(effectiveSpaceId && !externalPoll && !localPoll && fetchedKey !== pollLookupKey)
   const writable = canWriteAccess(access, effectiveReadOnly)
@@ -100,6 +173,7 @@ export default function PollBlock({
           anonymous: isAnonymous,
         })
         targetPoll = created
+        setLocalPollEntry({ key: pollLookupKey, poll: created })
         const matchedOpt =
           created.options.find((o) => o.id === optionId) ??
           created.options.find((o) => o.label === optionLabel) ??
@@ -121,8 +195,8 @@ export default function PollBlock({
         await onVotePoll(effectiveSpaceId, targetPoll.id, nextIds)
       } else {
         const updated = await voteSpacePoll(effectiveSpaceId, targetPoll.id, nextIds)
-        setLocalPoll(updated)
-        onPollUpdated?.(updated)
+        setLocalPollEntry({ key: pollLookupKey, poll: updated })
+        onPollUpdatedRef.current?.(updated)
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not save your vote.")
@@ -140,8 +214,8 @@ export default function PollBlock({
         await onClosePoll(effectiveSpaceId, resolvedPoll.id)
       } else {
         const updated = await closeSpacePoll(effectiveSpaceId, resolvedPoll.id)
-        setLocalPoll(updated)
-        onPollUpdated?.(updated)
+        setLocalPollEntry({ key: pollLookupKey, poll: updated })
+        onPollUpdatedRef.current?.(updated)
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not close this poll.")
@@ -153,8 +227,8 @@ export default function PollBlock({
   if (loading && displayOptions.length === 0) {
     return (
       <div className="v3-poll-block" role="status">
-        <LoaderCircle className="v3-spin" size={16} aria-hidden="true" />
-        <span>Loading poll…</span>
+        <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />
+        <span>Loading poll</span>
       </div>
     )
   }
@@ -166,7 +240,7 @@ export default function PollBlock({
         <div className="v3-row-btn-group">
           {isAnonymous && (
             <span className="v3-poll-meta-pill">
-              <EyeOff size={12} aria-hidden="true" />
+              <EyeOff size={16} strokeWidth={1.5} aria-hidden="true" />
               <span>Anonymous</span>
             </span>
           )}
@@ -208,10 +282,10 @@ export default function PollBlock({
                 aria-hidden="true"
               />
               <span className="v3-poll-option-label">
-                {isSelected && <Check size={13} aria-hidden="true" />}
+                {isSelected && <Check size={16} strokeWidth={1.5} aria-hidden="true" />}
                 <span>{opt.label}</span>
               </span>
-              <span className="v3-poll-option-count">
+              <span className="v3-poll-option-count tabular-nums">
                 {opt.count} ({pct}%)
               </span>
             </button>
@@ -220,7 +294,7 @@ export default function PollBlock({
       </div>
 
       <div className="v3-poll-footer">
-        <span className="v3-poll-total">
+        <span className="v3-poll-total tabular-nums">
           {totalVotes} {totalVotes === 1 ? "vote" : "votes"}
         </span>
         {writable && resolvedPoll && !isClosed && (access === "shape" || resolvedPoll.canClose !== false) && (

@@ -250,7 +250,7 @@ export function buildDefaultEmbedBlock(
         id,
         schemaVersion: 1,
         type: "reaction-bar",
-        props: { title: "Celebrations", emojis: ["🥭", "✨", "🎉", "🔥", "🙌"] },
+        props: { title: "Celebrations", emojis: ["🎉", "🔥", "🙌", "👏"] },
       }
     case "dependency-gantt":
       return {
@@ -438,7 +438,7 @@ export function resolveLegacySpaceEmbedBlock(
       type: "reaction-bar",
       props: {
         title: (embedProps.title as string) || "Celebrations",
-        emojis: (embedProps.emojis as string[]) || ["🥭", "✨", "🎉", "🔥", "🙌"],
+        emojis: (embedProps.emojis as string[]) || ["🎉", "🔥", "🙌", "👏"],
       },
     }
   }

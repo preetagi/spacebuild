@@ -101,6 +101,7 @@ function resolveNext<T>(prev: T, updater: SetStateAction<T>): T {
 export function createInitialDeskState(
   initialSpaceId?: string,
   initialShareToken?: string,
+  initialChatExpanded = false,
 ): DeskUIState {
   return {
     spaces: [],
@@ -136,7 +137,7 @@ export function createInitialDeskState(
     inboxNotifications: [],
     pendingApprovalsCount: 0,
     approvalBusyId: null,
-    chatExpanded: false,
+    chatExpanded: initialChatExpanded,
     pollsById: {},
     publishBusy: false,
     rollbackBusyId: null,
@@ -208,11 +209,16 @@ export function deskReducer(state: DeskUIState, action: DeskAction): DeskUIState
   }
 }
 
-export function useDeskState(initialSpaceId?: string, initialShareToken?: string) {
+export function useDeskState(
+  initialSpaceId?: string,
+  initialShareToken?: string,
+  initialChatExpanded = false,
+) {
   const [state, dispatch] = useReducer(
     deskReducer,
-    { initialSpaceId, initialShareToken },
-    ({ initialSpaceId: sId, initialShareToken: sTok }) => createInitialDeskState(sId, sTok),
+    { initialSpaceId, initialShareToken, initialChatExpanded },
+    ({ initialSpaceId: sId, initialShareToken: sTok, initialChatExpanded: chatExp }) =>
+      createInitialDeskState(sId, sTok, chatExp),
   )
 
   const setField = useCallback(<K extends keyof DeskUIState>(field: K, value: DeskUIState[K]) => {

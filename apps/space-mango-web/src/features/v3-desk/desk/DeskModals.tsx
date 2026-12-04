@@ -74,7 +74,7 @@ export function DeskModals({
             <header className="v3-dialog-header">
               <h2
                 id="v3-card-transfer-title"
-                style={{ fontSize: "1.1rem", fontWeight: 700, margin: 0, color: "var(--sm-ink)" }}
+                style={{ fontSize: "1.1rem", fontWeight: 600, margin: 0, color: "var(--sm-ink)" }}
               >
                 {cardTransferModal.mode === "move"
                   ? `Move "${cardTransferModal.card.title}"`
@@ -87,7 +87,7 @@ export function DeskModals({
                 disabled={transferBusy}
                 onClick={onCloseTransfer}
               >
-                <X size={16} aria-hidden="true" />
+                <X size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             </header>
             <form
@@ -103,8 +103,8 @@ export function DeskModals({
                 {transferEligibleSpaces.length === 0 ? (
                   <p className="v3-muted-note">
                     {cardTransferModal.mode === "move"
-                      ? "Create another Space first to move this Card into it."
-                      : "You don’t have an editable Space to copy this Card into yet."}
+                      ? "Create another Space first to move this Card into it"
+                      : "You don’t have an editable Space to copy this Card into yet"}
                   </p>
                 ) : (
                   <>
@@ -114,8 +114,8 @@ export function DeskModals({
                         style={{
                           display: "block",
                           fontSize: "0.85rem",
-                          fontWeight: 600,
-                          marginBottom: "6px",
+                          fontWeight: 500,
+                          marginBottom: "8px",
                           color: "var(--sm-ink)",
                         }}
                       >
@@ -149,7 +149,7 @@ export function DeskModals({
                       </label>
                     )}
 
-                    <p className="v3-muted-note" style={{ marginTop: "10px" }}>
+                    <p className="v3-muted-note" style={{ marginTop: "12px" }}>
                       {cardTransferModal.mode === "move"
                         ? "This Card, its notes, and its entries will move out of this Space into the selected Space."
                         : transferIncludeData
@@ -176,8 +176,8 @@ export function DeskModals({
                   >
                     {transferBusy
                       ? cardTransferModal.mode === "move"
-                        ? "Moving…"
-                        : "Copying…"
+                        ? "Moving"
+                        : "Copying"
                       : cardTransferModal.mode === "move"
                         ? "Move Card"
                         : "Copy Card"}
@@ -200,7 +200,7 @@ export function DeskModals({
             <header className="v3-dialog-header">
               <h2
                 id="v3-direct-add-title"
-                style={{ fontSize: "1.1rem", fontWeight: 700, margin: 0, color: "var(--sm-ink)" }}
+                style={{ fontSize: "1.1rem", fontWeight: 600, margin: 0, color: "var(--sm-ink)" }}
               >
                 Add entry to {directAddCard.title}
               </h2>
@@ -210,7 +210,7 @@ export function DeskModals({
                 aria-label="Close"
                 onClick={onCloseDirectAdd}
               >
-                <X size={16} aria-hidden="true" />
+                <X size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             </header>
             <form
@@ -235,15 +235,15 @@ export function DeskModals({
                     Object.keys(activeDocument?.entities || {})[0] ||
                     "tasks"
                   const entity = activeDocument?.entities[entityId]
-                  if (!entity) return <p>No form fields defined.</p>
+                  if (!entity) return <p>No form fields defined</p>
 
                   return Object.entries(entity.fields).map(([fid, fspec]) => (
-                    <div key={fid} style={{ marginBottom: "14px" }}>
+                    <div key={fid} style={{ marginBottom: "16px" }}>
                       <label
                         style={{
                           display: "block",
                           fontSize: "0.85rem",
-                          fontWeight: 600,
+                          fontWeight: 500,
                           marginBottom: "4px",
                           color: "var(--sm-ink)",
                         }}
@@ -259,7 +259,7 @@ export function DeskModals({
                             onDirectAddValuesChange((v) => ({ ...v, [fid]: e.target.value }))
                           }
                         >
-                          <option value="">Select {fspec.label.toLowerCase()}…</option>
+                          <option value="">Select {fspec.label.toLowerCase()}</option>
                           {fspec.options.map((opt) => (
                             <option key={opt} value={opt}>
                               {opt}
@@ -271,7 +271,7 @@ export function DeskModals({
                           className="v3-input v3-textarea"
                           rows={3}
                           required={Boolean(fspec.required)}
-                          placeholder={fspec.placeholder || `Add ${fspec.label.toLowerCase()}…`}
+                          placeholder={fspec.placeholder || `Add ${fspec.label.toLowerCase()}`}
                           value={(directAddValues[fid] as string | undefined) ?? ""}
                           onChange={(e) =>
                             onDirectAddValuesChange((v) => ({ ...v, [fid]: e.target.value }))
@@ -330,7 +330,7 @@ export function DeskModals({
                           type="text"
                           className="v3-input"
                           required={Boolean(fspec.required)}
-                          placeholder={fspec.placeholder || "Comma-separated tags…"}
+                          placeholder={fspec.placeholder || "Comma-separated tags"}
                           value={
                             Array.isArray(directAddValues[fid])
                               ? (directAddValues[fid] as string[]).join(", ")
@@ -375,13 +375,13 @@ export function DeskModals({
                           }
                         />
                       ) : fspec.type === "image" ? (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                             <input
                               type="url"
                               className="v3-input"
                               required={Boolean(fspec.required)}
-                              placeholder={fspec.placeholder || "https://… or data:image/…"}
+                              placeholder={fspec.placeholder || "https:// or data:image/"}
                               value={(directAddValues[fid] as string | undefined) ?? ""}
                               onChange={(e) => {
                                 setImageFieldErrors((prev) => ({ ...prev, [fid]: "" }))
@@ -411,7 +411,7 @@ export function DeskModals({
                                       setImageFieldErrors((prev) => ({
                                         ...prev,
                                         [fid]:
-                                          err instanceof Error ? err.message : "Invalid image file.",
+                                          err instanceof Error ? err.message : "Invalid image file",
                                       })),
                                     )
                                 }}
@@ -435,7 +435,7 @@ export function DeskModals({
                           }
                           className="v3-input"
                           required={Boolean(fspec.required)}
-                          placeholder={fspec.placeholder || `Enter ${fspec.label.toLowerCase()}…`}
+                          placeholder={fspec.placeholder || `Enter ${fspec.label.toLowerCase()}`}
                           value={(directAddValues[fid] as string | undefined) ?? ""}
                           onChange={(e) =>
                             onDirectAddValuesChange((v) => ({ ...v, [fid]: e.target.value }))
@@ -456,7 +456,7 @@ export function DeskModals({
                   Cancel
                 </button>
                 <button type="submit" className="v3-btn v3-btn--primary" disabled={directAddBusy}>
-                  {directAddBusy ? "Saving…" : "Save entry"}
+                  {directAddBusy ? "Saving" : "Save entry"}
                 </button>
               </footer>
             </form>
@@ -475,9 +475,9 @@ export function DeskModals({
             <header className="v3-dialog-header">
               <h2
                 id="v3-add-card-title"
-                style={{ fontSize: "1.1rem", fontWeight: 700, margin: 0, color: "var(--sm-ink)" }}
+                style={{ fontSize: "1.1rem", fontWeight: 600, margin: 0, color: "var(--sm-ink)" }}
               >
-                + Add Card
+                Add Card
               </h2>
               <button
                 type="button"
@@ -485,7 +485,7 @@ export function DeskModals({
                 aria-label="Close"
                 onClick={onCloseAddCard}
               >
-                <X size={16} aria-hidden="true" />
+                <X size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             </header>
             <form
@@ -503,14 +503,14 @@ export function DeskModals({
                     style={{
                       display: "block",
                       fontSize: "0.85rem",
-                      fontWeight: 600,
+                      fontWeight: 500,
                       marginBottom: "8px",
                       color: "var(--sm-ink)",
                     }}
                   >
                     Choose Card type
                   </label>
-                  <div style={{ display: "flex", gap: "10px" }}>
+                  <div style={{ display: "flex", gap: "12px" }}>
                     <button
                       type="button"
                       className={`v3-btn ${
@@ -544,12 +544,12 @@ export function DeskModals({
                   </div>
                 </div>
 
-                <div style={{ marginBottom: "14px" }}>
+                <div style={{ marginBottom: "16px" }}>
                   <label
                     style={{
                       display: "block",
                       fontSize: "0.85rem",
-                      fontWeight: 600,
+                      fontWeight: 500,
                       marginBottom: "4px",
                       color: "var(--sm-ink)",
                     }}
@@ -559,7 +559,7 @@ export function DeskModals({
                   <input
                     type="text"
                     className="v3-input"
-                    placeholder="e.g. Weekly Planner, Supply Tracker, Trip Checklist…"
+                    placeholder="e.g. Weekly Planner, Supply Tracker, Trip Checklist"
                     value={newCardTitle}
                     onChange={(e) => onNewCardTitleChange(e.target.value)}
                     required
@@ -581,7 +581,7 @@ export function DeskModals({
                   className="v3-btn v3-btn--primary"
                   disabled={addCardBusy || !newCardTitle.trim()}
                 >
-                  {addCardBusy ? "Creating…" : "Create Card"}
+                  {addCardBusy ? "Creating" : "Create Card"}
                 </button>
               </footer>
             </form>

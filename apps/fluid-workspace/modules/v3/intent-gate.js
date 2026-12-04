@@ -48,6 +48,9 @@ const SINGLE_RECORD_ACTION_RE =
 
 const EXPLICIT_NEW_SPACE_RE = /\b(?:new|separate|another|brand[- ]new)\s+(?:space|workspace|app)\b/i;
 
+const FORCE_SEPARATE_SPACE_RE =
+  /\b(?:separate|another|brand[- ]new|duplicate|second|copy\s+of)\b(?:\s+[a-z0-9'-]+){0,5}\s+\b(?:space|workspace|app)\b/i;
+
 const EVOLVE_STRUCTURAL_RE =
   /\b(?:add|insert|include|append|put|create|make|evolve|upgrade|update|reshape|move|remove)\b.*\b(?:view|tab|column|field|kanban|chart|calendar|timeline|gantt|gallery|filter|metric|kpi|widget|section|card|board)\b/i;
 
@@ -68,53 +71,130 @@ const GREY_ZONE_PLAN_RE =
 
 const GENERIC_SPACE_STOPWORDS = new Set([
   'a', 'an', 'the', 'my', 'me', 'our', 'your', 'for', 'and', 'or', 'of', 'with', 'to', 'in', 'on', 'at', 'is', 'are',
-  'build', 'create', 'make', 'set', 'up', 'spin', 'design', 'start', 'new', 'track', 'manage', 'organize', 'plan',
+  'it', 'this', 'that', 'them', 'those', 'these', 'one', 'some', 'something', 'anything',
+  'build', 'building', 'create', 'creating', 'make', 'making', 'set', 'setting', 'up', 'spin', 'spinning', 'design',
+  'designing', 'start', 'new', 'separate', 'another', 'brand', 'duplicate', 'second', 'copy',
+  'track', 'tracking', 'manage', 'managing', 'organize', 'organizing', 'monitor', 'monitoring', 'plan', 'planning',
   'space', 'app', 'tracker', 'planner', 'dashboard', 'hub', 'board', 'crm', 'workspace', 'ledger', 'studio',
   'manager', 'system', 'ops', 'list', 'please', 'help', 'i', 'want', 'need',
 ]);
 
+function normalizeDomainToken(word) {
+  let w = String(word || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (w.length > 4 && w.endsWith('ies')) w = `${w.slice(0, -3)}y`;
+  else if (w.length > 4 && /(?:sh|ch|x|z|ss)es$/.test(w)) w = w.slice(0, -2);
+  else if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1);
+  return w;
+}
+
 function tokenizeDomainWords(text) {
-  return String(text || '')
+  const parts = String(text || '')
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .map((w) => w.trim())
-    .filter((w) => w.length >= 2 && !GENERIC_SPACE_STOPWORDS.has(w));
+    .filter((w) => w.length >= 2);
+  const tokens = [];
+  for (const raw of parts) {
+    if (GENERIC_SPACE_STOPWORDS.has(raw)) continue;
+    const norm = normalizeDomainToken(raw);
+    if (norm.length < 2 || GENERIC_SPACE_STOPWORDS.has(norm)) continue;
+    tokens.push(norm);
+  }
+  return tokens;
 }
 
-function findMatchingExistingSpace(prompt, existingSpaces = []) {
-  if (!Array.isArray(existingSpaces) || existingSpaces.length === 0) return null;
+/**
+ * Combines title token overlap against existingSpaces with optional semantic ontologyMatches
+ * so lexically or conceptually overlapping Spaces are surfaced for reuse before building anew.
+ */
+export function findMatchingExistingSpace(prompt, existingSpaces = [], ontologyMatches = []) {
+  const spacesList = Array.isArray(existingSpaces) ? existingSpaces : [];
+  const matchesList = Array.isArray(ontologyMatches) ? ontologyMatches : [];
+  if (spacesList.length === 0 && matchesList.length === 0) return null;
+
   const promptTokens = new Set(tokenizeDomainWords(prompt));
-  if (promptTokens.size === 0) return null;
+  if (promptTokens.size === 0 && matchesList.length === 0) return null;
 
-  let best = null;
-  let bestScore = 0;
+  const ontologyById = new Map();
+  for (const m of matchesList) {
+    if (!m || typeof m !== 'object') continue;
+    const spaceId = m.spaceId || m.id;
+    if (!spaceId) continue;
+    const rawScore = Number(m.score);
+    const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(1, rawScore)) : 0;
+    const prev = ontologyById.get(spaceId);
+    if (!prev || score > prev.score) {
+      ontologyById.set(spaceId, {
+        spaceId,
+        spaceName: String(m.spaceName || m.name || m.title || '').trim(),
+        score,
+        matchedConcepts: Array.isArray(m.matchedConcepts) ? m.matchedConcepts : [],
+      });
+    }
+  }
 
-  for (const sp of existingSpaces) {
+  const candidates = new Map();
+  for (const sp of spacesList) {
     if (!sp || typeof sp !== 'object') continue;
     const spaceId = sp.id || sp.spaceId;
     const spaceName = String(sp.name || sp.title || '').trim();
     if (!spaceId || !spaceName) continue;
-
-    const spaceTokens = new Set(tokenizeDomainWords(spaceName));
-    if (spaceTokens.size === 0) continue;
-
-    let overlap = 0;
-    for (const t of promptTokens) {
-      if (spaceTokens.has(t)) overlap += 1;
+    candidates.set(spaceId, { spaceId, spaceName });
+  }
+  for (const [spaceId, ont] of ontologyById.entries()) {
+    if (!candidates.has(spaceId) && ont.spaceName) {
+      candidates.set(spaceId, { spaceId, spaceName: ont.spaceName });
     }
-    if (overlap === 0) continue;
+  }
 
-    const coverage = overlap / Math.min(promptTokens.size, spaceTokens.size);
-    const jaccard = overlap / (promptTokens.size + spaceTokens.size - overlap);
-    const score = coverage * 0.7 + jaccard * 0.3;
+  let best = null;
+  let bestScore = 0;
 
-    if (coverage >= 0.5 && score > bestScore) {
-      bestScore = score;
+  for (const { spaceId, spaceName } of candidates.values()) {
+    let titleScore = 0;
+    let titleQualified = false;
+
+    if (promptTokens.size > 0) {
+      const spaceTokens = new Set(tokenizeDomainWords(spaceName));
+      if (spaceTokens.size > 0) {
+        let overlap = 0;
+        for (const t of promptTokens) {
+          if (spaceTokens.has(t)) overlap += 1;
+        }
+        if (overlap > 0) {
+          const coverage = overlap / Math.min(promptTokens.size, spaceTokens.size);
+          const jaccard = overlap / (promptTokens.size + spaceTokens.size - overlap);
+          titleScore = coverage * 0.7 + jaccard * 0.3;
+          titleQualified = coverage >= 0.5;
+        }
+      }
+    }
+
+    const ont = ontologyById.get(spaceId);
+    const ontologyScore = ont ? ont.score : 0;
+    const ontologyQualified = ontologyScore >= 0.35;
+
+    if (!titleQualified && !ontologyQualified) continue;
+
+    const baseScore = Math.max(titleQualified ? titleScore : 0, ontologyQualified ? ontologyScore : 0);
+    const bonus = titleQualified && ontologyQualified ? Math.min(titleScore, ontologyScore) * 0.2 : 0;
+    const combinedScore = Math.min(1, baseScore + bonus);
+
+    const matchReason = titleQualified && ontologyQualified
+      ? 'title_and_semantic_overlap'
+      : ontologyQualified
+        ? 'semantic_concept_overlap'
+        : 'title_overlap';
+
+    if (combinedScore > bestScore) {
+      bestScore = combinedScore;
       best = {
         matchedSpaceId: spaceId,
         matchedSpaceName: spaceName,
-        score,
+        score: combinedScore,
+        matchReason,
+        ...(ont?.matchedConcepts?.length ? { matchedConcepts: ont.matchedConcepts } : {}),
       };
     }
   }
@@ -204,6 +284,7 @@ export async function classifyChatBuildIntent({
   prompt,
   activeSpace = null,
   existingSpaces = [],
+  ontologyMatches = [],
   llmClassify = null,
   env = process.env,
   useLiveLlm = false,
@@ -298,7 +379,7 @@ export async function classifyChatBuildIntent({
 
   // 2. In-Space Structural Evolution Check
   const activeSpaceId = activeSpace?.id || activeSpace?.spaceId || null;
-  if (activeSpaceId && !EXPLICIT_NEW_SPACE_RE.test(rawPrompt)) {
+  if (activeSpaceId && !EXPLICIT_NEW_SPACE_RE.test(rawPrompt) && !FORCE_SEPARATE_SPACE_RE.test(rawPrompt)) {
     const isStrongNewAppRequest =
       /^(?:please\s+)?(?:build|spin\s+up|design)\s+(?:me\s+)?(?:a|an|my)\s+.*(?:space|app|tracker|planner|dashboard|hub|crm|workspace|ledger|studio)\b/i.test(
         rawPrompt
@@ -317,17 +398,20 @@ export async function classifyChatBuildIntent({
 
   // 3. Existing-Space Reuse Check (before creating duplicate Space)
   const hasBuildOrGoalSignal =
-    (EXPLICIT_BUILD_VERB_RE.test(rawPrompt) && EXPLICIT_APP_NOUN_RE.test(rawPrompt)) ||
-    /\b(?:track|manage|organize|monitor)\b/i.test(rawPrompt);
+    EXPLICIT_BUILD_VERB_RE.test(rawPrompt) ||
+    IMPERATIVE_BUILD_ME_RE.test(rawPrompt) ||
+    /\b(?:track|manage|organize|monitor|plan)\b/i.test(rawPrompt);
 
-  if (hasBuildOrGoalSignal) {
-    const matched = findMatchingExistingSpace(rawPrompt, existingSpaces);
+  if (hasBuildOrGoalSignal && !FORCE_SEPARATE_SPACE_RE.test(rawPrompt)) {
+    const matched = findMatchingExistingSpace(rawPrompt, existingSpaces, ontologyMatches);
     if (matched) {
       return {
         zone: 'reuse_existing',
         intent: 'offer_existing_space',
         matchedSpaceId: matched.matchedSpaceId,
         matchedSpaceName: matched.matchedSpaceName,
+        matchReason: matched.matchReason,
+        ...(matched.matchedConcepts ? { matchedConcepts: matched.matchedConcepts } : {}),
         confidence: 0.9,
         reason: 'existing_space_overlap',
         usedLlm: false,
@@ -336,15 +420,20 @@ export async function classifyChatBuildIntent({
   }
 
   // 4. Zone 1 — Explicit Build
-  if (
-    (EXPLICIT_BUILD_VERB_RE.test(rawPrompt) && EXPLICIT_APP_NOUN_RE.test(rawPrompt)) ||
-    (IMPERATIVE_BUILD_ME_RE.test(rawPrompt) && !/\b(?:list|checklist|itinerary|schedule)\b/i.test(rawPrompt))
-  ) {
+  const hasExplicitVerbAndNoun = EXPLICIT_BUILD_VERB_RE.test(rawPrompt) && EXPLICIT_APP_NOUN_RE.test(rawPrompt);
+  const hasImperativeMeBuild =
+    IMPERATIVE_BUILD_ME_RE.test(rawPrompt) && !/\b(?:list|checklist|itinerary|schedule)\b/i.test(rawPrompt);
+  const hasNounlessImperativeBuild =
+    EXPLICIT_BUILD_VERB_RE.test(rawPrompt) &&
+    !/\b(?:list|checklist|itinerary|schedule)\b/i.test(rawPrompt) &&
+    tokenizeDomainWords(rawPrompt).length >= 1;
+
+  if (hasExplicitVerbAndNoun || hasImperativeMeBuild || hasNounlessImperativeBuild) {
     return {
       zone: 'explicit_build',
       intent: 'build_now',
       confidence: 0.95,
-      reason: 'explicit_build_verb_and_noun',
+      reason: hasExplicitVerbAndNoun ? 'explicit_build_verb_and_noun' : 'explicit_imperative_build',
       usedLlm: false,
     };
   }

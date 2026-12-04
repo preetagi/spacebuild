@@ -87,7 +87,7 @@ export function CardMenu({
         title="Options"
         onClick={onToggleMenu}
       >
-        <MoreHorizontal size={15} aria-hidden="true" />
+        <MoreHorizontal size={16} strokeWidth={1.5} aria-hidden="true" />
       </button>
 
       {isOpen && (
@@ -101,12 +101,12 @@ export function CardMenu({
             >
               {isPinned ? (
                 <>
-                  <PinOff size={14} aria-hidden="true" />
+                  <PinOff size={16} strokeWidth={1.5} aria-hidden="true" />
                   <span>Unpin from Home</span>
                 </>
               ) : (
                 <>
-                  <Pin size={14} aria-hidden="true" />
+                  <Pin size={16} strokeWidth={1.5} aria-hidden="true" />
                   <span>Pin to Home</span>
                 </>
               )}
@@ -118,7 +118,7 @@ export function CardMenu({
             className="v3-card-option-item"
             onClick={onPopout}
           >
-            <ExternalLink size={14} aria-hidden="true" />
+            <ExternalLink size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>Pop out</span>
           </button>
           {canMoveCard && (
@@ -128,8 +128,8 @@ export function CardMenu({
               className="v3-card-option-item"
               onClick={() => onOpenTransfer("move")}
             >
-              <ArrowRightLeft size={14} aria-hidden="true" />
-              <span>Move to Space…</span>
+              <ArrowRightLeft size={16} strokeWidth={1.5} aria-hidden="true" />
+              <span>Move to Space</span>
             </button>
           )}
           {canCopyCard && (
@@ -139,8 +139,8 @@ export function CardMenu({
               className="v3-card-option-item"
               onClick={() => onOpenTransfer("copy")}
             >
-              <Copy size={14} aria-hidden="true" />
-              <span>Copy to Space…</span>
+              <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
+              <span>Copy to Space</span>
             </button>
           )}
           <div className="v3-card-option-divider" />
@@ -150,7 +150,7 @@ export function CardMenu({
             className="v3-card-option-item"
             onClick={onOpenShare}
           >
-            <Share2 size={14} aria-hidden="true" />
+            <Share2 size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>Share &amp; access</span>
           </button>
           {!isShareView && canMoveCard && (
@@ -167,7 +167,7 @@ export function CardMenu({
                     setConfirmDelete(false)
                   }}
                 >
-                  <Pencil size={14} aria-hidden="true" />
+                  <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />
                   <span>Rename Card</span>
                 </button>
               ) : (
@@ -201,8 +201,8 @@ export function CardMenu({
                     setRenaming(false)
                   }}
                 >
-                  <Trash2 size={14} aria-hidden="true" />
-                  <span>Delete Card…</span>
+                  <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Delete Card</span>
                 </button>
               ) : (
                 <div style={{ display: "flex", gap: "4px", padding: "4px 8px", alignItems: "center" }}>
@@ -212,7 +212,7 @@ export function CardMenu({
                     disabled={busy}
                     onClick={() => void handleDeleteConfirm()}
                   >
-                    {busy ? "Deleting…" : "Confirm delete"}
+                    {busy ? "Deleting" : "Confirm delete"}
                   </button>
                   <button
                     type="button"

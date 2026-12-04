@@ -91,7 +91,7 @@ export default function ButtonRowBlock({
               }
             }}
           >
-            {busyIndex === 0 && <LoaderCircle className="v3-spin" size={14} aria-hidden="true" />}
+            {busyIndex === 0 && <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />}
             <span>{block.props.label}</span>
           </button>
         </div>
@@ -188,7 +188,7 @@ export default function ButtonRowBlock({
                 }
               }}
             >
-              {isBusy && <LoaderCircle className="v3-spin" size={14} aria-hidden="true" />}
+              {isBusy && <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />}
               <span>{btn.label}</span>
             </button>
           )

@@ -1,5 +1,6 @@
 import { Fragment, useState, type CSSProperties, type ReactNode } from "react"
 import {
+  Activity,
   AlertCircle,
   Check,
   CheckCircle2,
@@ -8,7 +9,6 @@ import {
   LoaderCircle,
   Pin,
   RotateCcw,
-  Sparkles,
   X,
 } from "lucide-react"
 import type { SpaceBlock } from "@space-mango/spec"
@@ -186,8 +186,8 @@ function FormattedProse({ text }: { text: string }) {
       <ul
         key={`ul-${keyPrefix}`}
         style={{
-          margin: "6px 0",
-          paddingLeft: "18px",
+          margin: "8px 0",
+          paddingLeft: "20px",
           display: "flex",
           flexDirection: "column",
           gap: "4px",
@@ -209,7 +209,7 @@ function FormattedProse({ text }: { text: string }) {
       <ol
         key={`ol-${keyPrefix}`}
         style={{
-          margin: "6px 0",
+          margin: "8px 0",
           paddingLeft: "20px",
           display: "flex",
           flexDirection: "column",
@@ -253,7 +253,7 @@ function FormattedProse({ text }: { text: string }) {
       <p
         key={`p-${idx}`}
         style={{
-          margin: nodes.length > 0 ? "6px 0 0" : 0,
+          margin: nodes.length > 0 ? "8px 0 0" : 0,
           lineHeight: 1.55,
           whiteSpace: "pre-wrap",
         }}
@@ -283,12 +283,12 @@ function ActivityPill({
   const pillStyle: CSSProperties = {
     display: "inline-flex",
     alignItems: "center",
-    gap: "6px",
+    gap: "8px",
     alignSelf: "flex-start",
-    padding: "4px 10px",
-    borderRadius: "999px",
-    fontSize: "0.78rem",
-    fontWeight: 600,
+    padding: "4px 12px",
+    borderRadius: "6px",
+    fontSize: "0.75rem",
+    fontWeight: 500,
     lineHeight: 1.35,
     border: "1px solid var(--sm-border, #E4DED2)",
     background: isError
@@ -302,13 +302,13 @@ function ActivityPill({
   return (
     <div style={pillStyle} role="status">
       {isSpinning ? (
-        <LoaderCircle className="v3-spin" size={13} aria-hidden="true" />
+        <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />
       ) : isDone ? (
-        <Check size={13} style={{ color: "var(--v3-success, #0F5132)", flexShrink: 0 }} aria-hidden="true" />
+        <Check size={16} strokeWidth={1.5} style={{ flexShrink: 0 }} aria-hidden="true" />
       ) : isError ? (
-        <AlertCircle size={13} style={{ flexShrink: 0 }} aria-hidden="true" />
+        <AlertCircle size={16} strokeWidth={1.5} style={{ flexShrink: 0 }} aria-hidden="true" />
       ) : (
-        <Sparkles size={13} style={{ flexShrink: 0 }} aria-hidden="true" />
+        <Activity size={16} strokeWidth={1.5} style={{ flexShrink: 0 }} aria-hidden="true" />
       )}
       <span>{label}</span>
     </div>
@@ -326,7 +326,7 @@ function buildStatusMeta(status: NebulaBuildStatus | string | undefined): {
     case "queued":
     case "pending":
       return {
-        label: "Starting…",
+        label: "Starting",
         bg: "var(--sm-surface-subtle, #F5EFEB)",
         color: "var(--sm-ink-muted, #53627A)",
         border: "var(--sm-border, #E4DED2)",
@@ -335,10 +335,10 @@ function buildStatusMeta(status: NebulaBuildStatus | string | undefined): {
     case "running":
     case "in_progress":
       return {
-        label: "Shaping…",
+        label: "Shaping",
         bg: "var(--v3-warning-bg, #FFF4E0)",
-        color: "#8F4F05",
-        border: "#F6D594",
+        color: "var(--sm-ink, #0F1D3A)",
+        border: "var(--sm-border-strong, #CFC6B6)",
       }
     case "ready":
     case "completed":
@@ -348,7 +348,7 @@ function buildStatusMeta(status: NebulaBuildStatus | string | undefined): {
         label: "Ready",
         bg: "var(--v3-success-bg, #E8F5EE)",
         color: "var(--v3-success, #0F5132)",
-        border: "#BFE3CD",
+        border: "var(--sm-border, #E4DED2)",
       }
     case "cancelled":
     case "stopped":
@@ -364,11 +364,11 @@ function buildStatusMeta(status: NebulaBuildStatus | string | undefined): {
         label: "Couldn’t finish",
         bg: "var(--v3-danger-bg, #FEF3F2)",
         color: "var(--v3-danger, #B42318)",
-        border: "#F5BFB9",
+        border: "var(--sm-border, #E4DED2)",
       }
     default:
       return {
-        label: "Shaping…",
+        label: "Shaping",
         bg: "var(--sm-surface-subtle, #F5EFEB)",
         color: "var(--sm-ink-muted, #53627A)",
         border: "var(--sm-border, #E4DED2)",
@@ -380,12 +380,12 @@ const cardSurfaceStyle: CSSProperties = {
   background: "var(--sm-surface, #FFFFFF)",
   color: "var(--sm-ink, #0F1D3A)",
   border: "1px solid var(--sm-border, #E4DED2)",
-  borderRadius: "16px",
-  padding: "13px 14px",
-  boxShadow: "var(--sm-shadow-soft, 0 8px 24px rgba(15, 29, 58, 0.06))",
+  borderRadius: "20px",
+  padding: "12px",
+  boxShadow: "var(--sm-shadow-soft, 0 1px 2px rgba(0, 0, 0, 0.04))",
   display: "flex",
   flexDirection: "column",
-  gap: "10px",
+  gap: "12px",
 }
 
 /**
@@ -420,7 +420,7 @@ export function NebulaMessageBlocks({
     const pinKey = `pin:${keyPrefix}`
     const docKey = `doc:${keyPrefix}`
     return (
-      <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
         {onPinToCard && (
           <button
             type="button"
@@ -428,8 +428,8 @@ export function NebulaMessageBlocks({
             disabled={Boolean(localBusy[pinKey])}
             onClick={() => void handleBuildAction(pinKey, () => onPinToCard(blockToTransfer))}
           >
-            <Pin size={12} aria-hidden="true" />
-            <span>{localBusy[pinKey] ? "Pinning…" : "Pin to Card"}</span>
+            <Pin size={16} strokeWidth={1.5} aria-hidden="true" />
+            <span>{localBusy[pinKey] ? "Pinning" : "Pin to Card"}</span>
           </button>
         )}
         <button
@@ -443,8 +443,8 @@ export function NebulaMessageBlocks({
             })
           }
         >
-          <FilePlus2 size={12} aria-hidden="true" />
-          <span>{localBusy[docKey] ? "Inserting…" : "Insert into Doc"}</span>
+          <FilePlus2 size={16} strokeWidth={1.5} aria-hidden="true" />
+          <span>{localBusy[docKey] ? "Inserting" : "Insert into Doc"}</span>
         </button>
       </div>
     )
@@ -458,7 +458,7 @@ export function NebulaMessageBlocks({
     if (!cleanFallback && !isStreaming) return null
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-        <FormattedProse text={cleanFallback || "Thinking…"} />
+        <FormattedProse text={cleanFallback || "Thinking"} />
       </div>
     )
   }
@@ -498,7 +498,7 @@ export function NebulaMessageBlocks({
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
       {safeBlocks.map((block, index) => {
         const blockKey = block.id || `${block.type}-${index}`
 
@@ -511,7 +511,7 @@ export function NebulaMessageBlocks({
           case "tool_use": {
             const pairedResult = toolResultsByUseId.get(block.toolUseId)
             const fallbackLabel = sanitizeConsumerCopy(block.label, "Checking your Space")
-            const fallbackLoading = sanitizeConsumerCopy(block.loadingLabel || block.label, "Checking your Space…")
+            const fallbackLoading = sanitizeConsumerCopy(block.loadingLabel || block.label, "Checking your Space")
 
             if (pairedResult) {
               const summaryText = sanitizeConsumerCopy(
@@ -568,7 +568,7 @@ export function NebulaMessageBlocks({
                   ...cardSurfaceStyle,
                   borderColor: decided
                     ? "var(--sm-border, #E4DED2)"
-                    : "var(--sm-accent-highlight, #FFC76A)",
+                    : "var(--sm-border-strong, #CFC6B6)",
                 }}
               >
                 <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
@@ -580,7 +580,7 @@ export function NebulaMessageBlocks({
                       gap: "8px",
                     }}
                   >
-                    <strong style={{ fontSize: "0.92rem", fontWeight: 700, color: "var(--sm-ink, #0F1D3A)" }}>
+                    <strong style={{ fontSize: "0.9375rem", fontWeight: 600, color: "var(--sm-ink, #0F1D3A)" }}>
                       {block.title}
                     </strong>
                     {decided && (
@@ -589,10 +589,10 @@ export function NebulaMessageBlocks({
                           display: "inline-flex",
                           alignItems: "center",
                           gap: "4px",
-                          padding: "2px 9px",
-                          borderRadius: "999px",
+                          padding: "4px 8px",
+                          borderRadius: "6px",
                           fontSize: "0.75rem",
-                          fontWeight: 700,
+                          fontWeight: 500,
                           background:
                             decided.outcome === "confirmed"
                               ? "var(--v3-success-bg, #E8F5EE)"
@@ -604,9 +604,9 @@ export function NebulaMessageBlocks({
                         }}
                       >
                         {decided.outcome === "confirmed" ? (
-                          <Check size={12} aria-hidden="true" />
+                          <Check size={16} strokeWidth={1.5} aria-hidden="true" />
                         ) : (
-                          <X size={12} aria-hidden="true" />
+                          <X size={16} strokeWidth={1.5} aria-hidden="true" />
                         )}
                         <span>{decided.outcome === "confirmed" ? "Confirmed" : "Cancelled"}</span>
                       </span>
@@ -616,7 +616,7 @@ export function NebulaMessageBlocks({
                     <p
                       style={{
                         margin: 0,
-                        fontSize: "0.84rem",
+                        fontSize: "0.875rem",
                         lineHeight: 1.48,
                         color: "var(--sm-ink-muted, #53627A)",
                       }}
@@ -642,8 +642,8 @@ export function NebulaMessageBlocks({
                     >
                       {inFlight ? (
                         <>
-                          <LoaderCircle className="v3-spin" size={13} aria-hidden="true" />
-                          <span>Working…</span>
+                          <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />
+                          <span>Working</span>
                         </>
                       ) : (
                         <span>{block.confirmLabel || "Confirm"}</span>
@@ -686,14 +686,14 @@ export function NebulaMessageBlocks({
                     gap: "8px",
                   }}
                 >
-                  <strong style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--sm-ink, #0F1D3A)" }}>
+                  <strong style={{ fontSize: "0.9375rem", fontWeight: 600, color: "var(--sm-ink, #0F1D3A)" }}>
                     {block.question}
                   </strong>
                   {cancelled && (
                     <span
                       style={{
-                        fontSize: "0.74rem",
-                        fontWeight: 600,
+                        fontSize: "0.75rem",
+                        fontWeight: 500,
                         color: "var(--sm-ink-muted, #53627A)",
                       }}
                     >
@@ -730,28 +730,29 @@ export function NebulaMessageBlocks({
                           display: "inline-flex",
                           flexDirection: "column",
                           alignItems: "flex-start",
-                          gap: "2px",
+                          gap: "4px",
                           padding: "8px 12px",
-                          borderRadius: "12px",
+                          borderRadius: "8px",
                           border: isSelected
-                            ? "1.5px solid var(--sm-accent, #FF8A00)"
+                            ? "1px solid var(--sm-accent, #FF8A00)"
                             : "1px solid var(--sm-border-strong, #CFC6B6)",
                           background: isSelected
                             ? "var(--v3-warning-bg, #FFF4E0)"
                             : "var(--sm-surface-subtle, #F5EFEB)",
                           color: "var(--sm-ink, #0F1D3A)",
-                          fontSize: "0.84rem",
-                          fontWeight: 600,
+                          fontSize: "0.875rem",
+                          fontWeight: 500,
                           textAlign: "left",
                           cursor: isResolved || inFlight ? "default" : "pointer",
                           opacity: isResolved && !isSelected ? 0.6 : 1,
                         }}
                       >
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                           {isSelected && (
                             <Check
-                              size={13}
-                              style={{ color: "var(--sm-accent, #FF8A00)", flexShrink: 0 }}
+                              size={16}
+                              strokeWidth={1.5}
+                              style={{ flexShrink: 0 }}
                               aria-hidden="true"
                             />
                           )}
@@ -787,7 +788,7 @@ export function NebulaMessageBlocks({
 
             return (
               <section key={blockKey} aria-label={block.title} style={cardSurfaceStyle}>
-                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                   <img
                     src="/assets/agent-icons/constellation.svg"
                     alt=""
@@ -801,8 +802,8 @@ export function NebulaMessageBlocks({
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div
                       style={{
-                        fontSize: "0.9rem",
-                        fontWeight: 700,
+                        fontSize: "0.9375rem",
+                        fontWeight: 600,
                         color: "var(--sm-ink, #0F1D3A)",
                         overflow: "hidden",
                         textOverflow: "ellipsis",
@@ -816,11 +817,11 @@ export function NebulaMessageBlocks({
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
-                      gap: "5px",
-                      padding: "3px 9px",
-                      borderRadius: "999px",
+                      gap: "4px",
+                      padding: "4px 8px",
+                      borderRadius: "6px",
                       fontSize: "0.75rem",
-                      fontWeight: 700,
+                      fontWeight: 500,
                       background: statusMeta.bg,
                       color: statusMeta.color,
                       border: `1px solid ${statusMeta.border}`,
@@ -828,9 +829,9 @@ export function NebulaMessageBlocks({
                     }}
                   >
                     {block.status === "building" && (
-                      <LoaderCircle className="v3-spin" size={12} aria-hidden="true" />
+                      <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />
                     )}
-                    {block.status === "ready" && <CheckCircle2 size={12} aria-hidden="true" />}
+                    {block.status === "ready" && <CheckCircle2 size={16} strokeWidth={1.5} aria-hidden="true" />}
                     <span>{statusMeta.label}</span>
                   </span>
                 </div>
@@ -839,12 +840,12 @@ export function NebulaMessageBlocks({
                   <p
                     style={{
                       margin: 0,
-                      fontSize: "0.8rem",
+                      fontSize: "0.8125rem",
                       color: "var(--v3-danger, #B42318)",
                       lineHeight: 1.4,
                     }}
                   >
-                    {sanitizeConsumerCopy(block.errorMessage, "Something got in the way. Try again when ready.")}
+                    {sanitizeConsumerCopy(block.errorMessage, "Something got in the way — try again when ready")}
                   </p>
                 )}
 
@@ -877,21 +878,21 @@ export function NebulaMessageBlocks({
                           void handleBuildAction(busyCancelKey, () => onCancelBuild!(block.taskId))
                         }
                       >
-                        {localBusy[busyCancelKey] ? "Stopping…" : "Cancel"}
+                        {localBusy[busyCancelKey] ? "Stopping" : "Cancel"}
                       </button>
                     )}
                     {canRetry && (
                       <button
                         type="button"
                         className="v3-btn v3-btn--soft"
-                        style={{ minHeight: "34px", padding: "5px 12px", fontSize: "0.8125rem" }}
+                        style={{ minHeight: "36px", padding: "4px 12px", fontSize: "0.8125rem" }}
                         disabled={Boolean(localBusy[busyRetryKey])}
                         onClick={() =>
                           void handleBuildAction(busyRetryKey, () => onRetryBuild!(block.taskId, block))
                         }
                       >
-                        <RotateCcw size={13} aria-hidden="true" />
-                        <span>{localBusy[busyRetryKey] ? "Retrying…" : "Retry"}</span>
+                        <RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" />
+                        <span>{localBusy[busyRetryKey] ? "Retrying" : "Retry"}</span>
                       </button>
                     )}
                   </div>
@@ -910,12 +911,12 @@ export function NebulaMessageBlocks({
                       display: "flex",
                       alignItems: "center",
                       gap: "8px",
-                      fontSize: "0.84rem",
+                      fontSize: "0.875rem",
                       color: "var(--sm-ink-muted, #53627A)",
                     }}
                   >
-                    <LoaderCircle className="v3-spin" size={14} aria-hidden="true" />
-                    <span>Loading poll…</span>
+                    <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />
+                    <span>Loading poll</span>
                   </div>
                 </section>
               )
@@ -955,7 +956,7 @@ export function NebulaMessageBlocks({
 
             return (
               <section key={blockKey} aria-label={poll.question} style={cardSurfaceStyle}>
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                   <div
                     style={{
                       display: "flex",
@@ -964,16 +965,16 @@ export function NebulaMessageBlocks({
                       gap: "8px",
                     }}
                   >
-                    <strong style={{ fontSize: "0.92rem", fontWeight: 700, color: "var(--sm-ink, #0F1D3A)" }}>
+                    <strong style={{ fontSize: "0.9375rem", fontWeight: 600, color: "var(--sm-ink, #0F1D3A)" }}>
                       {poll.question}
                     </strong>
                     {isClosed && (
                       <span
                         style={{
-                          padding: "2px 8px",
-                          borderRadius: "999px",
-                          fontSize: "0.72rem",
-                          fontWeight: 700,
+                          padding: "4px 8px",
+                          borderRadius: "6px",
+                          fontSize: "0.75rem",
+                          fontWeight: 500,
                           background: "var(--sm-surface-subtle, #F5EFEB)",
                           color: "var(--sm-ink-muted, #53627A)",
                           border: "1px solid var(--sm-border, #E4DED2)",
@@ -993,20 +994,20 @@ export function NebulaMessageBlocks({
                             display: "inline-flex",
                             alignItems: "center",
                             gap: "4px",
-                            padding: "2px 8px",
-                            borderRadius: "999px",
-                            fontSize: "0.72rem",
-                            fontWeight: 600,
+                            padding: "4px 8px",
+                            borderRadius: "6px",
+                            fontSize: "0.75rem",
+                            fontWeight: 500,
                             background: "var(--sm-surface-subtle, #F5EFEB)",
                             color: "var(--sm-ink-muted, #53627A)",
                           }}
                         >
-                          <EyeOff size={11} aria-hidden="true" />
+                          <EyeOff size={16} strokeWidth={1.5} aria-hidden="true" />
                           <span>Anonymous poll</span>
                         </span>
                       )}
                       {poll.allowMultiple && !isClosed && (
-                        <span style={{ fontSize: "0.74rem", color: "var(--sm-ink-muted, #53627A)" }}>
+                        <span style={{ fontSize: "0.75rem", color: "var(--sm-ink-muted, #53627A)" }}>
                           Choose one or more
                         </span>
                       )}
@@ -1014,7 +1015,7 @@ export function NebulaMessageBlocks({
                   )}
                 </div>
 
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                   {poll.options.map((opt) => {
                     const isSelected = votedSet.has(opt.id)
                     const pct =
@@ -1037,17 +1038,17 @@ export function NebulaMessageBlocks({
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "space-between",
-                          gap: "10px",
+                          gap: "12px",
                           width: "100%",
-                          padding: "9px 12px",
-                          borderRadius: "11px",
+                          padding: "8px 12px",
+                          borderRadius: "8px",
                           border: isSelected
-                            ? "1.5px solid var(--sm-accent, #FF8A00)"
+                            ? "1px solid var(--sm-accent, #FF8A00)"
                             : "1px solid var(--sm-border, #E4DED2)",
                           background: "var(--sm-surface-subtle, #F5EFEB)",
                           color: "var(--sm-ink, #0F1D3A)",
-                          fontSize: "0.84rem",
-                          fontWeight: isSelected ? 700 : 600,
+                          fontSize: "0.875rem",
+                          fontWeight: isSelected ? 600 : 500,
                           textAlign: "left",
                           cursor: isClosed || !onVotePoll ? "default" : "pointer",
                         }}
@@ -1057,11 +1058,13 @@ export function NebulaMessageBlocks({
                           style={{
                             position: "absolute",
                             inset: 0,
-                            width: `${Math.max(0, Math.min(100, pct))}%`,
+                            width: "100%",
+                            transform: `scaleX(${Math.max(0, Math.min(100, pct)) / 100})`,
+                            transformOrigin: "left",
                             background: isSelected
-                              ? "rgba(255, 138, 0, 0.22)"
-                              : "rgba(15, 29, 58, 0.06)",
-                            transition: "width 200ms ease",
+                              ? "rgba(255, 138, 0, 0.14)"
+                              : "rgba(0, 0, 0, 0.05)",
+                            transition: "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)",
                             pointerEvents: "none",
                           }}
                         />
@@ -1071,14 +1074,15 @@ export function NebulaMessageBlocks({
                             zIndex: 1,
                             display: "inline-flex",
                             alignItems: "center",
-                            gap: "6px",
+                            gap: "8px",
                             minWidth: 0,
                           }}
                         >
                           {isSelected && (
                             <Check
-                              size={13}
-                              style={{ color: "var(--sm-accent, #FF8A00)", flexShrink: 0 }}
+                              size={16}
+                              strokeWidth={1.5}
+                              style={{ flexShrink: 0 }}
                               aria-hidden="true"
                             />
                           )}
@@ -1088,8 +1092,9 @@ export function NebulaMessageBlocks({
                           style={{
                             position: "relative",
                             zIndex: 1,
-                            fontSize: "0.76rem",
-                            fontWeight: 700,
+                            fontSize: "0.75rem",
+                            fontWeight: 500,
+                            fontVariantNumeric: "tabular-nums",
                             color: "var(--sm-ink-muted, #53627A)",
                             whiteSpace: "nowrap",
                           }}
@@ -1107,13 +1112,19 @@ export function NebulaMessageBlocks({
                     alignItems: "center",
                     justifyContent: "space-between",
                     gap: "8px",
-                    paddingTop: "2px",
+                    paddingTop: "4px",
                   }}
                 >
-                  <span style={{ fontSize: "0.76rem", color: "var(--sm-ink-muted, #53627A)" }}>
+                  <span
+                    style={{
+                      fontSize: "0.75rem",
+                      fontVariantNumeric: "tabular-nums",
+                      color: "var(--sm-ink-muted, #53627A)",
+                    }}
+                  >
                     {totalVotes} {totalVotes === 1 ? "vote" : "votes"}
                   </span>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                     {renderBlockTransferActions(
                       {
                         id: `poll_${poll.id}`,
@@ -1144,7 +1155,7 @@ export function NebulaMessageBlocks({
                           }
                         }}
                       >
-                        {localBusy[closeBusyKey] ? "Closing…" : "Close poll"}
+                        {localBusy[closeBusyKey] ? "Closing" : "Close poll"}
                       </button>
                     )}
                   </div>
@@ -1157,7 +1168,7 @@ export function NebulaMessageBlocks({
             return (
               <section key={blockKey} aria-label={block.title || "Space element"} style={cardSurfaceStyle}>
                 {block.title && (
-                  <div style={{ fontSize: "0.88rem", fontWeight: 700, color: "var(--sm-ink, #0F1D3A)" }}>
+                  <div style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--sm-ink, #0F1D3A)" }}>
                     {block.title}
                   </div>
                 )}
@@ -1173,14 +1184,14 @@ export function NebulaMessageBlocks({
                 key={blockKey}
                 style={{
                   padding: "8px 12px",
-                  borderRadius: "12px",
+                  borderRadius: "8px",
                   border: "1px dashed var(--sm-border, #E4DED2)",
                   background: "var(--sm-surface-subtle, #F5EFEB)",
-                  fontSize: "0.8rem",
+                  fontSize: "0.8125rem",
                   color: "var(--sm-ink-muted, #53627A)",
                 }}
               >
-                This update isn’t supported in this view yet.
+                This update isn’t supported in this view yet
               </div>
             )
           }

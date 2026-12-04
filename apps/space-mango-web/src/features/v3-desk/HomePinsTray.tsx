@@ -36,25 +36,23 @@ const HOME_PINS_STYLES = `
 :where(.v3-home-pins-tray) {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   max-width: 1280px;
-  margin: 0 auto 18px;
+  margin: 0 auto 16px;
 }
 :where(.v3-home-pins-header) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 0 2px;
+  gap: 8px;
+  padding: 0 4px;
 }
 :where(.v3-home-pins-eyebrow) {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font-weight: 500;
   color: var(--sm-ink-muted, #53627A);
 }
 :where(.v3-home-pins-count) {
@@ -63,13 +61,14 @@ const HOME_PINS_STYLES = `
   justify-content: center;
   min-width: 20px;
   height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
+  padding: 0 8px;
+  border-radius: 6px;
   background: var(--sm-surface-tinted, #F4EFE6);
   border: 1px solid var(--sm-border, #E4DED2);
   color: var(--sm-ink, #0F1D3A);
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 :where(.v3-home-pins-list) {
   list-style: none;
@@ -77,7 +76,7 @@ const HOME_PINS_STYLES = `
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
 }
 :where(.v3-home-pin-tile) {
   display: flex;
@@ -86,16 +85,15 @@ const HOME_PINS_STYLES = `
   min-width: 220px;
   max-width: 320px;
   flex: 1 1 240px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: 16px;
   background: var(--sm-surface, #FFFFFF);
   border: 1px solid var(--sm-border, #E4DED2);
-  box-shadow: var(--sm-shadow-soft, 0 10px 28px rgba(15, 29, 58, 0.06));
-  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  box-shadow: var(--sm-shadow-soft, 0 1px 3px rgba(0, 0, 0, 0.05));
+  transition: border-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 :where(.v3-home-pin-tile:hover) {
   border-color: var(--sm-border-strong, #CFC6B6);
-  box-shadow: var(--sm-shadow-elevated, 0 14px 36px rgba(15, 29, 58, 0.1));
 }
 :where(.v3-home-pin-tile--active) {
   background: var(--sm-surface-tinted, #F4EFE6);
@@ -106,10 +104,10 @@ const HOME_PINS_STYLES = `
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 4px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 8px;
   background: transparent;
   color: var(--sm-ink, #0F1D3A);
   text-align: left;
@@ -121,14 +119,14 @@ const HOME_PINS_STYLES = `
   justify-content: center;
   width: 36px;
   height: 36px;
-  border-radius: 11px;
+  border-radius: 4px;
   background: var(--sm-surface-subtle, #F5EFEB);
   border: 1px solid var(--sm-border, #E4DED2);
   flex-shrink: 0;
 }
 :where(.v3-home-pin-icon) {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   object-fit: contain;
 }
 :where(.v3-home-pin-meta) {
@@ -136,17 +134,17 @@ const HOME_PINS_STYLES = `
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 :where(.v3-home-pin-title-row) {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 :where(.v3-home-pin-title) {
   font-size: 0.88rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--sm-ink, #0F1D3A);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -155,7 +153,7 @@ const HOME_PINS_STYLES = `
 :where(.v3-home-pin-subrow) {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 :where(.v3-home-pin-space) {
@@ -168,29 +166,30 @@ const HOME_PINS_STYLES = `
 :where(.v3-home-pin-status) {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
-  border-radius: 999px;
+  min-height: 20px;
+  padding: 0 8px;
+  border-radius: 6px;
   background: var(--sm-surface-subtle, #F5EFEB);
   border: 1px solid var(--sm-border, #E4DED2);
   color: var(--sm-ink-muted, #53627A);
-  font-size: 0.69rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 500;
   white-space: nowrap;
   flex-shrink: 0;
 }
 :where(.v3-home-pin-open-label) {
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: 0.75rem;
+  font-weight: 500;
   color: var(--sm-accent, #FF8A00);
-  padding: 3px 8px;
-  border-radius: 999px;
+  padding: 4px 8px;
+  border-radius: 6px;
   background: var(--sm-surface-subtle, #F5EFEB);
   flex-shrink: 0;
 }
 :where(.v3-home-pin-controls) {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   flex-shrink: 0;
 }
 :where(.v3-home-pin-ctrl-btn) {
@@ -204,7 +203,7 @@ const HOME_PINS_STYLES = `
   background: transparent;
   color: var(--sm-ink-muted, #53627A);
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+  transition: background-color 120ms cubic-bezier(0.22, 1, 0.36, 1), color 120ms cubic-bezier(0.22, 1, 0.36, 1), border-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 :where(.v3-home-pin-ctrl-btn:hover:not(:disabled)) {
   background: var(--sm-surface-subtle, #F5EFEB);
@@ -219,8 +218,8 @@ const HOME_PINS_STYLES = `
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
-  border-radius: 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
   border: 1px dashed var(--sm-border-strong, #CFC6B6);
   background: var(--sm-surface-subtle, #F5EFEB);
   color: var(--sm-ink-muted, #53627A);
@@ -301,8 +300,8 @@ export function HomePinsTray({
       >
         <style>{HOME_PINS_STYLES}</style>
         <div className="v3-home-pins-empty" role="status">
-          <Pin size={14} aria-hidden="true" />
-          <span>No pinned Cards yet — pin any Card from its options menu to reach it across Spaces.</span>
+          <Pin size={16} strokeWidth={1.5} aria-hidden="true" />
+          <span>No pinned Cards yet — pin any Card from its options menu to reach it across Spaces</span>
         </div>
       </section>
     )
@@ -396,7 +395,7 @@ export function HomePinsTray({
       <style>{HOME_PINS_STYLES}</style>
       <div className="v3-home-pins-header">
         <span className="v3-home-pins-eyebrow">
-          <Pin size={13} aria-hidden="true" />
+          <Pin size={16} strokeWidth={1.5} aria-hidden="true" />
           <span>Pinned</span>
           <span className="v3-home-pins-count">{sortedPins.length}</span>
         </span>
@@ -427,8 +426,8 @@ export function HomePinsTray({
                     src={resolvePinIconSrc(pin.icon)}
                     alt=""
                     className="v3-home-pin-icon"
-                    width={22}
-                    height={22}
+                    width={20}
+                    height={20}
                     onError={(event) => {
                       if (event.currentTarget.dataset.fallbackApplied === "1") return
                       event.currentTarget.dataset.fallbackApplied = "1"
@@ -457,7 +456,7 @@ export function HomePinsTray({
                   aria-label={`Move ${title} left`}
                   title="Move left"
                 >
-                  <ArrowLeft size={14} aria-hidden="true" />
+                  <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -467,7 +466,7 @@ export function HomePinsTray({
                   aria-label={`Move ${title} right`}
                   title="Move right"
                 >
-                  <ArrowRight size={14} aria-hidden="true" />
+                  <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -477,7 +476,7 @@ export function HomePinsTray({
                   aria-label={`Unpin ${title}`}
                   title="Unpin"
                 >
-                  <PinOff size={14} aria-hidden="true" />
+                  <PinOff size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               </div>
             </li>

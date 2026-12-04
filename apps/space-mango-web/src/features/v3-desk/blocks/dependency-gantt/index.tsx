@@ -89,7 +89,7 @@ export default function DependencyGanttBlock({
   if (!entity) {
     return (
       <div className="v3-block-empty" role="status">
-        Dependency timeline needs an entity with start and end dates.
+        Dependency timeline needs an entity with start and end dates
       </div>
     )
   }
@@ -117,62 +117,76 @@ export default function DependencyGanttBlock({
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-4">
+    <div className="flex flex-col gap-3 rounded-xl border border-[var(--sm-border)] bg-[var(--sm-surface)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          {block.props.title && <h3 className="text-sm font-semibold text-stone-900">{block.props.title}</h3>}
-          <p className="text-xs text-stone-500">
+          {block.props.title && <h3 className="text-sm font-semibold text-[var(--sm-ink)]">{block.props.title}</h3>}
+          <p className="text-xs tabular-nums text-[var(--sm-ink-muted)]">
             {parsedItems.length} scheduled item{parsedItems.length === 1 ? "" : "s"}
           </p>
         </div>
-        <div className="flex items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 p-0.5">
+        <div className="flex items-center gap-1 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-surface-subtle)] p-1">
           <button
             type="button"
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
-              viewMode === "timeline" ? "bg-white text-stone-900 shadow-xs" : "text-stone-600"
+            className={`inline-flex items-center gap-1 rounded-md px-3 py-1 text-xs font-medium ${
+              viewMode === "timeline"
+                ? "bg-[var(--sm-surface)] text-[var(--sm-ink)]"
+                : "text-[var(--sm-ink-muted)]"
             }`}
             onClick={() => setViewMode("timeline")}
           >
-            <SlidersHorizontal size={13} aria-hidden="true" />
+            <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden="true" />
             Timeline
           </button>
           <button
             type="button"
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
-              viewMode === "list" ? "bg-white text-stone-900 shadow-xs" : "text-stone-600"
+            className={`inline-flex items-center gap-1 rounded-md px-3 py-1 text-xs font-medium ${
+              viewMode === "list"
+                ? "bg-[var(--sm-surface)] text-[var(--sm-ink)]"
+                : "text-[var(--sm-ink-muted)]"
             }`}
             onClick={() => setViewMode("list")}
           >
-            <List size={13} aria-hidden="true" />
+            <List size={16} strokeWidth={1.5} aria-hidden="true" />
             List
           </button>
         </div>
       </div>
 
       {errorMsg && (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <div
+          role="alert"
+          className="rounded-lg border border-[var(--v3-danger)] bg-[var(--v3-danger-bg)] px-3 py-2 text-xs text-[var(--v3-danger)]"
+        >
           {errorMsg}
         </div>
       )}
 
       {parsedItems.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-stone-200 p-6 text-center text-xs text-stone-500">
-          No scheduled tasks yet. Add records with start and end dates to populate the timeline.
+        <div className="rounded-lg border border-dashed border-[var(--sm-border)] p-6 text-center text-xs text-[var(--sm-ink-muted)]">
+          No scheduled tasks yet — add records with start and end dates to populate the timeline
         </div>
       ) : viewMode === "list" ? (
-        <ul className="divide-y divide-stone-100" role="list" aria-label="Dependency timeline list">
+        <ul className="divide-y divide-[var(--sm-border)]" role="list" aria-label="Dependency timeline list">
           {parsedItems.map((item) => (
-            <li key={item.record.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+            <li key={item.record.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
               <button
                 type="button"
                 className="flex flex-col text-left hover:underline"
                 onClick={() => openDetail(item.record)}
               >
-                <span className="flex items-center gap-1.5 text-sm font-medium text-stone-900">
-                  {item.isMilestone && <Diamond size={12} className="text-amber-600" aria-label="Milestone" />}
+                <span className="flex items-center gap-2 text-sm font-medium text-[var(--sm-ink)]">
+                  {item.isMilestone && (
+                    <Diamond
+                      size={16}
+                      strokeWidth={1.5}
+                      className="text-[var(--sm-ink-muted)]"
+                      aria-label="Milestone"
+                    />
+                  )}
                   {item.label}
                 </span>
-                <span className="text-xs text-stone-500">
+                <span className="text-xs tabular-nums text-[var(--sm-ink-muted)]">
                   {item.startMs ? toIsoDate(item.startMs) : "Unscheduled"}
                   {item.endMs && item.endMs !== item.startMs ? ` → ${toIsoDate(item.endMs)}` : ""}
                   {item.deps.length > 0 && ` · Depends on ${item.deps.map((d) => labelById.get(d) ?? d).join(", ")}`}
@@ -183,7 +197,7 @@ export default function DependencyGanttBlock({
                   <button
                     type="button"
                     disabled={busyId === item.record.id}
-                    className="rounded border border-stone-200 px-2 py-0.5 text-xs text-stone-700 hover:bg-stone-100"
+                    className="rounded border border-[var(--sm-border)] px-2 py-1 text-xs tabular-nums text-[var(--sm-ink)] hover:bg-[var(--sm-surface-subtle)]"
                     onClick={() => void shiftTaskByDays(item, -1)}
                   >
                     -1d
@@ -191,7 +205,7 @@ export default function DependencyGanttBlock({
                   <button
                     type="button"
                     disabled={busyId === item.record.id}
-                    className="rounded border border-stone-200 px-2 py-0.5 text-xs text-stone-700 hover:bg-stone-100"
+                    className="rounded border border-[var(--sm-border)] px-2 py-1 text-xs tabular-nums text-[var(--sm-ink)] hover:bg-[var(--sm-surface-subtle)]"
                     onClick={() => void shiftTaskByDays(item, 1)}
                   >
                     +1d
@@ -203,7 +217,7 @@ export default function DependencyGanttBlock({
         </ul>
       ) : (
         <div className="flex flex-col gap-2 overflow-x-auto">
-          <div className="flex justify-between border-b border-stone-100 pb-1 text-[11px] font-medium text-stone-400">
+          <div className="flex justify-between border-b border-[var(--sm-border)] pb-1 text-xs font-medium tabular-nums text-[var(--sm-ink-muted)]">
             <span>{toIsoDate(minMs)}</span>
             <span>{toIsoDate(minMs + Math.round(spanMs / 2))}</span>
             <span>{toIsoDate(minMs + spanMs)}</span>
@@ -217,30 +231,30 @@ export default function DependencyGanttBlock({
                 <div className="min-w-0">
                   <button
                     type="button"
-                    className="truncate text-left text-xs font-medium text-stone-800 hover:text-amber-700 hover:underline"
+                    className="truncate text-left text-xs font-medium text-[var(--sm-ink)] hover:text-[var(--sm-accent)] hover:underline"
                     onClick={() => openDetail(item.record)}
                   >
                     {item.label}
                   </button>
                   {item.deps.length > 0 && (
-                    <div className="flex items-center gap-1 text-[10px] text-stone-500">
-                      <GitBranch size={10} aria-hidden="true" />
+                    <div className="flex items-center gap-1 text-xs text-[var(--sm-ink-muted)]">
+                      <GitBranch size={16} strokeWidth={1.5} aria-hidden="true" />
                       <span className="truncate">After: {item.deps.map((d) => labelById.get(d) ?? d).join(", ")}</span>
                     </div>
                   )}
                 </div>
-                <div className="relative h-7 rounded-md bg-stone-50">
+                <div className="relative h-8 rounded-md bg-[var(--sm-surface-subtle)]">
                   {item.startMs === null ? (
-                    <span className="px-2 text-[11px] leading-7 text-stone-400">No dates set</span>
+                    <span className="px-2 text-xs leading-8 text-[var(--sm-ink-muted)]">No dates set</span>
                   ) : item.isMilestone ? (
                     <button
                       type="button"
                       title={`${item.label} (${toIsoDate(item.startMs)})`}
                       style={{ left: `${leftPct}%` }}
                       onClick={() => openDetail(item.record)}
-                      className="absolute top-1/2 -translate-y-1/2 rounded-sm bg-amber-500 p-1 text-white shadow-xs hover:bg-amber-600"
+                      className="absolute top-1/2 -translate-y-1/2 rounded-sm bg-[var(--sm-accent)] p-1 text-[var(--sm-bg)] hover:opacity-90"
                     >
-                      <Diamond size={12} aria-hidden="true" />
+                      <Diamond size={16} strokeWidth={1.5} aria-hidden="true" />
                     </button>
                   ) : (
                     <button
@@ -248,7 +262,7 @@ export default function DependencyGanttBlock({
                       title={`${item.label}: ${toIsoDate(item.startMs)} → ${toIsoDate(item.endMs ?? item.startMs)}`}
                       style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                       onClick={() => openDetail(item.record)}
-                      className="absolute top-1 h-5 truncate rounded-md bg-amber-500/90 px-2 text-left text-[11px] font-medium text-white shadow-xs hover:bg-amber-600"
+                      className="absolute top-1 h-6 truncate rounded-md bg-[var(--sm-accent)] px-2 text-left text-xs font-medium text-[var(--sm-bg)] hover:opacity-90"
                     >
                       {item.label}
                     </button>

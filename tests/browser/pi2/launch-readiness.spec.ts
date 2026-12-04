@@ -190,7 +190,7 @@ test.describe('PI2 Launch Readiness — Real server.js E2E & Adversarial Securit
     });
 
     await page.goto('/?login=1');
-    await expect(page.getByRole('heading', { name: 'Start with what you want.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Start with what you want' })).toBeVisible();
 
     const starterChip = page.locator('.v3-starter-template-card').first();
     await expect(starterChip).toBeVisible();
@@ -238,7 +238,7 @@ test.describe('PI2 Launch Readiness — Real server.js E2E & Adversarial Securit
     expect([200, 202]).toContain(telRes.status);
 
     // Rename & Archive via Space Menu UI
-    const spaceMenuBtn = page.getByRole('button', { name: /Space menu|Open Space menu/i }).first();
+    const spaceMenuBtn = page.getByRole('button', { name: /Space menu/i }).first();
     if (await spaceMenuBtn.isVisible().catch(() => false)) {
       await spaceMenuBtn.click();
       const renameBtn = page.getByRole('button', { name: /Rename Space/i });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
-import { Layers, MessageSquare, Pin, Plus, Search, Share2, Sparkles, X } from "lucide-react"
+import { BarChart2, Keyboard, Layers, MessageSquare, Pin, Plus, Search, Share2, X } from "lucide-react"
 import type { SpaceCardDefinition as CardSpec } from "@space-mango/spec"
 import type { HomePinItem, SpaceSummary } from "./ui-types"
 
@@ -97,7 +97,7 @@ export function CommandPalette({
       items.push({
         id: "action:add-card",
         category: "Action",
-        title: "> add card",
+        title: "Add card",
         subtitle: "Create a Note, Tracker, or Checklist Card",
         keywords: "new card create doc tracker checklist",
         onSelect: () => {
@@ -111,7 +111,7 @@ export function CommandPalette({
       items.push({
         id: "action:new-poll",
         category: "Action",
-        title: "> new poll",
+        title: "New poll",
         subtitle: "Start a quick group poll in this Space",
         keywords: "poll vote question decision",
         onSelect: () => {
@@ -124,7 +124,7 @@ export function CommandPalette({
       items.push({
         id: "action:toggle-chat",
         category: "Action",
-        title: chatExpanded ? "> hide chat" : "> open chat",
+        title: chatExpanded ? "Hide chat" : "Open chat",
         subtitle: "Toggle Nebula Chat drawer",
         keywords: "nebula chat assistant",
         onSelect: () => {
@@ -138,7 +138,7 @@ export function CommandPalette({
       items.push({
         id: "action:share",
         category: "Action",
-        title: "> share space",
+        title: "Share space",
         subtitle: "Open Share links and View together",
         keywords: "share invite link view together",
         onSelect: () => {
@@ -151,7 +151,7 @@ export function CommandPalette({
     items.push({
       id: "action:shortcuts",
       category: "Action",
-      title: "> keyboard shortcuts",
+      title: "Keyboard shortcuts",
       subtitle: "View all keyboard shortcuts",
       keywords: "help shortcuts keys",
       onSelect: () => {
@@ -280,16 +280,16 @@ export function CommandPalette({
         {pollMode ? (
           <form onSubmit={(e) => void handlePollSubmit(e)} style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "12px" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <strong style={{ fontSize: "0.95rem", color: "var(--sm-ink)" }}>New Poll</strong>
+              <strong style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--sm-ink)" }}>New Poll</strong>
               <button type="button" className="v3-icon-btn" aria-label="Close" onClick={onClose}>
-                <X size={16} aria-hidden="true" />
+                <X size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
             <input
               ref={pollInputRef}
               type="text"
               className="v3-input"
-              placeholder="Ask a question…"
+              placeholder="Ask a question"
               value={pollQuestion}
               onChange={(e) => setPollQuestion(e.target.value)}
               disabled={pollBusy}
@@ -313,19 +313,19 @@ export function CommandPalette({
                 className="v3-btn v3-btn--primary"
                 disabled={pollBusy || !pollQuestion.trim() || pollOptionsText.split(",").map((s) => s.trim()).filter(Boolean).length < 2}
               >
-                {pollBusy ? "Creating…" : "Create Poll"}
+                {pollBusy ? "Creating" : "Create Poll"}
               </button>
             </div>
           </form>
         ) : (
           <>
             <div className="v3-palette-input-row">
-          <Search size={16} className="v3-palette-search-icon" aria-hidden="true" />
+          <Search size={16} strokeWidth={1.5} className="v3-palette-search-icon" aria-hidden="true" />
           <input
             ref={inputRef}
             type="text"
             className="v3-palette-input"
-            placeholder="Jump to a Space, Card, Pin, or type > for actions…"
+            placeholder="Jump to a Space, Card, Pin, or type > for actions"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -356,13 +356,13 @@ export function CommandPalette({
             aria-label="Close Quick Jump"
             onClick={onClose}
           >
-            <X size={16} aria-hidden="true" />
+            <X size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
 
         <ul className="v3-palette-list" role="listbox" aria-label="Quick Jump results">
           {filteredItems.length === 0 ? (
-            <li className="v3-palette-empty">No matching Spaces, Cards, or actions.</li>
+            <li className="v3-palette-empty">No matching Spaces, Cards, or actions</li>
           ) : (
             filteredItems.map((item, idx) => {
               const selected = idx === activeIndex
@@ -379,18 +379,20 @@ export function CommandPalette({
                     <span className="v3-palette-item-icon" aria-hidden="true">
                       {item.category === "Action" ? (
                         item.id === "action:add-card" ? (
-                          <Plus size={14} />
+                          <Plus size={16} strokeWidth={1.5} />
+                        ) : item.id === "action:new-poll" ? (
+                          <BarChart2 size={16} strokeWidth={1.5} />
                         ) : item.id === "action:toggle-chat" ? (
-                          <MessageSquare size={14} />
+                          <MessageSquare size={16} strokeWidth={1.5} />
                         ) : item.id === "action:share" ? (
-                          <Share2 size={14} />
+                          <Share2 size={16} strokeWidth={1.5} />
                         ) : (
-                          <Sparkles size={14} />
+                          <Keyboard size={16} strokeWidth={1.5} />
                         )
                       ) : item.category === "Home Pin" ? (
-                        <Pin size={14} />
+                        <Pin size={16} strokeWidth={1.5} />
                       ) : (
-                        <Layers size={14} />
+                        <Layers size={16} strokeWidth={1.5} />
                       )}
                     </span>
                     <span className="v3-palette-item-copy">

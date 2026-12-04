@@ -60,12 +60,12 @@ export default function FilterBarBlock({
       <div className="v3-filterbar-controls">
         {block.props.searchEnabled !== false && block.props.searchable !== false && (
           <label className="v3-search-box v3-filterbar-search">
-            <Search size={14} aria-hidden="true" />
+            <Search size={16} strokeWidth={1.5} aria-hidden="true" />
             <span className="v3-sr-only">Search items</span>
             <input
               type="search"
               className="v3-search-input"
-              placeholder="Filter items…"
+              placeholder="Filter items"
               value={resolvedViewFilter.search}
               onChange={(e) => setResolvedViewFilter({ ...resolvedViewFilter, search: e.target.value })}
             />
@@ -110,7 +110,7 @@ export default function FilterBarBlock({
             className="v3-btn v3-btn--ghost-xs"
             onClick={() => setResolvedViewFilter(EMPTY_VIEW_FILTER)}
           >
-            <X size={13} aria-hidden="true" />
+            <X size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>Clear</span>
           </button>
         )}

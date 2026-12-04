@@ -2,7 +2,7 @@ import type { SpaceBlockFor } from "@space-mango/spec"
 import type { BlockComponentProps } from "../shared/types"
 
 export default function StackBlock({ block, renderChild }: BlockComponentProps<SpaceBlockFor<"stack">>) {
-  const gapMap = { sm: "0.5rem", md: "0.9rem", lg: "1.4rem" } as const
+  const gapMap = { sm: "0.5rem", md: "1rem", lg: "1.5rem" } as const
   const alignMap = {
     start: "flex-start",
     center: "center",

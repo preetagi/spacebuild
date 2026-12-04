@@ -123,13 +123,13 @@ export function BarcodeScannerModal({ open, onClose, onCodeDetected }: BarcodeSc
       role="dialog"
       aria-modal="true"
       aria-label="Scan barcode or QR code"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
     >
-      <div className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-2xl">
+      <div className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-[var(--sm-border)] bg-[var(--sm-surface)] p-5 shadow-md">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <QrCode size={18} className="text-amber-600" aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-stone-900">Scan Barcode or QR Code</h2>
+            <QrCode size={18} strokeWidth={1.5} className="text-[var(--sm-ink-muted)]" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-[var(--sm-ink)]">Scan Barcode or QR Code</h2>
           </div>
           <button
             type="button"
@@ -138,14 +138,14 @@ export function BarcodeScannerModal({ open, onClose, onCodeDetected }: BarcodeSc
               stopCamera()
               onClose()
             }}
-            className="rounded-lg p-1 text-stone-500 hover:bg-stone-100"
+            className="rounded-lg p-1 text-[var(--sm-ink-muted)] hover:bg-[var(--sm-surface-subtle)]"
           >
-            <X size={16} aria-hidden="true" />
+            <X size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
 
-        <p className="text-xs text-stone-500">
-          Scanning runs completely on-device. Camera frames are never uploaded.
+        <p className="text-xs text-[var(--sm-ink-muted)]">
+          Scanning runs completely on-device. Camera frames are never uploaded
         </p>
 
         {cameraActive ? (
@@ -154,7 +154,7 @@ export function BarcodeScannerModal({ open, onClose, onCodeDetected }: BarcodeSc
             <button
               type="button"
               onClick={stopCamera}
-              className="absolute bottom-2 right-2 rounded-lg bg-stone-900/80 px-2.5 py-1 text-xs font-medium text-white"
+              className="absolute bottom-2 right-2 rounded-lg bg-[var(--sm-ink)] px-3 py-1 text-xs font-medium text-[var(--sm-bg)]"
             >
               Stop camera
             </button>
@@ -163,21 +163,24 @@ export function BarcodeScannerModal({ open, onClose, onCodeDetected }: BarcodeSc
           <button
             type="button"
             onClick={() => void handleStartCamera()}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-stone-300 bg-stone-50 px-4 py-3 text-xs font-semibold text-stone-800 hover:border-amber-500 hover:bg-amber-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--sm-border-strong)] bg-[var(--sm-surface-subtle)] px-4 py-3 text-xs font-semibold text-[var(--sm-ink)] hover:border-[var(--sm-accent)] hover:bg-[var(--sm-surface-tinted)]"
           >
-            <Camera size={16} aria-hidden="true" />
+            <Camera size={16} strokeWidth={1.5} aria-hidden="true" />
             Start camera scan
           </button>
         )}
 
         {cameraError && (
-          <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <div
+            role="alert"
+            className="rounded-lg border border-[var(--sm-border-strong)] bg-[var(--v3-warning-bg)] px-3 py-2 text-xs text-[var(--sm-ink)]"
+          >
             {cameraError}
           </div>
         )}
 
-        <form onSubmit={handleManualSubmit} className="flex flex-col gap-2 border-t border-stone-100 pt-3">
-          <label htmlFor="manual-barcode-input" className="text-xs font-medium text-stone-700">
+        <form onSubmit={handleManualSubmit} className="flex flex-col gap-2 border-t border-[var(--sm-border)] pt-3">
+          <label htmlFor="manual-barcode-input" className="text-xs font-medium text-[var(--sm-ink)]">
             Or enter code manually
           </label>
           <div className="flex gap-2">
@@ -186,13 +189,13 @@ export function BarcodeScannerModal({ open, onClose, onCodeDetected }: BarcodeSc
               type="text"
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
-              placeholder="UPC, EAN, ISBN, or QR value…"
-              className="flex-1 rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-900"
+              placeholder="UPC, EAN, ISBN, or QR value"
+              className="flex-1 rounded-lg border border-[var(--sm-border-strong)] bg-[var(--sm-surface)] px-3 py-2 text-sm text-[var(--sm-ink)] placeholder:text-[var(--sm-ink-muted)]"
             />
             <button
               type="submit"
               disabled={!manualCode.trim()}
-              className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50"
+              className="rounded-lg bg-[var(--sm-ink)] px-3 py-2 text-xs font-semibold text-[var(--sm-bg)] hover:opacity-90 disabled:opacity-50"
             >
               Apply
             </button>

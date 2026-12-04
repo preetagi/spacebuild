@@ -12,6 +12,84 @@ const uuid = (value) => id(value).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '
 const actorFor = (actorId) => ({ id: actorId, name: actorId });
 const tenantFor = (tenantId) => String(tenantId || 'default');
 
+const SEMANTIC_STOPWORDS = new Set([
+  'a', 'an', 'the', 'my', 'me', 'our', 'your', 'for', 'and', 'or', 'of', 'with', 'to', 'in', 'on', 'at', 'is', 'are',
+  'be', 'do', 'i', 'it', 'this', 'that', 'want', 'need', 'please', 'help', 'build', 'building', 'create', 'creating',
+  'make', 'making', 'set', 'setting', 'up', 'spin', 'spinning', 'design', 'designing', 'start', 'new', 'separate',
+  'another', 'brand', 'duplicate', 'second', 'copy', 'track', 'tracking', 'manage', 'managing', 'organize',
+  'organizing', 'monitor', 'monitoring', 'plan', 'planning', 'space', 'workspace', 'app', 'tracker', 'planner',
+  'dashboard', 'hub', 'board', 'crm', 'ledger', 'studio', 'manager', 'system', 'ops', 'list',
+  'fld', 'ent', 'qry', 'act', 'crd', 'spc', 'doc', 'blk', 'vw', 'field', 'entity', 'record', 'item', 'val', 'col',
+]);
+
+const SEMANTIC_SYNONYM_GROUPS = [
+  ['remodel', 'renovation', 'renovate', 'renovat', 'refurbish'],
+  ['home', 'house', 'apartment', 'condo'],
+  ['meal', 'food', 'grocery', 'recipe', 'menu', 'kitchen'],
+  ['expense', 'budget', 'spend', 'spending', 'cost'],
+  ['trip', 'travel', 'vacation', 'itinerary', 'flight'],
+  ['client', 'customer', 'account'],
+  ['invoice', 'bill', 'billing', 'retainer', 'payment'],
+  ['workout', 'fitness', 'exercise', 'gym'],
+  ['wedding', 'marriage', 'ceremony'],
+];
+
+function stemSemanticWord(raw) {
+  let word = String(raw || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!word) return '';
+  if (word.length > 4 && word.endsWith('ies')) {
+    word = `${word.slice(0, -3)}y`;
+  } else if (word.length > 4 && /(?:sh|ch|x|z|ss)es$/.test(word)) {
+    word = word.slice(0, -2);
+  } else if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) {
+    word = word.slice(0, -1);
+  } else if (word.length > 5 && word.endsWith('ing')) {
+    word = word.slice(0, -3).replace(/(.)\1$/, '$1');
+  } else if (word.length > 4 && word.endsWith('ed')) {
+    word = word.slice(0, -2).replace(/(.)\1$/, '$1');
+  }
+  return word;
+}
+
+const SEMANTIC_SYNONYM_MAP = (() => {
+  const map = new Map();
+  for (const group of SEMANTIC_SYNONYM_GROUPS) {
+    const stems = [...new Set(group.map(stemSemanticWord).filter(Boolean))];
+    for (const term of stems) {
+      const existing = map.get(term) || new Set();
+      for (const sibling of stems) existing.add(sibling);
+      map.set(term, existing);
+    }
+  }
+  return map;
+})();
+
+function tokenizeSemanticTerms(text, { dropStopwords = true } = {}) {
+  const cleaned = String(text || '')
+    .replace(/\b(?:fld|ent|qry|act|crd|spc|doc|blk|vw)_/gi, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2');
+  const rawParts = cleaned.toLowerCase().match(/[a-z0-9]+/g) || [];
+  const out = [];
+  for (const part of rawParts) {
+    if (part.length < 2) continue;
+    if (dropStopwords && SEMANTIC_STOPWORDS.has(part)) continue;
+    const stemmed = stemSemanticWord(part);
+    if (!stemmed || stemmed.length < 2) continue;
+    if (dropStopwords && SEMANTIC_STOPWORDS.has(stemmed)) continue;
+    out.push(stemmed);
+  }
+  return [...new Set(out)];
+}
+
+function expandSemanticSynonyms(term) {
+  const expanded = new Set([term]);
+  const group = SEMANTIC_SYNONYM_MAP.get(term);
+  if (group) {
+    for (const sibling of group) expanded.add(sibling);
+  }
+  return expanded;
+}
+
 export function getOrCreateAutoOntology({ store, pool = null, env = process.env, llmDraftFn = null }) {
   if (!store || typeof store !== 'object') throw new Error('A Space store is required.');
   if (instances.has(store)) return instances.get(store);
@@ -239,8 +317,175 @@ export function getOrCreateAutoOntology({ store, pool = null, env = process.env,
     return { imported: Object.fromEntries(Object.entries(imported).map(([key, items]) => [key, items.length])) };
   }
 
+  /**
+   * Matches normalized/stemmed prompt terms and domain synonyms against indexed concepts
+   * of Spaces the actor is authorized to access in the resolved tenant graph.
+   */
+  async function findSemanticSpaceMatches({ tenantId, actorId, prompt, existingSpaces = [] } = {}) {
+    const promptTerms = tokenizeSemanticTerms(prompt, { dropStopwords: true });
+    if (promptTerms.length === 0) return [];
+
+    const requestedTenant = tenantFor(tenantId);
+    const allowedSpaceIds = await allowedSpaces(requestedTenant, actorId);
+    if (allowedSpaceIds.size === 0) return [];
+
+    const tenant = await resolveTenant(requestedTenant, allowedSpaceIds.values().next().value);
+
+    for (const spaceId of allowedSpaceIds) {
+      const key = `${tenant}:${spaceId}`;
+      const fallbackKey = `${requestedTenant}:${spaceId}`;
+      const schedKey = scheduled.has(key)
+        ? key
+        : (tenant === requestedTenant && scheduled.has(fallbackKey) ? fallbackKey : null);
+      if (schedKey) {
+        clearTimeout(timers.get(schedKey));
+        timers.delete(schedKey);
+        const input = scheduled.get(schedKey);
+        scheduled.delete(schedKey);
+        if (pending.has(schedKey)) await pending.get(schedKey);
+        await indexSpace(input);
+      } else if (pending.has(key)) {
+        await pending.get(key);
+      }
+    }
+
+    if (typeof store.getSpaceDetail === 'function') {
+      const knownElsewhere = new Set(
+        [...indexed, ...scheduled.keys(), ...pending.keys()]
+          .filter(k => !k.startsWith(`${tenant}:`))
+          .map(k => k.slice(k.indexOf(':') + 1))
+      );
+      for (const c of graph.concepts.values()) {
+        if (c.tenantId !== tenant) {
+          for (const b of c.bindings || []) {
+            if (b?.spaceId) knownElsewhere.add(b.spaceId);
+          }
+        }
+      }
+      await Promise.all(
+        [...allowedSpaceIds]
+          .filter(spaceId => !indexed.has(`${tenant}:${spaceId}`) && !knownElsewhere.has(spaceId))
+          .map(spaceId => indexSpace({ tenantId: tenant, actorId, spaceId }).catch(() => null))
+      );
+    }
+
+    const tenantGraph = await ontologyStore.getTenantGraph(tenant);
+    const concepts = Array.isArray(tenantGraph?.concepts) ? tenantGraph.concepts : [];
+    if (concepts.length === 0) return [];
+
+    const spaceNameById = new Map();
+    const listedSpaces = await Promise.resolve(store.listSpaces(actorFor(actorId))).catch(() => []);
+    for (const sp of Array.isArray(listedSpaces) ? listedSpaces : []) {
+      const sid = sp?.spaceId || sp?.id;
+      const sname = String(sp?.name || sp?.title || '').trim();
+      if (sid && sname) spaceNameById.set(sid, sname);
+    }
+
+    const explicitSpaceIds = new Set();
+    for (const sp of Array.isArray(existingSpaces) ? existingSpaces : []) {
+      const sid = sp?.spaceId || sp?.id;
+      const sname = String(sp?.name || sp?.title || '').trim();
+      if (sid) {
+        explicitSpaceIds.add(sid);
+        if (sname) spaceNameById.set(sid, sname);
+      }
+    }
+
+    const candidateIds = explicitSpaceIds.size > 0
+      ? [...allowedSpaceIds].filter(sid => explicitSpaceIds.has(sid))
+      : [...allowedSpaceIds];
+    if (candidateIds.length === 0) return [];
+
+    const conceptsBySpace = new Map();
+    for (const concept of concepts) {
+      if (!concept || !Array.isArray(concept.bindings)) continue;
+      for (const binding of concept.bindings) {
+        const sid = binding?.spaceId;
+        if (!sid || !allowedSpaceIds.has(sid)) continue;
+        if (!conceptsBySpace.has(sid)) conceptsBySpace.set(sid, []);
+        conceptsBySpace.get(sid).push(concept);
+      }
+    }
+
+    const expandedPrompt = promptTerms.map(term => ({
+      term,
+      expanded: expandSemanticSynonyms(term),
+    }));
+
+    const matches = [];
+    for (const spaceId of candidateIds) {
+      const spaceConcepts = conceptsBySpace.get(spaceId);
+      if (!spaceConcepts || spaceConcepts.length === 0) continue;
+
+      const matchedConcepts = new Set();
+      const promptBestWeight = new Map();
+
+      for (const concept of spaceConcepts) {
+        const conceptTexts = [
+          concept.canonicalName,
+          ...(Array.isArray(concept.synonyms) ? concept.synonyms : []),
+        ].filter(Boolean);
+        const directTerms = new Set(conceptTexts.flatMap(t => tokenizeSemanticTerms(t, { dropStopwords: false })));
+        if (directTerms.size === 0) continue;
+
+        const conceptExpanded = new Set();
+        for (const dt of directTerms) {
+          for (const sib of expandSemanticSynonyms(dt)) conceptExpanded.add(sib);
+        }
+
+        let conceptMatched = false;
+        for (const { term, expanded } of expandedPrompt) {
+          if (directTerms.has(term)) {
+            conceptMatched = true;
+            promptBestWeight.set(term, Math.max(promptBestWeight.get(term) || 0, 1));
+          } else {
+            let synonymHit = false;
+            for (const ex of expanded) {
+              if (conceptExpanded.has(ex)) {
+                synonymHit = true;
+                break;
+              }
+            }
+            if (synonymHit) {
+              conceptMatched = true;
+              promptBestWeight.set(term, Math.max(promptBestWeight.get(term) || 0, 0.85));
+            }
+          }
+        }
+
+        if (conceptMatched && concept.canonicalName) {
+          matchedConcepts.add(String(concept.canonicalName));
+        }
+      }
+
+      if (promptBestWeight.size === 0) continue;
+
+      let totalWeight = 0;
+      for (const w of promptBestWeight.values()) totalWeight += w;
+      const promptCoverage = totalWeight / promptTerms.length;
+      const conceptBreadth = Math.min(1, matchedConcepts.size / 2);
+      const score = Number(Math.min(1, promptCoverage * 0.85 + conceptBreadth * 0.15).toFixed(4));
+
+      if (score >= 0.35) {
+        matches.push({
+          spaceId,
+          spaceName: spaceNameById.get(spaceId) || spaceId,
+          matchedConcepts: [...matchedConcepts],
+          score,
+        });
+      }
+    }
+
+    matches.sort((a, b) =>
+      b.score - a.score ||
+      b.matchedConcepts.length - a.matchedConcepts.length ||
+      a.spaceName.localeCompare(b.spaceName)
+    );
+    return matches.slice(0, 3);
+  }
+
   const instance = {
-    store: ontologyStore, engine, provider, discoverTurnContext, importNvidiaAutoOntologyBatch,
+    store: ontologyStore, engine, provider, discoverTurnContext, findSemanticSpaceMatches, importNvidiaAutoOntologyBatch,
     onSpaceCreatedOrUpdated(input) { schedule(input); },
     onRecordsMutated(input) { schedule(input, 30); },
     waitForIdle: async () => { await new Promise(resolve => setTimeout(resolve, 50)); await Promise.all([...pending.values()]); },

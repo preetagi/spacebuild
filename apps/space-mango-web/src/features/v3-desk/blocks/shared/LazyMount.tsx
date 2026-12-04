@@ -11,7 +11,7 @@ type LazyMountProps = {
  */
 export function LazyMount({
   children,
-  fallback = <p className="v3-muted-note">Loading element…</p>,
+  fallback = <p className="v3-muted-note">Loading element</p>,
   rootMargin = "240px",
 }: LazyMountProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)

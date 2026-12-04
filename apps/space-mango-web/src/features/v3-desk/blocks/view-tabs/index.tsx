@@ -18,7 +18,7 @@ export default function ViewTabsBlock({
   if (visibleViews.length === 0) return null
 
   return (
-    <div className="v3-view-tabs" role="tablist" style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+    <div className="v3-view-tabs" role="tablist" style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
       {visibleViews.map((view) => {
         const active = view.id === block.props.activeViewId
         return (

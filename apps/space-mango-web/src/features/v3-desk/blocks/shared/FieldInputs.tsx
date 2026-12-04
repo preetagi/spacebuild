@@ -147,7 +147,7 @@ export function RichFieldInput({
         required={field.required}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value="">Choose {field.label.toLowerCase()}…</option>
+        <option value="">Choose {field.label.toLowerCase()}</option>
         {field.options.map((opt) => (
           <option key={opt} value={opt}>
             {opt}
@@ -215,7 +215,7 @@ export function RichFieldInput({
               aria-label={`Rate ${n} out of ${maxR}`}
               onClick={() => onChange(current === n && !field.required ? 0 : n)}
             >
-              <Star size={compact ? 14 : 16} fill={filled ? "currentColor" : "none"} aria-hidden="true" />
+              <Star size={16} strokeWidth={1.5} fill={filled ? "currentColor" : "none"} aria-hidden="true" />
             </button>
           )
         })}
@@ -240,7 +240,7 @@ export function RichFieldInput({
           aria-label={field.label}
           onChange={(e) => onChange(Number(e.target.value))}
         />
-        <span className="v3-progress-badge">{pct}%</span>
+        <span className="v3-progress-badge tabular-nums">{pct}%</span>
       </div>
     )
   }
@@ -252,7 +252,7 @@ export function RichFieldInput({
         type="text"
         className={inputCls}
         aria-label={field.label}
-        placeholder="Comma-separated tags…"
+        placeholder="Comma-separated tags"
         value={normalizeTagsValue(value).join(", ")}
         disabled={disabled}
         onChange={(e) => onChange(normalizeTagsValue(e.target.value))}
@@ -285,7 +285,7 @@ export function RichFieldInput({
         id={inputId}
         className="v3-input v3-textarea"
         rows={3}
-        placeholder={field.placeholder || `Add ${field.label.toLowerCase()}…`}
+        placeholder={field.placeholder || `Add ${field.label.toLowerCase()}`}
         value={String(value ?? "")}
         disabled={disabled}
         required={field.required}
@@ -360,13 +360,13 @@ export function RichFieldInput({
     const str = String(value ?? "").trim()
     return (
       <div className="v3-image-input-wrap" style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <input
             id={inputId}
             type="url"
             className={inputCls}
             aria-label={field.label}
-            placeholder={field.placeholder || "https://… or data:image/…"}
+            placeholder={field.placeholder || "https:// or data:image/"}
             value={String(value ?? "")}
             disabled={disabled}
             required={field.required}
@@ -381,7 +381,7 @@ export function RichFieldInput({
               style={{ cursor: "pointer", whiteSpace: "nowrap" }}
               title="Upload or capture image"
             >
-              <Upload size={12} aria-hidden="true" />
+              <Upload size={16} strokeWidth={1.5} aria-hidden="true" />
               <span>{compact ? "" : "Upload"}</span>
               <input
                 type="file"
@@ -407,7 +407,7 @@ export function RichFieldInput({
           )}
         </div>
         {imageError && (
-          <span role="alert" style={{ fontSize: "0.75rem", color: "var(--v3-danger, #B42318)" }}>
+          <span role="alert" style={{ fontSize: "0.75rem", color: "var(--v3-danger)" }}>
             {imageError}
           </span>
         )}

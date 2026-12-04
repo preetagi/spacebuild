@@ -174,7 +174,7 @@ export function CardShell({
                 className="v3-btn v3-btn--ghost-xs"
                 onClick={onBackFromDetail}
               >
-                <ArrowLeft size={14} aria-hidden="true" />
+                <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>Back</span>
               </button>
             )}
@@ -215,9 +215,10 @@ export function CardShell({
               onClick={() => setCollapsed((prev) => !prev)}
             >
               <ChevronDown
-                size={15}
+                size={16}
+                strokeWidth={1.5}
                 aria-hidden="true"
-                style={{ transform: collapsed ? "rotate(-90deg)" : undefined, transition: "transform 150ms ease" }}
+                style={{ transform: collapsed ? "rotate(-90deg)" : undefined }}
               />
             </button>
             <button
@@ -227,7 +228,7 @@ export function CardShell({
               title="Minimize to Living Tile"
               onClick={onMinimize}
             >
-              <Minus size={15} aria-hidden="true" />
+              <Minus size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -236,7 +237,7 @@ export function CardShell({
               title="Hide Card"
               onClick={onHide}
             >
-              <X size={15} aria-hidden="true" />
+              <X size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -261,7 +262,11 @@ export function CardShell({
                 onClick={() => onSelectView(view.id)}
               >
                 <span>{view.label}</span>
-                {recordCount > 0 && <span className="v3-badge-count">{recordCount}</span>}
+                {recordCount > 0 && (
+                  <span className="v3-badge-count" style={{ fontVariantNumeric: "tabular-nums" }}>
+                    {recordCount}
+                  </span>
+                )}
               </button>
             )
           })}
@@ -272,7 +277,7 @@ export function CardShell({
               onClick={onOpenDirectAdd}
               style={{ marginLeft: "auto" }}
             >
-              <Plus size={13} aria-hidden="true" />
+              <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
               <span>Add</span>
             </button>
           )}
@@ -283,7 +288,7 @@ export function CardShell({
       {!collapsed && (
       <div className="v3-card-body">
         {card.kind === "doc" || card.docId || activeView?.kind === "doc" || activeView?.docId ? (
-          <Suspense fallback={<div className="v3-muted-note">Opening document…</div>}>
+          <Suspense fallback={<div className="v3-muted-note">Opening document</div>}>
             <LazyLivingDocCard
               spaceId={spaceDetail.space.id}
               docId={activeView?.docId || card.docId || `doc-${card.id}`}
@@ -376,11 +381,11 @@ export function CardShell({
                 />
               ))
             ) : (
-              <p className="v3-muted-note">This Card view is ready.</p>
+              <p className="v3-muted-note">This Card view is ready</p>
             )
           })()
         ) : (
-          <p className="v3-muted-note">This Card has no views yet.</p>
+          <p className="v3-muted-note">This Card has no views yet</p>
         )}
       </div>
       )}

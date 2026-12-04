@@ -32,6 +32,8 @@ function ensureCollector(collector) {
   const target = collector && typeof collector === 'object' ? collector : {};
   if (!Array.isArray(target.emittedBlocks)) target.emittedBlocks = [];
   if (!Array.isArray(target.dispatchedJobs)) target.dispatchedJobs = [];
+  if (!Array.isArray(target.canvasCommands)) target.canvasCommands = [];
+  if (!Array.isArray(target.toolCalls)) target.toolCalls = [];
   if (target.updatedSpace === undefined) target.updatedSpace = null;
   if (target.createdSpace === undefined) target.createdSpace = null;
   if (target.poll === undefined) target.poll = null;
@@ -749,6 +751,8 @@ function execAskClarification({ collector, args, toolUseId = makeId('tu') }) {
     label: String(c.label || `Option ${idx + 1}`),
     ...(c.description ? { description: String(c.description) } : {}),
     ...(c.nextTool ? { nextTool: String(c.nextTool) } : {}),
+    ...(c.actionKind ? { actionKind: String(c.actionKind) } : {}),
+    ...(c.actionPayload && typeof c.actionPayload === 'object' ? { actionPayload: c.actionPayload } : {}),
   }));
   const card = {
     id: makeId('blk_q'),
@@ -768,8 +772,27 @@ function execAskClarification({ collector, args, toolUseId = makeId('tu') }) {
   };
 }
 
-async function execManageDesk({ store, actor, activeSpaceId, openCardIds, collector, args, toolUseId = makeId('tu') }) {
+function pushCanvasCommand(state, type, args = {}, overrides = {}) {
+  const cmd = {
+    type,
+    spaceId: overrides.spaceId !== undefined ? overrides.spaceId : (args?.targetSpaceId || args?.spaceId || null),
+    cardId: overrides.cardId !== undefined ? overrides.cardId : (args?.cardId ?? null),
+    x: typeof args?.x === 'number' && Number.isFinite(args.x) ? args.x : null,
+    y: typeof args?.y === 'number' && Number.isFinite(args.y) ? args.y : null,
+    zoom: typeof args?.zoom === 'number' && Number.isFinite(args.zoom) ? args.zoom : null,
+    preset: args?.viewportPreset ?? null,
+    layoutMode: overrides.layoutMode !== undefined ? overrides.layoutMode : (args?.layoutMode ?? null),
+    arrangement: overrides.arrangement !== undefined ? overrides.arrangement : (args?.arrangement ?? null),
+  };
+  state.canvasCommands.push(cmd);
+  return cmd;
+}
+
+export async function execManageDesk({ store, actor, activeSpaceId, openCardIds, collector, args, toolUseId = makeId('tu') }) {
   const state = ensureCollector(collector);
+  if (!state.toolCalls.some((tc) => (tc?.toolCallId && tc.toolCallId === toolUseId) || tc === 'manage_desk')) {
+    state.toolCalls.push({ toolCallId: toolUseId, toolName: 'manage_desk' });
+  }
   const action = args?.action;
   const sId = args?.spaceId || activeSpaceId;
 
@@ -784,6 +807,90 @@ async function execManageDesk({ store, actor, activeSpaceId, openCardIds, collec
       const summary = `Switched to "${detail.space.name}".`;
       state.emittedBlocks.push({ id: makeId('blk_res'), type: 'tool_result', toolUseId, phase: 'succeeded', summary });
       return { ok: true, action, spaceId: targetId, space: detail.space, message: summary };
+    }
+
+    if (action === 'focus_canvas_space' || action === 'add_space_to_canvas') {
+      const targetId = args?.targetSpaceId || sId;
+      if (!targetId) {
+        return {
+          ok: false,
+          error: 'SPACE_REQUIRED',
+          message: action === 'focus_canvas_space'
+            ? 'Which Space would you like to focus on your canvas?'
+            : 'Which Space would you like to add to your canvas?',
+        };
+      }
+      const detail = await store.getSpaceDetail(actor, targetId);
+      state.updatedSpace = detail;
+      const cmd = pushCanvasCommand(state, action, args, { spaceId: targetId });
+      const summary = action === 'focus_canvas_space'
+        ? `Focused "${detail.space?.name || 'Space'}" on your canvas.`
+        : `Added "${detail.space?.name || 'Space'}" to your canvas.`;
+      state.emittedBlocks.push({ id: makeId('blk_res'), type: 'tool_result', toolUseId, phase: 'succeeded', summary });
+      return { ok: true, action, spaceId: targetId, space: detail.space, canvasCommand: cmd, message: summary };
+    }
+
+    if (action === 'focus_canvas_card') {
+      const targetId = args?.targetSpaceId || sId;
+      if (!targetId) {
+        return { ok: false, error: 'SPACE_REQUIRED', message: 'Which Space is that Card in?' };
+      }
+      if (!args?.cardId) {
+        return { ok: false, error: 'CARD_REQUIRED', message: 'Which Card would you like to focus on?' };
+      }
+      const detail = await store.getSpaceDetail(actor, targetId);
+      const card = findCardInSpace(detail, args.cardId);
+      if (!card) {
+        return { ok: false, error: 'FORBIDDEN', message: 'You do not have access to that Card.' };
+      }
+      state.updatedSpace = detail;
+      const cmd = pushCanvasCommand(state, action, args, { spaceId: targetId, cardId: args.cardId });
+      const summary = `Focused "${card.title || 'Card'}" on your canvas.`;
+      state.emittedBlocks.push({ id: makeId('blk_res'), type: 'tool_result', toolUseId, phase: 'succeeded', summary });
+      return { ok: true, action, spaceId: targetId, cardId: args.cardId, canvasCommand: cmd, message: summary };
+    }
+
+    if (action === 'set_canvas_viewport' || action === 'arrange_canvas' || action === 'set_layout_mode') {
+      const explicitSpaceId = args?.targetSpaceId || args?.spaceId || null;
+      if (explicitSpaceId) {
+        const detail = await store.getSpaceDetail(actor, explicitSpaceId);
+        state.updatedSpace = detail;
+      }
+      const resolvedSpaceId = explicitSpaceId || activeSpaceId || null;
+
+      if (action === 'set_layout_mode') {
+        const nextLayoutMode = args?.layoutMode === 'sidebar' ? 'sidebar' : 'canvas';
+        const cmd = pushCanvasCommand(state, action, args, { spaceId: resolvedSpaceId, layoutMode: nextLayoutMode });
+        const summary = nextLayoutMode === 'canvas' ? 'Switched to Canvas view.' : 'Switched to Sidebar view.';
+        state.emittedBlocks.push({ id: makeId('blk_res'), type: 'tool_result', toolUseId, phase: 'succeeded', summary });
+        return { ok: true, action, layoutMode: nextLayoutMode, spaceId: resolvedSpaceId, canvasCommand: cmd, message: summary };
+      }
+
+      if (action === 'arrange_canvas') {
+        const arrangement = ['side_by_side', 'grid', 'reset_positions'].includes(args?.arrangement)
+          ? args.arrangement
+          : 'side_by_side';
+        const cmd = pushCanvasCommand(state, action, args, { spaceId: resolvedSpaceId, arrangement });
+        const summaryMap = {
+          side_by_side: 'Arranged your Spaces side by side on the canvas.',
+          grid: 'Arranged your Spaces in a grid on the canvas.',
+          reset_positions: 'Reset your Space positions on the canvas.',
+        };
+        const summary = summaryMap[arrangement];
+        state.emittedBlocks.push({ id: makeId('blk_res'), type: 'tool_result', toolUseId, phase: 'succeeded', summary });
+        return { ok: true, action, arrangement, spaceId: resolvedSpaceId, canvasCommand: cmd, message: summary };
+      }
+
+      const cmd = pushCanvasCommand(state, action, args, { spaceId: resolvedSpaceId });
+      const presetSummaryMap = {
+        fit_all: 'Adjusted your canvas to show all Spaces.',
+        zoom_in: 'Zoomed in on your canvas.',
+        zoom_out: 'Zoomed out on your canvas.',
+        reset: 'Reset your canvas view.',
+      };
+      const summary = (args?.viewportPreset && presetSummaryMap[args.viewportPreset]) || 'Updated your canvas view.';
+      state.emittedBlocks.push({ id: makeId('blk_res'), type: 'tool_result', toolUseId, phase: 'succeeded', summary });
+      return { ok: true, action, spaceId: resolvedSpaceId, canvasCommand: cmd, message: summary };
     }
 
     if (!sId) {
@@ -1157,7 +1264,7 @@ export function createNebulaToolset({
 
     manage_desk: tool({
       description:
-        'Switch Spaces, open/minimize/hide Cards, change Space themes, move/copy Cards across Spaces, or pin a Card to Home.',
+        'Invoke this tool directly to switch Spaces, open/minimize/hide Cards, change Space themes, move/copy Cards across Spaces, pin a Card to Home, or pan, zoom, focus, arrange Spaces/Cards on the Infinite Canvas and toggle Sidebar vs Canvas layout. Never output raw JSON actions in prose.',
       inputSchema: z.object({
         action: z.enum([
           'switch_space',
@@ -1168,13 +1275,25 @@ export function createNebulaToolset({
           'move_card',
           'copy_card',
           'pin_home',
-        ]).describe('Desk action to run.'),
+          'focus_canvas_space',
+          'focus_canvas_card',
+          'add_space_to_canvas',
+          'set_canvas_viewport',
+          'arrange_canvas',
+          'set_layout_mode',
+        ]).describe('Desk or Infinite Canvas action to run.'),
         spaceId: z.string().optional().describe('Current/source Space ID. Defaults to active Space.'),
         targetSpaceId: z.string().optional().describe('Destination Space ID.'),
         cardId: z.string().optional().describe('Target Card ID.'),
         viewId: z.string().optional().describe('Target view/tab ID when opening a Card.'),
         theme: z.enum(VALID_THEMES).optional().describe('Theme preset for set_theme.'),
         includeData: z.boolean().optional().describe('Whether copy_card should also copy existing items.'),
+        x: z.number().optional().describe('Optional canvas X coordinate.'),
+        y: z.number().optional().describe('Optional canvas Y coordinate.'),
+        zoom: z.number().optional().describe('Optional canvas zoom level.'),
+        viewportPreset: z.enum(['fit_all', 'reset', 'zoom_in', 'zoom_out']).optional().describe('Canvas viewport preset.'),
+        layoutMode: z.enum(['sidebar', 'canvas']).optional().describe('Workspace layout mode.'),
+        arrangement: z.enum(['side_by_side', 'grid', 'reset_positions']).optional().describe('Canvas arrangement preset.'),
       }),
       execute: async (args, opts) => execManageDesk({ ...ctx, args, toolUseId: opts?.toolCallId || makeId('tu') }),
     }),
@@ -1191,6 +1310,108 @@ export function createNebulaToolset({
 
     ...createPersonalAssistantTools(ctx),
   };
+}
+
+const EXECUTABLE_DECISION_ACTIONS = new Set([
+  'create_space',
+  'evolve_space',
+  'create_custom_widget',
+  'create_poll',
+  'upsert_records',
+  'manage_desk',
+  'apply_doc_patch',
+]);
+
+async function executeDecisionAction({
+  store,
+  actor,
+  threadId,
+  activeSpaceId,
+  openCardIds,
+  dispatchJob,
+  collector,
+  actionKind,
+  payload,
+  fallbackTitle,
+  toolUseId,
+}) {
+  switch (actionKind) {
+    case 'create_space':
+      return await execCreateSpace({
+        store,
+        actor,
+        threadId,
+        activeSpaceId,
+        openCardIds,
+        dispatchJob,
+        collector,
+        args: { goal: payload.goal || payload.prompt || fallbackTitle, ...payload },
+      });
+    case 'evolve_space':
+      return await execEvolveSpace({
+        store,
+        actor,
+        threadId,
+        activeSpaceId,
+        runningJobs: [],
+        dispatchJob,
+        collector,
+        args: payload,
+      });
+    case 'create_custom_widget':
+      return await execCreateCustomWidget({
+        store,
+        actor,
+        threadId,
+        activeSpaceId,
+        dispatchJob,
+        collector,
+        args: payload,
+      });
+    case 'create_poll':
+      return await execCreatePoll({
+        store,
+        actor,
+        threadId,
+        activeSpaceId,
+        collector,
+        args: payload,
+      });
+    case 'upsert_records':
+      return await execUpsertRecords({
+        store,
+        actor,
+        activeSpaceId,
+        collector,
+        args: payload,
+        toolUseId,
+      });
+    case 'manage_desk':
+      return await execManageDesk({
+        store,
+        actor,
+        activeSpaceId,
+        openCardIds,
+        collector,
+        args: payload,
+        toolUseId,
+      });
+    case 'apply_doc_patch': {
+      const saved = await store.saveDoc(actor, payload.spaceId || activeSpaceId, payload.docId, {
+        markdownCache: payload.markdownCache,
+        title: payload.title,
+        expectedVersion: payload.expectedVersion,
+      });
+      collector.updatedSpace = await store.getSpaceDetail(actor, payload.spaceId || activeSpaceId);
+      return {
+        ok: true,
+        doc: saved?.doc || saved,
+        message: `Updated "${payload.title || 'Notes'}".`,
+      };
+    }
+    default:
+      throw new V3StoreError(400, 'UNSUPPORTED_ACTION_KIND', `Unsupported actionKind "${String(actionKind)}".`);
+  }
 }
 
 /**
@@ -1252,6 +1473,10 @@ export async function executePendingDecision({
         message: msg,
         executedResult: cached?.executedResult || null,
         dispatchedJobs: [],
+        emittedBlocks: [],
+        updatedSpace: null,
+        createdSpace: null,
+        canvasCommands: [],
       };
     }
 
@@ -1297,96 +1522,49 @@ export async function executePendingDecision({
       const activeSpaceId = msg.activeSpaceId || payload.spaceId || null;
       const openCardIds = msg.openCardIds || [];
 
-      switch (block.actionKind) {
-        case 'create_space':
-          executedResult = await execCreateSpace({
-            store,
-            actor,
-            threadId,
-            activeSpaceId,
-            openCardIds,
-            dispatchJob,
-            collector,
-            args: { goal: payload.goal || payload.prompt || block.title, ...payload },
-          });
-          break;
-        case 'evolve_space':
-          executedResult = await execEvolveSpace({
-            store,
-            actor,
-            threadId,
-            activeSpaceId,
-            runningJobs: [],
-            dispatchJob,
-            collector,
-            args: payload,
-          });
-          break;
-        case 'create_custom_widget':
-          executedResult = await execCreateCustomWidget({
-            store,
-            actor,
-            threadId,
-            activeSpaceId,
-            dispatchJob,
-            collector,
-            args: payload,
-          });
-          break;
-        case 'create_poll':
-          executedResult = await execCreatePoll({
-            store,
-            actor,
-            threadId,
-            activeSpaceId,
-            collector,
-            args: payload,
-          });
-          break;
-        case 'upsert_records':
-          executedResult = await execUpsertRecords({
-            store,
-            actor,
-            activeSpaceId,
-            collector,
-            args: payload,
-            toolUseId,
-          });
-          break;
-        case 'manage_desk':
-          executedResult = await execManageDesk({
-            store,
-            actor,
-            activeSpaceId,
-            openCardIds,
-            collector,
-            args: payload,
-            toolUseId,
-          });
-          break;
-        case 'apply_doc_patch': {
-          const saved = await store.saveDoc(actor, payload.spaceId || activeSpaceId, payload.docId, {
-            markdownCache: payload.markdownCache,
-            title: payload.title,
-            expectedVersion: payload.expectedVersion,
-          });
-          collector.updatedSpace = await store.getSpaceDetail(actor, payload.spaceId || activeSpaceId);
-          executedResult = {
-            ok: true,
-            doc: saved?.doc || saved,
-            message: `Updated "${payload.title || 'Notes'}".`,
-          };
-          break;
-        }
-        default:
-          throw new V3StoreError(400, 'UNSUPPORTED_ACTION_KIND', `Unsupported actionKind "${String(block.actionKind)}".`);
-      }
+      executedResult = await executeDecisionAction({
+        store,
+        actor,
+        threadId,
+        activeSpaceId,
+        openCardIds,
+        dispatchJob,
+        collector,
+        actionKind: block.actionKind,
+        payload,
+        fallbackTitle: block.title,
+        toolUseId,
+      });
     } else if (outcome === 'confirmed' && block.type === 'question_card' && resolvedChoice) {
-      executedResult = {
-        ok: true,
-        choice: resolvedChoice,
-        message: `Got it — going with "${resolvedChoice.label}".`,
-      };
+      const choiceActionKind = resolvedChoice.actionKind || resolvedChoice.nextTool || null;
+      if (choiceActionKind && EXECUTABLE_DECISION_ACTIONS.has(choiceActionKind)) {
+        const payload =
+          resolvedChoice.actionPayload && typeof resolvedChoice.actionPayload === 'object'
+            ? resolvedChoice.actionPayload
+            : {};
+        const activeSpaceId = msg.activeSpaceId || payload.spaceId || null;
+        const openCardIds = msg.openCardIds || [];
+
+        executedResult = await executeDecisionAction({
+          store,
+          actor,
+          threadId,
+          activeSpaceId,
+          openCardIds,
+          dispatchJob,
+          collector,
+          actionKind: choiceActionKind,
+          payload,
+          fallbackTitle: resolvedChoice.label || block.question,
+          toolUseId,
+        });
+      } else {
+        executedResult = {
+          ok: true,
+          choice: resolvedChoice,
+          message: `Got it — going with "${resolvedChoice.label}".`,
+        };
+      }
     } else {
       executedResult = { ok: true, cancelled: true, message: 'No problem — skipped that.' };
     }
@@ -1400,6 +1578,8 @@ export async function executePendingDecision({
       dispatchedJobs: collector.dispatchedJobs,
       emittedBlocks: collector.emittedBlocks,
       updatedSpace: collector.updatedSpace,
+      createdSpace: collector.createdSpace,
+      canvasCommands: collector.canvasCommands,
       poll: collector.poll,
     };
   } finally {
@@ -1445,9 +1625,107 @@ function matchChoiceFromReply(userText, choices = []) {
   for (const ch of choices) {
     if (ch.id.toLowerCase() === clean || ch.label.toLowerCase() === clean) return ch;
   }
+  const stripped = clean.replace(/\b(it|please|that|this|the|a|an|my)\b/g, ' ').replace(/\s+/g, ' ').trim();
   for (const ch of choices) {
-    if (clean.includes(ch.label.toLowerCase()) || ch.label.toLowerCase().includes(clean)) return ch;
+    const labelLower = ch.label.toLowerCase();
+    if (clean.includes(labelLower) || labelLower.includes(clean)) return ch;
+    if (stripped && stripped.length >= 3 && labelLower.includes(stripped)) return ch;
   }
+  return null;
+}
+
+export async function tryOfflineCanvasCommand({
+  store,
+  actor,
+  activeSpaceId,
+  openCardIds,
+  activeCardId,
+  collector,
+  text,
+}) {
+  const runDesk = async (args) => {
+    const res = await execManageDesk({ store, actor, activeSpaceId, openCardIds, collector, args });
+    return {
+      reply: res.message,
+      dispatchedJobs: [],
+      emittedBlocks: collector.emittedBlocks,
+      updatedSpace: collector.updatedSpace,
+      canvasCommands: collector.canvasCommands,
+      poll: null,
+      openui: null,
+      usedLlm: false,
+    };
+  };
+
+  if (/\b(?:switch|change|go|open|use|show)\b.*\b(?:infinite\s+canvas|canvas\s+(?:mode|view|layout))\b/i.test(text)) {
+    return await runDesk({ action: 'set_layout_mode', layoutMode: 'canvas' });
+  }
+  if (/\b(?:switch|change|go|back|use|show)\b.*\b(?:sidebar\s+(?:mode|view|layout)|back\s+to\s+sidebar)\b/i.test(text)) {
+    return await runDesk({ action: 'set_layout_mode', layoutMode: 'sidebar' });
+  }
+  if (/\b(?:arrange|place|put|tile|line\s+up)\b.*\bside[\s-]by[\s-]side\b/i.test(text)) {
+    return await runDesk({ action: 'arrange_canvas', arrangement: 'side_by_side' });
+  }
+  if (/\b(?:arrange|organize|tile|layout)\b.*\bgrid\b/i.test(text) && /\b(?:canvas|spaces?|cards?)\b/i.test(text)) {
+    return await runDesk({ action: 'arrange_canvas', arrangement: 'grid' });
+  }
+  if (/\breset\b.*\b(?:canvas\s+positions|space\s+positions)\b/i.test(text)) {
+    return await runDesk({ action: 'arrange_canvas', arrangement: 'reset_positions' });
+  }
+  if (/\bfit\s+all\b/i.test(text)) {
+    return await runDesk({ action: 'set_canvas_viewport', viewportPreset: 'fit_all' });
+  }
+  if (/\breset\b.*\b(?:canvas\s+(?:view|zoom)|viewport)\b/i.test(text)) {
+    return await runDesk({ action: 'set_canvas_viewport', viewportPreset: 'reset' });
+  }
+  if (/\bzoom\s+in\b.*\bcanvas\b|\bcanvas\b.*\bzoom\s+in\b|^zoom\s+in[.!\s]*$/i.test(text)) {
+    return await runDesk({ action: 'set_canvas_viewport', viewportPreset: 'zoom_in' });
+  }
+  if (/\bzoom\s+out\b.*\bcanvas\b|\bcanvas\b.*\bzoom\s+out\b|^zoom\s+out[.!\s]*$/i.test(text)) {
+    return await runDesk({ action: 'set_canvas_viewport', viewportPreset: 'zoom_out' });
+  }
+
+  const wantsAddToCanvas = /\b(?:add|put|place|show)\b.+\b(?:to|on)\s+(?:the\s+)?canvas\b/i.test(text);
+  const wantsPanTo = /\bpan(?:\s+over|\s+the\s+canvas|\s+canvas)?\s+to\b/i.test(text);
+  const wantsFocusCanvas =
+    wantsPanTo || /\b(?:focus|pan\s+to|center|zoom\s+to)\b.+\b(?:on\s+(?:the\s+)?canvas|space|card)\b/i.test(text);
+  if (wantsAddToCanvas || wantsFocusCanvas) {
+    const lower = text.toLowerCase();
+    if (wantsFocusCanvas && activeSpaceId && /\bcard\b/i.test(text)) {
+      try {
+        const detail = await store.getSpaceDetail(actor, activeSpaceId);
+        const cards = detail?.document?.cards || [];
+        const matchedCard =
+          cards.find((c) => c?.title && lower.includes(String(c.title).toLowerCase())) ||
+          cards.find((c) => c?.id === activeCardId) ||
+          cards[0];
+        if (matchedCard?.id) {
+          return await runDesk({ action: 'focus_canvas_card', spaceId: activeSpaceId, cardId: matchedCard.id });
+        }
+      } catch {
+        // Fall through cleanly
+      }
+    }
+    const spaces =
+      typeof store?.listSpaces === 'function'
+        ? await Promise.resolve().then(() => store.listSpaces(actor)).catch(() => [])
+        : [];
+    const matchedSpace = (Array.isArray(spaces) ? spaces : [])
+      .filter((sp) => {
+        const spId = sp?.id || sp?.spaceId;
+        const spName = sp?.name ? String(sp.name).toLowerCase() : '';
+        return (spName && lower.includes(spName)) || (spId && lower.includes(String(spId).toLowerCase()));
+      })
+      .sort((a, b) => String(b?.name || '').length - String(a?.name || '').length)[0] || null;
+    const targetSpaceId = matchedSpace?.id || matchedSpace?.spaceId || activeSpaceId;
+    if (targetSpaceId) {
+      return await runDesk({
+        action: wantsAddToCanvas ? 'add_space_to_canvas' : 'focus_canvas_space',
+        targetSpaceId,
+      });
+    }
+  }
+
   return null;
 }
 
@@ -1544,34 +1822,13 @@ export async function runOfflineMultiTurnFallback({
         choiceId: matched.id,
         dispatchJob,
       });
-      if (matched.nextTool === 'create_space') {
-        const prevUser = [...history].reverse().find((m) => m.role === 'user');
-        const goal = prevUser ? `${prevUser.content} (${matched.label})` : matched.label;
-        const created = await execCreateSpace({
-          store,
-          actor,
-          threadId,
-          activeSpaceId,
-          openCardIds,
-          dispatchJob,
-          collector,
-          args: { goal },
-        });
-        return {
-          reply: created.message,
-          dispatchedJobs: collector.dispatchedJobs,
-          emittedBlocks: collector.emittedBlocks,
-          updatedSpace: null,
-          poll: null,
-          openui: null,
-          usedLlm: false,
-        };
-      }
       return {
         reply: decisionRes.executedResult?.message || `Got it — ${matched.label}.`,
         dispatchedJobs: decisionRes.dispatchedJobs || [],
         emittedBlocks: decisionRes.emittedBlocks || [],
         updatedSpace: decisionRes.updatedSpace || null,
+        createdSpace: decisionRes.createdSpace || null,
+        canvasCommands: decisionRes.canvasCommands || [],
         poll: decisionRes.poll || null,
         openui: null,
         usedLlm: false,
@@ -1592,6 +1849,7 @@ export async function runOfflineMultiTurnFallback({
         dispatchedJobs: [],
         emittedBlocks: [],
         updatedSpace: null,
+        canvasCommands: [],
         poll: null,
         openui: null,
         usedLlm: false,
@@ -1639,7 +1897,18 @@ export async function runOfflineMultiTurnFallback({
     };
   }
 
-  // 3. Desk controls ($0-LLM)
+  // 3. Desk & Infinite Canvas controls ($0-LLM)
+  const canvasResult = await tryOfflineCanvasCommand({
+    store,
+    actor,
+    activeSpaceId,
+    openCardIds,
+    activeCardId,
+    collector,
+    text,
+  });
+  if (canvasResult) return canvasResult;
+
   if (activeSpaceId && /\b(minimize|tuck away|hide)\b/i.test(text)) {
     const res = await execManageDesk({ store, actor, activeSpaceId, openCardIds, collector, args: { action: 'minimize_card', spaceId: activeSpaceId } });
     return {

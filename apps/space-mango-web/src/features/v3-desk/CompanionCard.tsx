@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Sparkles, Heart, Flame, ThumbsUp } from "lucide-react"
+import { Award, Flame, Heart, ThumbsUp } from "lucide-react"
 import type { SpaceCompanionSpec } from "@space-mango/spec"
 import type { ReactionSummary } from "./desk/ui-types"
 
@@ -63,7 +63,6 @@ export function CompanionCard({
 
   const [cheerCount, setCheerCount] = useState(persistedCount)
   const [lastAction, setLastAction] = useState<string | null>(null)
-  const [animating, setAnimating] = useState(false)
   const [busyType, setBusyType] = useState<CompanionCelebrationType | null>(null)
 
   useEffect(() => {
@@ -75,8 +74,6 @@ export function CompanionCard({
     const meta = COMPANION_CELEBRATION_META[type]
     const bannerLabel = type === "cheer" ? `${meta.actionLabel} ${name}` : meta.actionLabel
     setLastAction(bannerLabel)
-    setAnimating(true)
-    setTimeout(() => setAnimating(false), 1200)
 
     if (readOnly) {
       onCelebrate?.(type)
@@ -101,7 +98,7 @@ export function CompanionCard({
   }
 
   return (
-    <div className="v3-companion-card" data-card-surface="tinted">
+    <div className="v3-companion-card" data-card-surface="default">
       <div className="v3-companion-header">
         <div className="v3-companion-avatar-wrap">
           <img
@@ -130,9 +127,9 @@ export function CompanionCard({
         </div>
 
         {lastAction && (
-          <div className={`v3-companion-celebration-banner ${animating ? "is-active" : ""}`} role="status">
-            <Sparkles className="v3-sparkle-icon" aria-hidden="true" />
-            <span>{lastAction}!</span>
+          <div className="v3-companion-celebration-banner" role="status">
+            <Award className="v3-sparkle-icon" size={16} strokeWidth={1.5} aria-hidden="true" />
+            <span>{lastAction}</span>
           </div>
         )}
 
@@ -145,10 +142,12 @@ export function CompanionCard({
             onClick={() => handleAction("cheer")}
             aria-label="Send cheer"
           >
-            <Sparkles className="v3-btn-icon" aria-hidden="true" />
+            <Award className="v3-btn-icon" size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>Cheer</span>
             {(reactions?.counts?.[COMPANION_CELEBRATION_META.cheer.emoji] ?? 0) > 0 && (
-              <span className="v3-companion-btn-count">{reactions?.counts?.[COMPANION_CELEBRATION_META.cheer.emoji]}</span>
+              <span className="v3-companion-btn-count tabular-nums">
+                {reactions?.counts?.[COMPANION_CELEBRATION_META.cheer.emoji]}
+              </span>
             )}
           </button>
           <button
@@ -159,10 +158,12 @@ export function CompanionCard({
             onClick={() => handleAction("dance")}
             aria-label="Dance celebration"
           >
-            <Flame className="v3-btn-icon" aria-hidden="true" />
+            <Flame className="v3-btn-icon" size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>Dance</span>
             {(reactions?.counts?.[COMPANION_CELEBRATION_META.dance.emoji] ?? 0) > 0 && (
-              <span className="v3-companion-btn-count">{reactions?.counts?.[COMPANION_CELEBRATION_META.dance.emoji]}</span>
+              <span className="v3-companion-btn-count tabular-nums">
+                {reactions?.counts?.[COMPANION_CELEBRATION_META.dance.emoji]}
+              </span>
             )}
           </button>
           <button
@@ -173,10 +174,10 @@ export function CompanionCard({
             onClick={() => handleAction("high-five")}
             aria-label="High five"
           >
-            <ThumbsUp className="v3-btn-icon" aria-hidden="true" />
+            <ThumbsUp className="v3-btn-icon" size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>High five</span>
             {(reactions?.counts?.[COMPANION_CELEBRATION_META["high-five"].emoji] ?? 0) > 0 && (
-              <span className="v3-companion-btn-count">
+              <span className="v3-companion-btn-count tabular-nums">
                 {reactions?.counts?.[COMPANION_CELEBRATION_META["high-five"].emoji]}
               </span>
             )}
@@ -184,8 +185,8 @@ export function CompanionCard({
         </div>
 
         <div className="v3-companion-footer">
-          <span className="v3-cheers-counter">
-            <Heart className="v3-heart-icon" aria-hidden="true" />
+          <span className="v3-cheers-counter tabular-nums">
+            <Heart className="v3-heart-icon" size={16} strokeWidth={1.5} aria-hidden="true" />
             {cheerCount} celebrations shared
           </span>
         </div>

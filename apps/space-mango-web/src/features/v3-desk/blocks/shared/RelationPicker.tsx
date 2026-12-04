@@ -99,30 +99,30 @@ export function RelationPicker({
   )
 
   return (
-    <section className="flex flex-col gap-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3">
-      <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-700">
-        <Link2 size={14} className="text-amber-600" aria-hidden="true" />
+    <section className="flex flex-col gap-2 rounded-xl border border-[var(--sm-border)] bg-[var(--sm-surface-subtle)] p-3">
+      <div className="flex items-center gap-2 text-xs font-semibold text-[var(--sm-ink)]">
+        <Link2 size={16} strokeWidth={1.5} className="text-[var(--sm-ink-muted)]" aria-hidden="true" />
         <span>Related records ({links.length})</span>
       </div>
 
       {errorMsg && (
-        <div role="alert" className="text-xs text-red-700">
+        <div role="alert" className="text-xs text-[var(--v3-danger)]">
           {errorMsg}
         </div>
       )}
 
       {links.length === 0 ? (
-        <p className="text-xs text-stone-500">No linked records yet.</p>
+        <p className="text-xs text-[var(--sm-ink-muted)]">No linked records yet</p>
       ) : (
-        <ul className="flex flex-col gap-1.5">
+        <ul className="flex flex-col gap-2">
           {links.map((link) => (
             <li
               key={link.id}
-              className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
+              className="flex items-center justify-between gap-2 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-surface)] px-3 py-2 text-xs"
             >
               <button
                 type="button"
-                className="truncate text-left font-medium text-stone-800 hover:text-amber-700 hover:underline"
+                className="truncate text-left font-medium text-[var(--sm-ink)] hover:text-[var(--sm-accent)] hover:underline"
                 onClick={() => onOpenLinkedRecord?.(link.targetEntityId, link.targetRecordId)}
               >
                 {summarizeValues(link.targetSummary, link.targetRecordId)}
@@ -133,9 +133,9 @@ export function RelationPicker({
                   aria-label="Unlink record"
                   disabled={busy}
                   onClick={() => void handleRemoveLink(link.id)}
-                  className="text-stone-400 hover:text-red-600"
+                  className="text-[var(--sm-ink-muted)] hover:text-[var(--v3-danger)]"
                 >
-                  <Trash2 size={13} aria-hidden="true" />
+                  <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               )}
             </li>
@@ -149,9 +149,9 @@ export function RelationPicker({
             value={selectedTargetId}
             onChange={(e) => setSelectedTargetId(e.target.value)}
             aria-label="Choose record to link"
-            className="flex-1 rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs text-stone-800"
+            className="flex-1 rounded-lg border border-[var(--sm-border-strong)] bg-[var(--sm-surface)] px-2 py-1 text-xs text-[var(--sm-ink)]"
           >
-            <option value="">Link another record…</option>
+            <option value="">Link another record</option>
             {availableCandidates.slice(0, 40).map((c) => (
               <option key={c.id} value={c.id}>
                 {summarizeValues(c.values, c.id)}
@@ -162,7 +162,7 @@ export function RelationPicker({
             type="button"
             disabled={busy || !selectedTargetId}
             onClick={() => void handleAddLink()}
-            className="rounded-lg bg-stone-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-stone-800 disabled:opacity-50"
+            className="rounded-lg bg-[var(--sm-ink)] px-3 py-1 text-xs font-medium text-[var(--sm-bg)] hover:opacity-90 disabled:opacity-50"
           >
             Link
           </button>

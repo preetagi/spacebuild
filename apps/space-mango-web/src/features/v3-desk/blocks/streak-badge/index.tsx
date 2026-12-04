@@ -50,16 +50,16 @@ export default function StreakBadgeBlock({
 
   return (
     <div className="v3-streak-block" role="status" aria-label={block.props.title || "Streak"}>
-      <div className="v3-streak-flame" aria-hidden="true">
-        <Flame size={20} />
+      <div className="v3-streak-flame" style={{ color: "inherit" }} aria-hidden="true">
+        <Flame size={18} strokeWidth={1.5} color="currentColor" />
       </div>
       <div className="v3-streak-body">
-        <strong className="v3-streak-count">
+        <strong className="v3-streak-count tabular-nums">
           {currentStreak > 0
             ? `${currentStreak}-${unit} streak`
             : "Ready to start your streak"}
         </strong>
-        <span className="v3-streak-meta">
+        <span className="v3-streak-meta tabular-nums">
           {block.props.title || block.props.label || `${totalDays} active ${totalDays === 1 ? unit : `${unit}s`}`}
           {targetDays ? ` · Goal: ${targetDays} ${unit}s` : ""}
         </span>

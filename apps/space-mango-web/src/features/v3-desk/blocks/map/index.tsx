@@ -75,17 +75,17 @@ export default function MapBlock({
   if (!entity) {
     return (
       <div className="v3-block-empty" role="status">
-        Map needs an entity with numeric latitude and longitude fields.
+        Map needs an entity with numeric latitude and longitude fields
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-4">
+    <div className="flex flex-col gap-3 rounded-xl border border-[var(--sm-border)] bg-[var(--sm-surface)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          {block.props.title && <h3 className="text-sm font-semibold text-stone-900">{block.props.title}</h3>}
-          <p className="text-xs text-stone-500">
+          {block.props.title && <h3 className="text-sm font-semibold text-[var(--sm-ink)]">{block.props.title}</h3>}
+          <p className="text-xs tabular-nums text-[var(--sm-ink-muted)]">
             {plotted.length} plotted pin{plotted.length === 1 ? "" : "s"} · Coordinate-only view
           </p>
         </div>
@@ -93,31 +93,35 @@ export default function MapBlock({
           {skippedCount > 0 && (
             <span
               role="status"
-              className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800"
+              className="inline-flex items-center gap-1 rounded-md border border-[var(--sm-border-strong)] bg-[var(--v3-warning-bg)] px-2 py-1 text-xs font-medium tabular-nums text-[var(--sm-ink)]"
             >
-              <AlertTriangle size={12} aria-hidden="true" />
+              <AlertTriangle size={16} strokeWidth={1.5} aria-hidden="true" />
               {skippedCount} missing/invalid coord{skippedCount === 1 ? "" : "s"} skipped
             </span>
           )}
-          <div className="flex items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 p-0.5">
+          <div className="flex items-center gap-1 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-surface-subtle)] p-1">
             <button
               type="button"
               className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${
-                viewMode === "map" ? "bg-white text-stone-900 shadow-xs" : "text-stone-600"
+                viewMode === "map"
+                  ? "bg-[var(--sm-surface)] text-[var(--sm-ink)]"
+                  : "text-[var(--sm-ink-muted)]"
               }`}
               onClick={() => setViewMode("map")}
             >
-              <MapPin size={12} aria-hidden="true" />
+              <MapPin size={16} strokeWidth={1.5} aria-hidden="true" />
               Map
             </button>
             <button
               type="button"
               className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${
-                viewMode === "list" ? "bg-white text-stone-900 shadow-xs" : "text-stone-600"
+                viewMode === "list"
+                  ? "bg-[var(--sm-surface)] text-[var(--sm-ink)]"
+                  : "text-[var(--sm-ink-muted)]"
               }`}
               onClick={() => setViewMode("list")}
             >
-              <List size={12} aria-hidden="true" />
+              <List size={16} strokeWidth={1.5} aria-hidden="true" />
               List
             </button>
           </div>
@@ -125,11 +129,11 @@ export default function MapBlock({
       </div>
 
       {plotted.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-stone-200 p-6 text-center text-xs text-stone-500">
-          No valid coordinates to plot. Enter numeric latitude (-90 to 90) and longitude (-180 to 180) on records.
+        <div className="rounded-lg border border-dashed border-[var(--sm-border)] p-6 text-center text-xs text-[var(--sm-ink-muted)]">
+          No valid coordinates to plot — enter numeric latitude (-90 to 90) and longitude (-180 to 180) on records
         </div>
       ) : viewMode === "list" ? (
-        <ul className="divide-y divide-stone-100" role="list" aria-label="Plotted coordinates list">
+        <ul className="divide-y divide-[var(--sm-border)]" role="list" aria-label="Plotted coordinates list">
           {plotted.map((p) => (
             <li key={p.record.id} className="flex items-center justify-between gap-2 py-2">
               <button
@@ -137,8 +141,8 @@ export default function MapBlock({
                 className="flex flex-col text-left hover:underline"
                 onClick={() => openRowDetail(block.props.entityId, p.record)}
               >
-                <span className="text-sm font-medium text-stone-900">{p.label}</span>
-                <span className="text-xs text-stone-500">
+                <span className="text-sm font-medium text-[var(--sm-ink)]">{p.label}</span>
+                <span className="text-xs tabular-nums text-[var(--sm-ink-muted)]">
                   {p.lat.toFixed(4)}, {p.lng.toFixed(4)}
                   {p.category ? ` · ${p.category}` : ""}
                 </span>
@@ -147,7 +151,7 @@ export default function MapBlock({
           ))}
         </ul>
       ) : (
-        <div className="relative overflow-hidden rounded-lg border border-stone-200 bg-[#f6f3ea]">
+        <div className="relative overflow-hidden rounded-lg border border-[var(--sm-border)] bg-[var(--sm-surface-subtle)]">
           <svg
             viewBox="0 0 600 300"
             className="h-64 w-full select-none"
@@ -156,10 +160,10 @@ export default function MapBlock({
           >
             {/* Subtle local graticule grid (zero external network tile calls) */}
             {[1, 2, 3, 4, 5].map((i) => (
-              <line key={`v-${i}`} x1={i * 100} y1={0} x2={i * 100} y2={300} stroke="#e6dfd0" strokeWidth="1" />
+              <line key={`v-${i}`} x1={i * 100} y1={0} x2={i * 100} y2={300} stroke="var(--sm-border)" strokeWidth="1" />
             ))}
             {[1, 2, 3, 4].map((i) => (
-              <line key={`h-${i}`} x1={0} y1={i * 60} x2={600} y2={i * 60} stroke="#e6dfd0" strokeWidth="1" />
+              <line key={`h-${i}`} x1={0} y1={i * 60} x2={600} y2={i * 60} stroke="var(--sm-border)" strokeWidth="1" />
             ))}
             {plotted.map((p) => {
               const x = ((p.lng - bounds.minLng) / Math.max(0.0001, bounds.maxLng - bounds.minLng)) * 540 + 30
@@ -180,8 +184,8 @@ export default function MapBlock({
                     }
                   }}
                 >
-                  <circle r="7" fill="#d97706" stroke="#ffffff" strokeWidth="2" />
-                  <text x="11" y="4" fontSize="11" fontWeight="600" fill="#292524">
+                  <circle r="7" fill="var(--sm-accent)" stroke="var(--sm-surface)" strokeWidth="2" />
+                  <text x="11" y="4" fontSize="12" fontWeight="600" fill="var(--sm-ink)">
                     {p.label.slice(0, 24)}
                   </text>
                 </g>

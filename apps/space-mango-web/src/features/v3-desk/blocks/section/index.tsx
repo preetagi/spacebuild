@@ -8,9 +8,9 @@ export default function SectionBlock({ block, renderChild }: BlockComponentProps
   const surface = block.props.surface ?? "default"
   const surfaceStyle =
     surface === "subtle"
-      ? { background: "rgba(15, 29, 58, 0.03)", padding: "0.75rem", borderRadius: "10px" }
+      ? { background: "var(--sm-surface-subtle)", padding: "0.75rem", borderRadius: "10px" }
       : surface === "tinted"
-        ? { background: "rgba(244, 162, 54, 0.08)", padding: "0.75rem", borderRadius: "10px" }
+        ? { background: "var(--sm-surface-tinted)", padding: "0.75rem", borderRadius: "10px" }
         : undefined
 
   return (

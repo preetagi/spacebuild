@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react"
-import { Archive, Brain, ChevronDown, Code2, Eye, EyeOff, History, Pencil, Plug, Plus, RotateCcw, Upload, X } from "lucide-react"
+import { Archive, BookOpen, ChevronDown, Code2, Eye, EyeOff, History, Pencil, Plug, Plus, RotateCcw, SlidersHorizontal, Upload, X } from "lucide-react"
 import type { SpaceThemeId } from "@space-mango/spec"
 import { canShapeRole, resolveAppIconSrc, roleLabel } from "./desk-helpers"
 import { PythonFeatureDrawer } from "./PythonFeatureDrawer"
@@ -106,13 +106,13 @@ export default function SpaceMenuPanel({
       setCsvStatus({
         kind: "ok",
         text: res.capped
-          ? `Imported ${res.importedCount} rows (capped at 500).`
-          : `Imported ${res.importedCount} row${res.importedCount === 1 ? "" : "s"}.`,
+          ? `Imported ${res.importedCount} rows (capped at 500)`
+          : `Imported ${res.importedCount} row${res.importedCount === 1 ? "" : "s"}`,
       })
     } catch (err) {
       setCsvStatus({
         kind: "error",
-        text: err instanceof Error ? err.message : "Could not import CSV.",
+        text: err instanceof Error ? err.message : "Could not import CSV",
       })
     } finally {
       setCsvBusy(false)
@@ -132,7 +132,7 @@ export default function SpaceMenuPanel({
           aria-label="Close Space menu"
           onClick={onCloseMenu}
         >
-          <X size={16} aria-hidden="true" />
+          <X size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
 
@@ -143,7 +143,7 @@ export default function SpaceMenuPanel({
             <input
               type="search"
               className="v3-space-search-input"
-              placeholder="Search spaces…"
+              placeholder="Search spaces"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -156,7 +156,7 @@ export default function SpaceMenuPanel({
               title="New Space"
               onClick={onToggleNewSpace}
             >
-              <Plus size={16} aria-hidden="true" />
+              <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -176,7 +176,7 @@ export default function SpaceMenuPanel({
               id="v3-new-space-input"
               type="text"
               className="v3-input"
-              placeholder="Start with what you want…"
+              placeholder="Start with what you want"
               value={newSpacePrompt}
               onChange={(e) => onNewSpacePromptChange(e.target.value)}
               disabled={newSpaceBusy}
@@ -186,7 +186,7 @@ export default function SpaceMenuPanel({
               className="v3-btn v3-btn--primary"
               disabled={newSpaceBusy || !newSpacePrompt.trim()}
             >
-              {newSpaceBusy ? "Creating…" : "Create"}
+              {newSpaceBusy ? "Creating" : "Create"}
             </button>
           </form>
         )}
@@ -194,7 +194,7 @@ export default function SpaceMenuPanel({
         <ul className="v3-space-list v3-space-list--clean">
           {filteredSpaces.length === 0 ? (
             <li className="v3-muted-note">
-              {spaces.length === 0 ? "No Spaces yet." : "No matching Spaces."}
+              {spaces.length === 0 ? "No Spaces yet" : "No matching Spaces"}
             </li>
           ) : (
             filteredSpaces.map((sp) => {
@@ -226,9 +226,12 @@ export default function SpaceMenuPanel({
                         aria-label={`${cardsExpanded ? "Collapse" : "Expand"} cards in ${sp.name}`}
                         onClick={() => setCardsExpanded((prev) => !prev)}
                       >
-                        <span className="v3-space-row-meta">{visibleCards.length}</span>
+                        <span className="v3-space-row-meta" style={{ fontVariantNumeric: "tabular-nums" }}>
+                          {visibleCards.length}
+                        </span>
                         <ChevronDown
-                          size={14}
+                          size={16}
+                          strokeWidth={1.5}
                           aria-hidden="true"
                           className={`v3-chevron ${cardsExpanded ? "" : "v3-chevron--closed"}`}
                         />
@@ -254,12 +257,12 @@ export default function SpaceMenuPanel({
                               >
                                 {isOpen ? (
                                   <>
-                                    <Eye size={12} aria-hidden="true" />
+                                    <Eye size={16} strokeWidth={1.5} aria-hidden="true" />
                                     <span>Open</span>
                                   </>
                                 ) : (
                                   <>
-                                    <EyeOff size={12} aria-hidden="true" />
+                                    <EyeOff size={16} strokeWidth={1.5} aria-hidden="true" />
                                     <span>Hidden</span>
                                   </>
                                 )}
@@ -274,7 +277,7 @@ export default function SpaceMenuPanel({
                           className="v3-quiet-add-card"
                           onClick={onOpenAddCard}
                         >
-                          <Plus size={13} aria-hidden="true" />
+                          <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
                           <span>Add Card</span>
                         </button>
                       )}
@@ -295,7 +298,8 @@ export default function SpaceMenuPanel({
           onClick={() => setSettingsExpanded((prev) => !prev)}
         >
           <ChevronDown
-            size={14}
+            size={16}
+            strokeWidth={1.5}
             aria-hidden="true"
             className={`v3-chevron ${settingsExpanded ? "" : "v3-chevron--closed"}`}
           />
@@ -338,7 +342,7 @@ export default function SpaceMenuPanel({
                       setRenameSpaceOpen(true)
                     }}
                   >
-                    <Pencil size={14} aria-hidden="true" />
+                    <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />
                     <span>Rename Space</span>
                   </button>
                 ) : (
@@ -360,7 +364,7 @@ export default function SpaceMenuPanel({
                       className="v3-btn v3-btn--primary"
                       disabled={renameSpaceBusy || !renameSpaceValue.trim()}
                     >
-                      {renameSpaceBusy ? "Saving…" : "Save"}
+                      {renameSpaceBusy ? "Saving" : "Save"}
                     </button>
                     <button
                       type="button"
@@ -374,7 +378,7 @@ export default function SpaceMenuPanel({
                 )}
 
                 {activeEntities.length > 0 && (
-                  <div style={{ marginTop: "6px" }}>
+                  <div style={{ marginTop: "8px" }}>
                     <button
                       type="button"
                       className="v3-nested-collapse-btn"
@@ -384,11 +388,11 @@ export default function SpaceMenuPanel({
                         setCsvStatus(null)
                       }}
                     >
-                      <Upload size={14} aria-hidden="true" />
+                      <Upload size={16} strokeWidth={1.5} aria-hidden="true" />
                       <span>Import CSV</span>
                     </button>
                     {csvImportOpen && (
-                      <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "6px" }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "8px" }}>
                         {activeEntities.length > 1 && (
                           <select
                             className="v3-input"
@@ -431,18 +435,18 @@ export default function SpaceMenuPanel({
                   </div>
                 )}
 
-                <div style={{ marginTop: "6px" }}>
+                <div style={{ marginTop: "8px" }}>
                   {!archiveConfirmOpen ? (
                     <button
                       type="button"
                       className="v3-nested-collapse-btn"
                       onClick={() => setArchiveConfirmOpen(true)}
                     >
-                      <Archive size={14} aria-hidden="true" />
-                      <span>Archive Space…</span>
+                      <Archive size={16} strokeWidth={1.5} aria-hidden="true" />
+                      <span>Archive Space</span>
                     </button>
                   ) : (
-                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px", marginTop: "4px" }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", marginTop: "4px" }}>
                       <span style={{ fontSize: "0.78rem" }}>Archive "{spaceDetail.space.name}"?</span>
                       <button
                         type="button"
@@ -450,7 +454,7 @@ export default function SpaceMenuPanel({
                         disabled={archiveBusy}
                         onClick={() => void handleConfirmArchive()}
                       >
-                        {archiveBusy ? "Archiving…" : "Confirm archive"}
+                        {archiveBusy ? "Archiving" : "Confirm archive"}
                       </button>
                       <button
                         type="button"
@@ -502,11 +506,14 @@ export default function SpaceMenuPanel({
                   aria-expanded={historyExpanded}
                   onClick={() => setHistoryExpanded((prev) => !prev)}
                 >
-                  <History size={14} aria-hidden="true" />
+                  <History size={16} strokeWidth={1.5} aria-hidden="true" />
                   <span>Version History</span>
-                  <span className="v3-nested-count-pill">{spaceDetail.revisions.length}</span>
+                  <span className="v3-nested-count-pill" style={{ fontVariantNumeric: "tabular-nums" }}>
+                    {spaceDetail.revisions.length}
+                  </span>
                   <ChevronDown
-                    size={13}
+                    size={16}
+                    strokeWidth={1.5}
                     aria-hidden="true"
                     className={`v3-chevron ${historyExpanded ? "" : "v3-chevron--closed"}`}
                   />
@@ -516,7 +523,7 @@ export default function SpaceMenuPanel({
                     {spaceDetail.revisions.slice(0, 5).map((rev) => (
                       <li key={rev.id} className="v3-revision-row">
                         <div>
-                          <span className="v3-revision-title">
+                          <span className="v3-revision-title" style={{ fontVariantNumeric: "tabular-nums" }}>
                             Version {rev.revisionNumber} · {rev.status}
                           </span>
                           {rev.summary && <span className="v3-revision-sub">{rev.summary}</span>}
@@ -528,8 +535,8 @@ export default function SpaceMenuPanel({
                             disabled={rollbackBusyId === rev.id}
                             onClick={() => void onRollback(rev.id)}
                           >
-                            <RotateCcw size={13} aria-hidden="true" />
-                            <span>{rollbackBusyId === rev.id ? "Restoring…" : "Restore"}</span>
+                            <RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" />
+                            <span>{rollbackBusyId === rev.id ? "Restoring" : "Restore"}</span>
                           </button>
                         )}
                       </li>
@@ -542,7 +549,7 @@ export default function SpaceMenuPanel({
             {showNebula && !isShareView && memoryPrinciples.length > 0 && (
               <div className="v3-settings-block">
                 <h2 className="v3-popover-heading">
-                  <Brain size={14} aria-hidden="true" />
+                  <BookOpen size={16} strokeWidth={1.5} aria-hidden="true" />
                   <span>What Nebula remembers</span>
                 </h2>
                 <ul className="v3-member-list">
@@ -576,11 +583,14 @@ export default function SpaceMenuPanel({
                   aria-expanded={toolsExpanded}
                   onClick={() => setToolsExpanded((prev) => !prev)}
                 >
-                  <Plug size={14} aria-hidden="true" />
+                  <Plug size={16} strokeWidth={1.5} aria-hidden="true" />
                   <span>Connected Tools</span>
-                  <span className="v3-nested-count-pill">{connectors.length}</span>
+                  <span className="v3-nested-count-pill" style={{ fontVariantNumeric: "tabular-nums" }}>
+                    {connectors.length}
+                  </span>
                   <ChevronDown
-                    size={13}
+                    size={16}
+                    strokeWidth={1.5}
                     aria-hidden="true"
                     className={`v3-chevron ${toolsExpanded ? "" : "v3-chevron--closed"}`}
                   />
@@ -618,7 +628,7 @@ export default function SpaceMenuPanel({
                     onOpenNebulaControls("routines")
                   }}
                 >
-                  <Brain size={14} aria-hidden="true" />
+                  <SlidersHorizontal size={16} strokeWidth={1.5} aria-hidden="true" />
                   <span>Agent Settings</span>
                 </button>
               </div>
@@ -631,7 +641,7 @@ export default function SpaceMenuPanel({
                   className="v3-nested-collapse-btn"
                   onClick={() => setPythonStudioOpen(true)}
                 >
-                  <Code2 size={14} aria-hidden="true" />
+                  <Code2 size={16} strokeWidth={1.5} aria-hidden="true" />
                   <span>Python Feature Studio</span>
                 </button>
               </div>

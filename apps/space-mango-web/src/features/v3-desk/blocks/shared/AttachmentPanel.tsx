@@ -109,19 +109,22 @@ export function AttachmentPanel({ spaceId, recordId, readOnly = false, actorId }
   }
 
   return (
-    <section className="flex flex-col gap-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3">
+    <section className="flex flex-col gap-2 rounded-xl border border-[var(--sm-border)] bg-[var(--sm-surface-subtle)] p-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-700">
-          <Paperclip size={14} className="text-amber-600" aria-hidden="true" />
+        <div className="flex items-center gap-2 text-xs font-semibold text-[var(--sm-ink)]">
+          <Paperclip size={16} strokeWidth={1.5} className="text-[var(--sm-ink-muted)]" aria-hidden="true" />
           <span>Private attachments ({items.length})</span>
         </div>
-        <span className="text-[11px] text-stone-500">
+        <span className="text-xs tabular-nums text-[var(--sm-ink-muted)]">
           {formatBytes(quotaUsed)} / {formatBytes(quotaMax)}
         </span>
       </div>
 
       {errorMsg && (
-        <div role="alert" className="rounded-md bg-red-50 px-2 py-1 text-xs text-red-700">
+        <div
+          role="alert"
+          className="rounded-md border border-[var(--v3-danger)] bg-[var(--v3-danger-bg)] px-2 py-1 text-xs text-[var(--v3-danger)]"
+        >
           {errorMsg}
         </div>
       )}
@@ -131,7 +134,7 @@ export function AttachmentPanel({ spaceId, recordId, readOnly = false, actorId }
           {items.map((att) => (
             <li
               key={att.id}
-              className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white p-2 text-xs"
+              className="flex items-center justify-between gap-2 rounded-lg border border-[var(--sm-border)] bg-[var(--sm-surface)] p-2 text-xs"
             >
               <div className="flex min-w-0 items-center gap-2">
                 {att.isInlinePreviewable ? (
@@ -142,33 +145,33 @@ export function AttachmentPanel({ spaceId, recordId, readOnly = false, actorId }
                     loading="lazy"
                   />
                 ) : (
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-stone-100 text-[10px] font-semibold uppercase text-stone-500">
-                    {att.mimeType.split("/")[1]?.slice(0, 4) || "FILE"}
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-[var(--sm-surface-subtle)] text-xs font-medium text-[var(--sm-ink-muted)]">
+                    {att.mimeType.split("/")[1]?.slice(0, 4) || "File"}
                   </div>
                 )}
                 <div className="min-w-0">
-                  <div className="truncate font-medium text-stone-800">{att.filename}</div>
-                  <div className="text-[11px] text-stone-500">{formatBytes(att.sizeBytes)}</div>
+                  <div className="truncate font-medium text-[var(--sm-ink)]">{att.filename}</div>
+                  <div className="text-xs tabular-nums text-[var(--sm-ink-muted)]">{formatBytes(att.sizeBytes)}</div>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <a
                   href={att.signedUrl}
                   download={att.filename}
                   rel="noopener noreferrer"
-                  className="rounded border border-stone-200 p-1 text-stone-600 hover:bg-stone-100"
+                  className="rounded border border-[var(--sm-border)] p-1 text-[var(--sm-ink-muted)] hover:bg-[var(--sm-surface-subtle)]"
                   aria-label={`Download ${att.filename}`}
                 >
-                  <Download size={13} aria-hidden="true" />
+                  <Download size={16} strokeWidth={1.5} aria-hidden="true" />
                 </a>
                 {!readOnly && (
                   <button
                     type="button"
                     onClick={() => void handleDelete(att.id)}
-                    className="rounded border border-stone-200 p-1 text-stone-400 hover:text-red-600"
+                    className="rounded border border-[var(--sm-border)] p-1 text-[var(--sm-ink-muted)] hover:text-[var(--v3-danger)]"
                     aria-label={`Remove ${att.filename}`}
                   >
-                    <Trash2 size={13} aria-hidden="true" />
+                    <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -178,9 +181,9 @@ export function AttachmentPanel({ spaceId, recordId, readOnly = false, actorId }
       )}
 
       {!readOnly && (
-        <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-700 hover:border-amber-500">
-          <Upload size={13} aria-hidden="true" />
-          <span>{uploading ? "Uploading…" : "Upload private image or PDF (max 5 MB)"}</span>
+        <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--sm-border-strong)] bg-[var(--sm-surface)] px-3 py-2 text-xs font-medium text-[var(--sm-ink)] hover:border-[var(--sm-accent)]">
+          <Upload size={16} strokeWidth={1.5} aria-hidden="true" />
+          <span>{uploading ? "Uploading" : "Upload private image or PDF (max 5 MB)"}</span>
           <input
             type="file"
             accept={ACCEPTED_TYPES}

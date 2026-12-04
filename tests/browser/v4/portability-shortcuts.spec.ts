@@ -225,10 +225,20 @@ test('portability-shortcuts: Pin, Move/Copy Card, Pop-out, Share -> Remix, and M
   await expect(paletteDialog).toBeHidden();
 
   // 4) Mod+J toggles Nebula Chat expanded/collapsed
+  const chatTextarea = page.locator('#v3-chat-textarea');
+  const initiallyExpanded = await chatTextarea.isVisible();
   await page.keyboard.press(`${mod}+j`);
-  await expect(page.locator('#v3-chat-textarea')).toBeVisible();
+  if (initiallyExpanded) {
+    await expect(chatTextarea).toBeHidden();
+  } else {
+    await expect(chatTextarea).toBeVisible();
+  }
   await page.keyboard.press(`${mod}+j`);
-  await expect(page.locator('#v3-chat-textarea')).toBeHidden();
+  if (initiallyExpanded) {
+    await expect(chatTextarea).toBeVisible();
+  } else {
+    await expect(chatTextarea).toBeHidden();
+  }
 
   // 5) Typing inside an <input> must NOT trigger global "?" shortcut
   const searchInput = page.getByRole('searchbox', { name: 'Search Tasks' });
@@ -239,7 +249,7 @@ test('portability-shortcuts: Pin, Move/Copy Card, Pop-out, Share -> Remix, and M
   // 6) Pop-out route /popout/:spaceId/:cardId renders standalone Card
   await page.goto('/popout/space_alpha/card_alpha_1');
   await expect(page.getByRole('heading', { name: 'Alpha Tracker' })).toBeVisible();
-  await expect(page.getByText('Alpha Task 1')).toBeVisible();
+  await expect(page.getByText('Alpha Task 1').locator('visible=true').first()).toBeVisible();
 
   // 7) Public Share /s/:token -> Make it yours (Remix) creates an owned copy
   await page.goto('/s/tok_alpha_remix');

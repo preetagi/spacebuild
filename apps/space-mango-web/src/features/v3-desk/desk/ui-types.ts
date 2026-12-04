@@ -5,13 +5,57 @@ import type {
   NebulaDecisionInput,
   NebulaMessageBlock,
   NebulaMessageBlockV4,
-  NebulaQuestionChoice,
+  NebulaQuestionChoice as BaseNebulaQuestionChoice,
   PollData,
   PollOptionData,
   PollSummaryV4,
 } from "../NebulaMessageBlocks"
 import type { HomePinInfo, HomePinItem } from "../HomePinsTray"
 import type { WidgetCapabilityV4 } from "../widget-bridge"
+
+export type DeskLayoutMode = "sidebar" | "canvas"
+
+export type CanvasPoint = { x: number; y: number }
+
+export type CanvasSpaceSummary = {
+  spaceId: string
+  name: string
+  x: number
+  y: number
+  openCardIds: string[]
+  cardPositions?: Record<string, CanvasPoint>
+}
+
+export type CanvasContextPayload = {
+  layoutMode: DeskLayoutMode
+  pan: CanvasPoint
+  zoom: number
+  openSpaceIds: string[]
+  spaces: CanvasSpaceSummary[]
+}
+
+export type CanvasCommand = {
+  type:
+    | "focus_canvas_space"
+    | "focus_canvas_card"
+    | "add_space_to_canvas"
+    | "set_canvas_viewport"
+    | "arrange_canvas"
+    | "set_layout_mode"
+  spaceId?: string
+  cardId?: string
+  x?: number
+  y?: number
+  zoom?: number
+  preset?: "fit_all" | "reset" | "zoom_in" | "zoom_out"
+  layoutMode?: DeskLayoutMode
+  arrangement?: "side_by_side" | "grid" | "reset_positions"
+}
+
+export type NebulaQuestionChoice = BaseNebulaQuestionChoice & {
+  actionKind?: string
+  actionPayload?: Record<string, unknown>
+}
 
 export type {
   HomePinInfo,
@@ -21,7 +65,6 @@ export type {
   NebulaDecisionInput,
   NebulaMessageBlock,
   NebulaMessageBlockV4,
-  NebulaQuestionChoice,
   PollData,
   PollOptionData,
   PollSummaryV4,

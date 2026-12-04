@@ -16,6 +16,9 @@ import {
 import { createNebulaStreamCallbacks } from "./chat-stream-helpers"
 import type {
   BackgroundJobInfo,
+  CanvasCommand,
+  CanvasContextPayload,
+  DeskLayoutMode,
   NebulaDecisionInput,
   NebulaMessage,
   NebulaThread,
@@ -23,6 +26,25 @@ import type {
   SpaceDetailResponse,
   SpaceSummary,
 } from "./ui-types"
+
+function findMostRecentSpaceThread(
+  threadList: NebulaThread[],
+  activeSpaceId: string,
+  scope: NebulaThreadScope,
+): NebulaThread | undefined {
+  let best: NebulaThread | undefined
+  let bestTs = -Infinity
+  for (const thread of threadList) {
+    if (thread.spaceId !== activeSpaceId || thread.scope !== scope) continue
+    const parsed = Date.parse(thread.updatedAt)
+    const ts = Number.isNaN(parsed) ? 0 : parsed
+    if (!best || ts > bestTs) {
+      best = thread
+      bestTs = ts
+    }
+  }
+  return best
+}
 
 export type NebulaThreadScope = "personal" | "space_session"
 
@@ -77,6 +99,9 @@ export type UseChatRuntimeOptions = {
   onBroadcastDataChange: (reason: string) => void
   onBannerError: (message: string) => void
   onFocusInput?: () => void
+  layoutMode?: DeskLayoutMode
+  canvasContext?: CanvasContextPayload | null
+  onCanvasCommands?: (commands: CanvasCommand[]) => void
 }
 
 export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
@@ -97,6 +122,9 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
     onBroadcastDataChange,
     onBannerError,
     onFocusInput,
+    layoutMode,
+    canvasContext,
+    onCanvasCommands,
   } = options
 
   const [threads, setThreads] = useState<NebulaThread[]>([])
@@ -153,21 +181,55 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
     [hydratePollsForSpace],
   )
 
+  const prevSpaceIdRef = useRef<string | null>(spaceDetail?.space.id ?? null)
+  const threadsRef = useRef<NebulaThread[]>(threads)
+  const activeSpaceIdRef = useRef<string | null>(spaceDetail?.space.id ?? null)
+  const threadScopeRef = useRef<NebulaThreadScope>(threadScope)
+  const lastTurnCreatedSpaceIdRef = useRef<string | null>(null)
+  const reqOptsRef = useRef(reqOpts)
+  const hydratePollsFromMessagesRef = useRef(hydratePollsFromMessages)
+  const onBannerErrorRef = useRef(onBannerError)
+
+  useEffect(() => {
+    threadsRef.current = threads
+  }, [threads])
+
+  useEffect(() => {
+    activeSpaceIdRef.current = spaceDetail?.space.id ?? null
+  }, [spaceDetail?.space.id])
+
+  useEffect(() => {
+    threadScopeRef.current = threadScope
+  }, [threadScope])
+
+  useEffect(() => {
+    reqOptsRef.current = reqOpts
+    hydratePollsFromMessagesRef.current = hydratePollsFromMessages
+    onBannerErrorRef.current = onBannerError
+  }, [reqOpts, hydratePollsFromMessages, onBannerError])
+
   useEffect(() => {
     if (!showNebula) return
     let cancelled = false
-    void listNebulaThreads(reqOpts())
+    void listNebulaThreads(reqOptsRef.current())
       .then(async (threadList) => {
         if (cancelled) return
         setThreads(threadList)
-        const chosen = threadList[0]
+        const currentSpaceId = activeSpaceIdRef.current
+        const currentScope = threadScopeRef.current
+        const chosen = currentSpaceId
+          ? findMostRecentSpaceThread(threadList, currentSpaceId, currentScope)
+          : threadList[0]
         if (chosen) {
           setActiveThreadId(chosen.id)
-          const msgs = await getNebulaMessages(chosen.id, reqOpts())
+          const msgs = await getNebulaMessages(chosen.id, reqOptsRef.current())
           if (!cancelled) {
             setMessages(msgs)
-            hydratePollsFromMessages(msgs)
+            hydratePollsFromMessagesRef.current(msgs)
           }
+        } else if (currentSpaceId) {
+          setActiveThreadId("")
+          setMessages([])
         }
       })
       .catch(() => {
@@ -176,13 +238,61 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
     return () => {
       cancelled = true
     }
-  }, [showNebula, actorId, reqOpts, hydratePollsFromMessages])
+  }, [showNebula, actorId])
 
   useEffect(() => {
     if (!spaceDetail?.space.id && threadScope === "space_session") {
       setThreadScopeState("personal")
     }
   }, [spaceDetail?.space.id, threadScope])
+
+  useEffect(() => {
+    const nextSpaceId = spaceDetail?.space.id ?? null
+    if (prevSpaceIdRef.current === nextSpaceId) return
+    if (busy) return
+    prevSpaceIdRef.current = nextSpaceId
+
+    if (nextSpaceId && lastTurnCreatedSpaceIdRef.current === nextSpaceId) {
+      lastTurnCreatedSpaceIdRef.current = null
+      return
+    }
+    lastTurnCreatedSpaceIdRef.current = null
+    setReplyingTo(null)
+
+    if (!showNebula || !nextSpaceId) {
+      setActiveThreadId("")
+      setMessages([])
+      return
+    }
+
+    const matching = findMostRecentSpaceThread(threadsRef.current, nextSpaceId, threadScope)
+    if (!matching) {
+      setActiveThreadId("")
+      setMessages([])
+      return
+    }
+
+    let cancelled = false
+    setActiveThreadId(matching.id)
+    setMessages([])
+    void getNebulaMessages(matching.id, reqOptsRef.current())
+      .then((msgs) => {
+        if (!cancelled) {
+          setMessages(msgs)
+          hydratePollsFromMessagesRef.current(msgs)
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          onBannerErrorRef.current(
+            error instanceof Error ? error.message : "Could not load Chat messages.",
+          )
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [spaceDetail?.space.id, busy, showNebula, threadScope])
 
   const ensureThread = useCallback(async (): Promise<string> => {
     const activeSpaceId = spaceDetail?.space.id ?? null
@@ -433,6 +543,9 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
           onJobsDispatched(res.dispatchedJobs, 900)
         }
         if (res.updatedSpace) {
+          if (res.updatedSpace.space.id !== (spaceDetail?.space.id ?? null)) {
+            lastTurnCreatedSpaceIdRef.current = res.updatedSpace.space.id
+          }
           onSpacesUpdated((prev) => [
             res.updatedSpace!.space,
             ...prev.filter((s) => s.id !== res.updatedSpace!.space.id),
@@ -440,6 +553,9 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
           onSpaceDetailUpdated(res.updatedSpace)
           onActiveSpaceIdChange(res.updatedSpace.space.id)
           onBroadcastDataChange("nebula:decision")
+        }
+        if (Array.isArray(res.canvasCommands) && res.canvasCommands.length > 0) {
+          onCanvasCommands?.(res.canvasCommands)
         }
 
         const execMessage =
@@ -467,6 +583,7 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
     [
       pendingDecisionIds,
       activeThreadId,
+      spaceDetail?.space.id,
       reqOpts,
       emit,
       onPollsMerged,
@@ -475,6 +592,7 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
       onSpaceDetailUpdated,
       onActiveSpaceIdChange,
       onBroadcastDataChange,
+      onCanvasCommands,
       onBannerError,
     ],
   )
@@ -586,6 +704,8 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
               ? spaceDetail?.desk.activeViewMap[activeContextCard.id] ??
                 activeContextCard.defaultViewId
               : null,
+            layoutMode,
+            canvasContext,
             clientId,
             turnId,
             streamVersion: "v4",
@@ -653,7 +773,12 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
           onJobsDispatched(result.dispatchedJobs, 1200)
         }
 
+        if (Array.isArray(result.canvasCommands) && result.canvasCommands.length > 0) {
+          onCanvasCommands?.(result.canvasCommands)
+        }
+
         if (result.createdSpace) {
+          lastTurnCreatedSpaceIdRef.current = result.createdSpace.space.id
           onSpaceDetailUpdated(result.createdSpace)
           onActiveSpaceIdChange(result.createdSpace.space.id)
           onSpacesUpdated((prev) => [
@@ -716,6 +841,9 @@ export function useChatRuntime(options: UseChatRuntimeOptions): ChatRuntime {
       onActiveSpaceIdChange,
       onSpacesUpdated,
       onBroadcastDataChange,
+      layoutMode,
+      canvasContext,
+      onCanvasCommands,
     ],
   )
 

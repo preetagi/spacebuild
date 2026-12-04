@@ -260,7 +260,7 @@ function TagFieldEditor({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
         {tags.length === 0 && readOnly && (
           <span style={{ fontSize: "0.85rem", color: "var(--sm-ink-muted, #53627A)" }}>
             No tags added
@@ -272,14 +272,14 @@ function TagFieldEditor({
             style={{
               display: "inline-flex",
               alignItems: "center",
-              gap: "5px",
-              padding: "4px 10px",
-              borderRadius: "999px",
+              gap: "4px",
+              padding: "4px 8px",
+              borderRadius: "6px",
               background: "var(--sm-surface-subtle, #F5EFEB)",
               border: "1px solid var(--sm-border, #E4DED2)",
               color: "var(--sm-ink, #0F1D3A)",
               fontSize: "0.8rem",
-              fontWeight: 600,
+              fontWeight: 500,
             }}
           >
             <span>{tag}</span>
@@ -299,7 +299,7 @@ function TagFieldEditor({
                   cursor: "pointer",
                 }}
               >
-                <X size={12} aria-hidden="true" />
+                <X size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             )}
           </span>
@@ -312,7 +312,7 @@ function TagFieldEditor({
             id={fieldId}
             type="text"
             className="v3-input"
-            placeholder={field.placeholder || "Type a tag and press Enter…"}
+            placeholder={field.placeholder || "Type a tag and press Enter"}
             value={draftTag}
             onChange={(e) => setDraftTag(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -327,27 +327,27 @@ function TagFieldEditor({
             disabled={!draftTag.trim()}
             onClick={() => addTag(draftTag)}
           >
-            <Plus size={14} aria-hidden="true" />
+            <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>Add</span>
           </button>
         </div>
       )}
 
       {!readOnly && suggestedOptions.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
           {suggestedOptions.map((opt) => (
             <button
               key={opt}
               type="button"
               onClick={() => addTag(opt)}
               style={{
-                padding: "3px 9px",
-                borderRadius: "999px",
+                padding: "4px 8px",
+                borderRadius: "6px",
                 border: "1px dashed var(--sm-border-strong, #CFC6B6)",
                 background: "transparent",
                 color: "var(--sm-ink-muted, #53627A)",
                 fontSize: "0.75rem",
-                fontWeight: 600,
+                fontWeight: 500,
                 cursor: "pointer",
               }}
             >
@@ -418,7 +418,7 @@ function RowDetailEditorBody({
       if (field.type === "tags") {
         const list = normalizeTagsValue(raw)
         if (field.required && list.length === 0) {
-          setErrorMsg(`${field.label} needs at least one tag.`)
+          setErrorMsg(`${field.label} needs at least one tag`)
           return
         }
         cleaned[fid] = list
@@ -427,7 +427,7 @@ function RowDetailEditorBody({
       if (field.type === "rating") {
         const num = Number(raw)
         if (field.required && (!Number.isFinite(num) || num < 1)) {
-          setErrorMsg(`Please pick a rating for ${field.label}.`)
+          setErrorMsg(`Please pick a rating for ${field.label}`)
           return
         }
         if (Number.isFinite(num) && num >= 1) {
@@ -443,14 +443,14 @@ function RowDetailEditorBody({
       if (field.type === "number" || field.type === "currency") {
         if (raw === "" || raw === null || raw === undefined) {
           if (field.required) {
-            setErrorMsg(`${field.label} is required.`)
+            setErrorMsg(`${field.label} is required`)
             return
           }
           continue
         }
         const num = Number(raw)
         if (!Number.isFinite(num)) {
-          setErrorMsg(`${field.label} must be a valid number.`)
+          setErrorMsg(`${field.label} must be a valid number`)
           return
         }
         cleaned[fid] = num
@@ -459,15 +459,15 @@ function RowDetailEditorBody({
 
       const strVal = typeof raw === "string" ? raw.trim() : String(raw ?? "").trim()
       if (field.required && !strVal) {
-        setErrorMsg(`${field.label} is required.`)
+        setErrorMsg(`${field.label} is required`)
         return
       }
       if (field.type === "url" && strVal && !isSafeHttpUrl(strVal)) {
-        setErrorMsg(`${field.label} must start with https:// or http://.`)
+        setErrorMsg(`${field.label} must start with https:// or http://`)
         return
       }
       if (field.type === "image" && strVal && !isSafeImageUrl(strVal)) {
-        setErrorMsg(`${field.label} must be a valid https:// or image data link.`)
+        setErrorMsg(`${field.label} must be a valid https:// or image data link`)
         return
       }
       if (strVal !== "") {
@@ -480,7 +480,7 @@ function RowDetailEditorBody({
     try {
       await onSave(record.id, cleaned, record.recordVersion)
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Could not save changes right now.")
+      setErrorMsg(err instanceof Error ? err.message : "Could not save changes right now")
     }
   }
 
@@ -491,7 +491,8 @@ function RowDetailEditorBody({
     try {
       await onDelete(record.id)
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Could not delete this entry right now.")
+      setErrorMsg(err instanceof Error ? err.message : "Could not delete this entry right now")
+    } finally {
       setDeleting(false)
     }
   }
@@ -513,7 +514,7 @@ function RowDetailEditorBody({
           position: "sticky",
           top: 0,
           zIndex: 2,
-          padding: "18px 24px 14px",
+          padding: "16px 24px",
           background: "var(--sm-surface, #FFFFFF)",
           borderBottom: "1px solid var(--sm-border, #E4DED2)",
           display: "flex",
@@ -534,10 +535,8 @@ function RowDetailEditorBody({
           >
             <span
               style={{
-                fontSize: "0.72rem",
-                fontWeight: 700,
-                letterSpacing: "0.04em",
-                textTransform: "uppercase",
+                fontSize: "0.75rem",
+                fontWeight: 500,
                 color: "var(--sm-ink-muted, #53627A)",
               }}
             >
@@ -546,10 +545,11 @@ function RowDetailEditorBody({
             {typeof record.recordVersion === "number" && (
               <span
                 style={{
-                  padding: "1px 8px",
-                  borderRadius: "999px",
-                  fontSize: "0.7rem",
-                  fontWeight: 700,
+                  padding: "4px 8px",
+                  borderRadius: "6px",
+                  fontSize: "0.75rem",
+                  fontWeight: 500,
+                  fontVariantNumeric: "tabular-nums",
                   background: "var(--sm-surface-subtle, #F5EFEB)",
                   border: "1px solid var(--sm-border, #E4DED2)",
                   color: "var(--sm-ink-muted, #53627A)",
@@ -561,10 +561,10 @@ function RowDetailEditorBody({
             {readOnly && (
               <span
                 style={{
-                  padding: "1px 8px",
-                  borderRadius: "999px",
-                  fontSize: "0.7rem",
-                  fontWeight: 700,
+                  padding: "4px 8px",
+                  borderRadius: "6px",
+                  fontSize: "0.75rem",
+                  fontWeight: 500,
                   background: "var(--sm-surface-subtle, #F5EFEB)",
                   color: "var(--sm-ink-muted, #53627A)",
                 }}
@@ -577,7 +577,7 @@ function RowDetailEditorBody({
             style={{
               margin: 0,
               fontSize: "1.125rem",
-              fontWeight: 700,
+              fontWeight: 600,
               lineHeight: 1.3,
               color: "var(--sm-ink, #0F1D3A)",
               wordBreak: "break-word",
@@ -586,7 +586,7 @@ function RowDetailEditorBody({
             {drawerTitle}
           </Dialog.Title>
           <Dialog.Description className="v3-sr-only">
-            View or edit details for this {entityLabel} entry.
+            View or edit details for this {entityLabel} entry
           </Dialog.Description>
         </div>
 
@@ -598,7 +598,7 @@ function RowDetailEditorBody({
               aria-label="Close"
               disabled={busy}
             >
-              <X size={18} aria-hidden="true" />
+              <X size={18} strokeWidth={1.5} aria-hidden="true" />
             </button>
           }
         />
@@ -609,7 +609,7 @@ function RowDetailEditorBody({
         className="max-h-[88vh] overflow-y-auto"
         style={{
           flex: "1 1 auto",
-          padding: "18px 24px 24px",
+          padding: "20px 24px 24px",
           background: "var(--sm-surface, #FFFFFF)",
           display: "flex",
           flexDirection: "column",
@@ -623,8 +623,8 @@ function RowDetailEditorBody({
               display: "flex",
               flexWrap: "wrap",
               alignItems: "center",
-              gap: "10px",
-              padding: "10px 12px",
+              gap: "12px",
+              padding: "8px 12px",
               borderRadius: "12px",
               background: "var(--sm-surface-subtle, #F5EFEB)",
               border: "1px solid var(--sm-border, #E4DED2)",
@@ -633,19 +633,27 @@ function RowDetailEditorBody({
             }}
           >
             {record.createdByName && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                <User size={13} aria-hidden="true" />
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                <User size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>Added by {record.createdByName}</span>
               </span>
             )}
             {record.updatedByName && record.updatedByName !== record.createdByName && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
                 <span>Edited by {record.updatedByName}</span>
               </span>
             )}
             {updatedText && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", marginLeft: "auto" }}>
-                <Clock size={13} aria-hidden="true" />
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  marginLeft: "auto",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                <Clock size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>{updatedText}</span>
               </span>
             )}
@@ -659,23 +667,23 @@ function RowDetailEditorBody({
               display: "flex",
               alignItems: "center",
               gap: "8px",
-              padding: "10px 12px",
+              padding: "12px",
               borderRadius: "12px",
               background: "var(--v3-danger-bg, #FEF3F2)",
-              border: "1px solid #F5BFB9",
+              border: "1px solid var(--sm-border, #E4DED2)",
               color: "var(--v3-danger, #B42318)",
               fontSize: "0.84rem",
-              fontWeight: 600,
+              fontWeight: 500,
             }}
           >
-            <AlertCircle size={15} aria-hidden="true" />
+            <AlertCircle size={16} strokeWidth={1.5} aria-hidden="true" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {Object.entries(fields).length === 0 ? (
           <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--sm-ink-muted, #53627A)" }}>
-            No fields are set up for this item yet.
+            No fields are set up for this item yet
           </p>
         ) : (
           Object.entries(fields).map(([fid, field]) => {
@@ -690,14 +698,14 @@ function RowDetailEditorBody({
                 style={{
                   display: "flex",
                   flexDirection: "column",
-                  gap: "6px",
+                  gap: "8px",
                 }}
               >
                 <label
                   htmlFor={inputId}
                   style={{
                     fontSize: "0.83rem",
-                    fontWeight: 700,
+                    fontWeight: 500,
                     color: "var(--sm-ink, #0F1D3A)",
                     display: "flex",
                     alignItems: "center",
@@ -708,7 +716,7 @@ function RowDetailEditorBody({
                   <span>
                     {field.label}
                     {field.required && !readOnly && (
-                      <span style={{ color: "var(--v3-danger, #B42318)", marginLeft: "3px" }}>
+                      <span style={{ color: "var(--v3-danger, #B42318)", marginLeft: "4px" }}>
                         *
                       </span>
                     )}
@@ -716,11 +724,13 @@ function RowDetailEditorBody({
                   {field.type === "progress" && (
                     <span
                       style={{
-                        padding: "2px 8px",
-                        borderRadius: "999px",
+                        padding: "4px 8px",
+                        borderRadius: "6px",
                         fontSize: "0.75rem",
-                        fontWeight: 700,
-                        background: "var(--v3-warning-bg, #FFF4E0)",
+                        fontWeight: 500,
+                        fontVariantNumeric: "tabular-nums",
+                        background: "var(--sm-surface-subtle, #F5EFEB)",
+                        border: "1px solid var(--sm-border, #E4DED2)",
                         color: "var(--sm-ink, #0F1D3A)",
                       }}
                     >
@@ -737,7 +747,7 @@ function RowDetailEditorBody({
                     value={String(value ?? "")}
                     onChange={(e) => setValues((prev) => ({ ...prev, [fid]: e.target.value }))}
                   >
-                    <option value="">Select {field.label.toLowerCase()}…</option>
+                    <option value="">Select {field.label.toLowerCase()}</option>
                     {field.options!.map((opt) => (
                       <option key={opt} value={opt}>
                         {opt}
@@ -751,15 +761,15 @@ function RowDetailEditorBody({
                     rows={4}
                     readOnly={readOnly}
                     disabled={busy}
-                    placeholder={field.placeholder || `Add ${field.label.toLowerCase()}…`}
+                    placeholder={field.placeholder || `Add ${field.label.toLowerCase()}`}
                     value={String(value ?? "")}
                     onChange={(e) => setValues((prev) => ({ ...prev, [fid]: e.target.value }))}
                     style={{
                       minHeight: "96px",
                       resize: "vertical",
                       lineHeight: 1.5,
-                      paddingTop: "10px",
-                      paddingBottom: "10px",
+                      paddingTop: "8px",
+                      paddingBottom: "8px",
                     }}
                   />
                 ) : field.type === "currency" ? (
@@ -769,14 +779,14 @@ function RowDetailEditorBody({
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        minHeight: "42px",
+                        minHeight: "40px",
                         padding: "0 12px",
-                        borderRadius: "10px",
+                        borderRadius: "8px",
                         border: "1px solid var(--sm-border-strong, #CFC6B6)",
                         background: "var(--sm-surface-subtle, #F5EFEB)",
                         color: "var(--sm-ink, #0F1D3A)",
                         fontSize: "0.88rem",
-                        fontWeight: 700,
+                        fontWeight: 500,
                         whiteSpace: "nowrap",
                       }}
                     >
@@ -819,7 +829,7 @@ function RowDetailEditorBody({
                         id={inputId}
                         role="group"
                         aria-label={`${field.label} rating`}
-                        style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}
+                        style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}
                       >
                         {Array.from({ length: maxStars }, (_, i) => i + 1).map((n) => {
                           const filled = n <= currentRating
@@ -842,10 +852,10 @@ function RowDetailEditorBody({
                                 justifyContent: "center",
                                 width: "36px",
                                 height: "36px",
-                                borderRadius: "10px",
+                                borderRadius: "8px",
                                 border: "1px solid var(--sm-border, #E4DED2)",
                                 background: filled
-                                  ? "var(--v3-warning-bg, #FFF4E0)"
+                                  ? "var(--sm-surface-tinted, #F4EFE6)"
                                   : "var(--sm-surface-subtle, #F5EFEB)",
                                 color: filled
                                   ? "var(--sm-accent, #FF8A00)"
@@ -854,7 +864,8 @@ function RowDetailEditorBody({
                               }}
                             >
                               <Star
-                                size={17}
+                                size={16}
+                                strokeWidth={1.5}
                                 fill={filled ? "currentColor" : "none"}
                                 aria-hidden="true"
                               />
@@ -865,7 +876,8 @@ function RowDetailEditorBody({
                           style={{
                             marginLeft: "4px",
                             fontSize: "0.8rem",
-                            fontWeight: 600,
+                            fontWeight: 500,
+                            fontVariantNumeric: "tabular-nums",
                             color: "var(--sm-ink-muted, #53627A)",
                           }}
                         >
@@ -905,17 +917,17 @@ function RowDetailEditorBody({
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
-                      gap: "10px",
+                      gap: "8px",
                       alignSelf: "flex-start",
-                      padding: "6px 12px 6px 8px",
-                      borderRadius: "999px",
+                      padding: "4px 12px 4px 8px",
+                      borderRadius: "8px",
                       border: "1px solid var(--sm-border-strong, #CFC6B6)",
                       background: value
-                        ? "var(--v3-warning-bg, #FFF4E0)"
+                        ? "var(--sm-surface-tinted, #F4EFE6)"
                         : "var(--sm-surface-subtle, #F5EFEB)",
                       color: "var(--sm-ink, #0F1D3A)",
                       fontSize: "0.86rem",
-                      fontWeight: 600,
+                      fontWeight: 500,
                       cursor: readOnly || busy ? "default" : "pointer",
                     }}
                   >
@@ -924,24 +936,24 @@ function RowDetailEditorBody({
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
-                        width: "36px",
-                        height: "20px",
-                        padding: "2px",
-                        borderRadius: "999px",
+                        width: "40px",
+                        height: "24px",
+                        padding: "4px",
+                        borderRadius: "8px",
                         background: value
                           ? "var(--sm-accent, #FF8A00)"
                           : "var(--sm-border-strong, #CFC6B6)",
-                        transition: "background-color 140ms ease",
+                        transition: "background-color 120ms cubic-bezier(0.22, 1, 0.36, 1)",
                       }}
                     >
                       <span
                         style={{
                           width: "16px",
                           height: "16px",
-                          borderRadius: "999px",
+                          borderRadius: "4px",
                           background: "#FFFFFF",
                           transform: value ? "translateX(16px)" : "translateX(0)",
-                          transition: "transform 140ms ease",
+                          transition: "transform 120ms cubic-bezier(0.22, 1, 0.36, 1)",
                         }}
                       />
                     </span>
@@ -951,6 +963,7 @@ function RowDetailEditorBody({
                   <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                     <Calendar
                       size={16}
+                      strokeWidth={1.5}
                       style={{ color: "var(--sm-ink-muted, #53627A)", flexShrink: 0 }}
                       aria-hidden="true"
                     />
@@ -968,6 +981,7 @@ function RowDetailEditorBody({
                   <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                     <Clock
                       size={16}
+                      strokeWidth={1.5}
                       style={{ color: "var(--sm-ink-muted, #53627A)", flexShrink: 0 }}
                       aria-hidden="true"
                     />
@@ -1000,7 +1014,7 @@ function RowDetailEditorBody({
                         className="v3-btn v3-btn--ghost-xs"
                         aria-label={`Email ${String(value).trim()}`}
                       >
-                        <Mail size={14} aria-hidden="true" />
+                        <Mail size={16} strokeWidth={1.5} aria-hidden="true" />
                         <span>Email</span>
                       </a>
                     )}
@@ -1026,7 +1040,7 @@ function RowDetailEditorBody({
                         className="v3-btn v3-btn--ghost-xs"
                         aria-label={`Open link for ${field.label}`}
                       >
-                        <ExternalLink size={14} aria-hidden="true" />
+                        <ExternalLink size={16} strokeWidth={1.5} aria-hidden="true" />
                         <span>Open</span>
                       </a>
                     )}
@@ -1048,7 +1062,7 @@ function RowDetailEditorBody({
                         className="v3-input"
                         readOnly={readOnly}
                         disabled={busy}
-                        placeholder={field.placeholder || "https://… or data:image/…"}
+                        placeholder={field.placeholder || "https:// or data:image/"}
                         value={String(value ?? "")}
                         onChange={(e) => {
                           const nextUrl = e.target.value
@@ -1080,7 +1094,7 @@ function RowDetailEditorBody({
                                 })
                                 .catch((err) => {
                                   setErrorMsg(
-                                    err instanceof Error ? err.message : "Could not process selected image.",
+                                    err instanceof Error ? err.message : "Could not process selected image",
                                   )
                                 })
                             }}
@@ -1095,7 +1109,7 @@ function RowDetailEditorBody({
                             display: "flex",
                             alignItems: "center",
                             gap: "8px",
-                            padding: "10px 12px",
+                            padding: "12px",
                             borderRadius: "12px",
                             background: "var(--sm-surface-subtle, #F5EFEB)",
                             border: "1px dashed var(--sm-border-strong, #CFC6B6)",
@@ -1103,13 +1117,13 @@ function RowDetailEditorBody({
                             fontSize: "0.8rem",
                           }}
                         >
-                          <ImageIcon size={15} aria-hidden="true" />
-                          <span>Preview couldn’t load for this image link.</span>
+                          <ImageIcon size={16} strokeWidth={1.5} aria-hidden="true" />
+                          <span>Preview couldn’t load for this image link</span>
                         </div>
                       ) : (
                         <div
                           style={{
-                            borderRadius: "14px",
+                            borderRadius: "12px",
                             overflow: "hidden",
                             border: "1px solid var(--sm-border, #E4DED2)",
                             background: "var(--sm-surface-subtle, #F5EFEB)",
@@ -1136,7 +1150,7 @@ function RowDetailEditorBody({
                       )
                     ) : String(value ?? "").trim() ? (
                       <span style={{ fontSize: "0.78rem", color: "var(--v3-danger, #B42318)" }}>
-                        Enter a secure https:// or image data link to preview.
+                        Enter a secure https:// or image data link to preview
                       </span>
                     ) : null}
                   </div>
@@ -1147,7 +1161,7 @@ function RowDetailEditorBody({
                     className="v3-input"
                     readOnly={readOnly}
                     disabled={busy}
-                    placeholder={field.placeholder || `Enter ${field.label.toLowerCase()}…`}
+                    placeholder={field.placeholder || `Enter ${field.label.toLowerCase()}`}
                     value={String(value ?? "")}
                     onChange={(e) => setValues((prev) => ({ ...prev, [fid]: e.target.value }))}
                   />
@@ -1158,7 +1172,10 @@ function RowDetailEditorBody({
         )}
 
         {spaceId && (
-          <div className="mt-4 flex flex-col gap-3 border-t border-stone-200 pt-4">
+          <div
+            className="mt-4 flex flex-col gap-3 border-t pt-4"
+            style={{ borderColor: "var(--sm-border, #E4DED2)" }}
+          >
             <RelationPicker
               spaceId={spaceId}
               recordId={record.id}
@@ -1189,20 +1206,20 @@ function RowDetailEditorBody({
           position: "sticky",
           bottom: 0,
           zIndex: 2,
-          padding: "14px 24px",
+          padding: "16px 24px",
           background: "var(--sm-surface, #FFFFFF)",
           borderTop: "1px solid var(--sm-border, #E4DED2)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: "10px",
+          gap: "12px",
           flexWrap: "wrap",
         }}
       >
         <div>
           {!readOnly && onDelete && (
             confirmDelete ? (
-              <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
                 <button
                   type="button"
                   className="v3-btn v3-btn--danger-xs"
@@ -1211,8 +1228,8 @@ function RowDetailEditorBody({
                 >
                   {deleting ? (
                     <>
-                      <LoaderCircle className="v3-spin" size={13} aria-hidden="true" />
-                      <span>Deleting…</span>
+                      <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />
+                      <span>Deleting</span>
                     </>
                   ) : (
                     <span>Confirm delete</span>
@@ -1234,7 +1251,7 @@ function RowDetailEditorBody({
                 disabled={busy}
                 onClick={() => setConfirmDelete(true)}
               >
-                <Trash2 size={13} aria-hidden="true" />
+                <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>Delete</span>
               </button>
             )
@@ -1254,12 +1271,12 @@ function RowDetailEditorBody({
             <button type="submit" className="v3-btn v3-btn--primary" disabled={busy}>
               {saving ? (
                 <>
-                  <LoaderCircle className="v3-spin" size={15} aria-hidden="true" />
-                  <span>Saving…</span>
+                  <LoaderCircle className="v3-spin" size={16} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Saving</span>
                 </>
               ) : (
                 <>
-                  <Check size={15} aria-hidden="true" />
+                  <Check size={16} strokeWidth={1.5} aria-hidden="true" />
                   <span>Save</span>
                 </>
               )}
@@ -1300,8 +1317,7 @@ export function RowDetailDrawer({
             position: "fixed",
             inset: 0,
             zIndex: 120,
-            backgroundColor: "rgba(15, 29, 58, 0.52)",
-            backdropFilter: "blur(4px)",
+            backgroundColor: "rgba(0, 0, 0, 0.4)",
           }}
         />
         <Dialog.Popup
@@ -1316,9 +1332,9 @@ export function RowDetailDrawer({
             zIndex: 121,
             backgroundColor: "var(--sm-surface, #FFFFFF)",
             color: "var(--sm-ink, #0F1D3A)",
-            border: "1px solid var(--sm-border, #E4DED2)",
+            border: "1px solid var(--sm-border, rgba(0, 0, 0, 0.08))",
             borderRadius: "20px",
-            boxShadow: "0 24px 60px rgba(15, 29, 58, 0.24)",
+            boxShadow: "var(--sm-shadow-elevated, 0 12px 32px rgba(0, 0, 0, 0.12))",
             display: "flex",
             flexDirection: "column",
             overflow: "hidden",

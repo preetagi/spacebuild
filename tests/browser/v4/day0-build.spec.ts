@@ -154,7 +154,7 @@ test('day0-build: Day-0 prompt -> async shaping tile -> Ready tile -> open Card 
   await page.goto('/?login=1');
 
   // Verify Day-0 empty hero renders
-  await expect(page.getByRole('heading', { name: 'Start with what you want.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Start with what you want' })).toBeVisible();
 
   // Open Nebula chat panel and submit prompt to shape a new Space asynchronously
   await page.getByRole('button', { name: 'Chat', exact: true }).click();
@@ -183,14 +183,14 @@ test('day0-build: Day-0 prompt -> async shaping tile -> Ready tile -> open Card 
   await dialog.getByRole('button', { name: /Save|Add/i }).click();
 
   // Verify record renders in the table and persisted in backend
-  await expect(page.getByText('Avocado Toast')).toBeVisible();
+  await expect(page.getByText('Avocado Toast').locator('visible=true').first()).toBeVisible();
   const persisted = backend.spaces.get(shapedSpaceId)?.recordsByEntity.meals ?? [];
   expect(persisted.length).toBe(1);
   expect(persisted[0].values.title).toBe('Avocado Toast');
 
   // Reload and verify persistence across page reload
   await page.reload();
-  await expect(page.getByText('Avocado Toast')).toBeVisible();
+  await expect(page.getByText('Avocado Toast').locator('visible=true').first()).toBeVisible();
 
   v4Guard.assertClean();
 });

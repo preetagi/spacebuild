@@ -85,7 +85,7 @@ export function BlockNode(props: BlockRendererProps) {
     <UnknownBlockFallback />
   ) : (
     <BlockErrorBoundary blockType={block.type}>
-      <Suspense fallback={isHeavy ? <p className="v3-muted-note">Loading…</p> : null}>
+      <Suspense fallback={isHeavy ? <p className="v3-muted-note">Loading</p> : null}>
         <LazyBlock {...componentProps} />
       </Suspense>
     </BlockErrorBoundary>

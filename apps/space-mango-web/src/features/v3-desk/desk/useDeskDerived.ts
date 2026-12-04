@@ -2,7 +2,13 @@ import { useMemo } from "react"
 import type { SpaceCardDefinition as CardSpec, SpaceDocumentV3, SpaceRole } from "@space-mango/spec"
 import { canShapeRole, cardAccessForRole } from "./desk-helpers"
 import type { CardTransferModalState } from "./useDeskState"
-import type { SpaceDetailResponse, SpaceSummary } from "./ui-types"
+import type { DeskLayoutMode, SpaceDetailResponse, SpaceSummary } from "./ui-types"
+
+export type UseDeskDerivedOptions = {
+  isSidebar3Pane?: boolean
+  layoutMode?: DeskLayoutMode
+  chatExpanded?: boolean
+}
 
 export function useDeskDerived(
   spaceDetail: SpaceDetailResponse | null,
@@ -10,6 +16,7 @@ export function useDeskDerived(
   cardTransferModal: CardTransferModalState,
   mobileCardIndex: number,
   pendingApprovalsCount: number,
+  options?: UseDeskDerivedOptions,
 ) {
   const currentRole: SpaceRole = spaceDetail?.space.role ?? "owner"
   const showNebula = currentRole === "owner" || currentRole === "editor"
@@ -56,14 +63,21 @@ export function useDeskDerived(
   }, [spaceDetail, visibleCards, minimizedCardIds])
 
   const focusedCardId = spaceDetail?.desk.focusedCardId ?? null
+  const isSidebar3PaneWithChatOpen =
+    Boolean(options?.isSidebar3Pane) &&
+    options?.layoutMode !== "canvas" &&
+    (options?.chatExpanded ?? true)
 
   const renderedDesktopCards = useMemo(() => {
     if (focusedCardId) {
       const found = openCards.find((c) => c.id === focusedCardId)
       if (found) return [found]
     }
+    if (isSidebar3PaneWithChatOpen) {
+      return openCards.length > 0 ? [openCards[0]] : []
+    }
     return openCards.slice(0, 3)
-  }, [openCards, focusedCardId])
+  }, [openCards, focusedCardId, isSidebar3PaneWithChatOpen])
 
   const activeContextCard = useMemo(
     () =>

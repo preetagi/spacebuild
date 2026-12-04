@@ -4,14 +4,135 @@ import type {
   SpaceDocumentV3,
   SpaceRole,
 } from "@space-mango/spec"
-import type { DeskLayoutMode } from "./CardDock"
-import type { NebulaMessage, NebulaMessageBlock } from "./ui-types"
+import type {
+  CanvasPoint,
+  DeskLayoutMode,
+  NebulaMessage,
+  NebulaMessageBlock,
+} from "./ui-types"
+
+export const DEFAULT_SPACE_CLUSTER_WIDTH = 1240
+
+const CANVAS_MIN_ZOOM = 0.45
+const CANVAS_MAX_ZOOM = 1.5
+const DEFAULT_CLUSTER_HEIGHT = 760
+
+function normalizeZero(value: number): number {
+  return value === 0 ? 0 : value
+}
+
+function clampCanvasZoom(zoom: number, fallback = 1): number {
+  const candidate = typeof zoom === "number" && Number.isFinite(zoom) ? zoom : fallback
+  return Math.min(CANVAS_MAX_ZOOM, Math.max(CANVAS_MIN_ZOOM, candidate))
+}
 
 export function resolveEffectiveLayoutMode(
   layoutMode: DeskLayoutMode,
   isMobileViewport: boolean,
 ): DeskLayoutMode {
   return isMobileViewport ? "sidebar" : layoutMode
+}
+
+export function computeNextLeftSpaceOrigin(
+  existingOrigins: Record<string, CanvasPoint>,
+  clusterWidth = DEFAULT_SPACE_CLUSTER_WIDTH,
+): CanvasPoint {
+  const width =
+    typeof clusterWidth === "number" && Number.isFinite(clusterWidth) && clusterWidth > 0
+      ? clusterWidth
+      : DEFAULT_SPACE_CLUSTER_WIDTH
+  const origins = existingOrigins && typeof existingOrigins === "object" ? Object.values(existingOrigins) : []
+  const xs = origins
+    .map((pt) => pt?.x)
+    .filter((x): x is number => typeof x === "number" && Number.isFinite(x))
+  if (xs.length === 0) {
+    return { x: 0, y: 0 }
+  }
+  const minX = Math.min(...xs)
+  return { x: normalizeZero(minX - width), y: 0 }
+}
+
+export function computePanToSpaceOrigin(
+  origin: CanvasPoint,
+  zoom: number,
+  padding: CanvasPoint = { x: 48, y: 24 },
+): CanvasPoint {
+  const safeZoom = clampCanvasZoom(zoom, 1)
+  const ox = typeof origin?.x === "number" && Number.isFinite(origin.x) ? origin.x : 0
+  const oy = typeof origin?.y === "number" && Number.isFinite(origin.y) ? origin.y : 0
+  const px = typeof padding?.x === "number" && Number.isFinite(padding.x) ? padding.x : 48
+  const py = typeof padding?.y === "number" && Number.isFinite(padding.y) ? padding.y : 24
+  return {
+    x: normalizeZero(Math.round(-ox * safeZoom + px)),
+    y: normalizeZero(Math.round(-oy * safeZoom + py)),
+  }
+}
+
+export function computeFitAllViewport(
+  origins: Record<string, CanvasPoint>,
+  viewportWidth: number,
+  viewportHeight: number,
+  clusterWidth = DEFAULT_SPACE_CLUSTER_WIDTH,
+): { pan: CanvasPoint; zoom: number } {
+  const validPoints = (origins && typeof origins === "object" ? Object.values(origins) : []).filter(
+    (pt): pt is CanvasPoint =>
+      Boolean(pt) &&
+      typeof pt.x === "number" &&
+      Number.isFinite(pt.x) &&
+      typeof pt.y === "number" &&
+      Number.isFinite(pt.y),
+  )
+
+  if (validPoints.length === 0) {
+    return { pan: { x: 0, y: 0 }, zoom: 1 }
+  }
+
+  const minX = Math.min(...validPoints.map((pt) => pt.x))
+  const minY = Math.min(...validPoints.map((pt) => pt.y))
+
+  if (
+    typeof viewportWidth !== "number" ||
+    !Number.isFinite(viewportWidth) ||
+    viewportWidth <= 0 ||
+    typeof viewportHeight !== "number" ||
+    !Number.isFinite(viewportHeight) ||
+    viewportHeight <= 0
+  ) {
+    return {
+      pan: computePanToSpaceOrigin({ x: minX, y: minY }, 1),
+      zoom: 1,
+    }
+  }
+
+  const width =
+    typeof clusterWidth === "number" && Number.isFinite(clusterWidth) && clusterWidth > 0
+      ? clusterWidth
+      : DEFAULT_SPACE_CLUSTER_WIDTH
+  const maxX = Math.max(...validPoints.map((pt) => pt.x)) + width
+  const maxY = Math.max(...validPoints.map((pt) => pt.y)) + DEFAULT_CLUSTER_HEIGHT
+
+  const contentWidth = Math.max(1, maxX - minX)
+  const contentHeight = Math.max(1, maxY - minY)
+  const horizontalMargin = viewportWidth > 96 ? 96 : viewportWidth * 0.1
+  const verticalMargin = viewportHeight > 48 ? 48 : viewportHeight * 0.1
+  const usableWidth = Math.max(1, viewportWidth - horizontalMargin)
+  const usableHeight = Math.max(1, viewportHeight - verticalMargin)
+
+  const rawZoom = Math.min(usableWidth / contentWidth, usableHeight / contentHeight)
+  const zoom = clampCanvasZoom(Math.round(rawZoom * 1000) / 1000, 1)
+
+  const scaledWidth = contentWidth * zoom
+  const scaledHeight = contentHeight * zoom
+  const offsetX = scaledWidth <= viewportWidth ? (viewportWidth - scaledWidth) / 2 : 48
+  const offsetY = scaledHeight <= viewportHeight ? (viewportHeight - scaledHeight) / 2 : 24
+
+  return {
+    pan: {
+      x: normalizeZero(Math.round(-minX * zoom + offsetX)),
+      y: normalizeZero(Math.round(-minY * zoom + offsetY)),
+    },
+    zoom,
+  }
 }
 
 export type StarterTemplate = {
@@ -35,7 +156,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     id: "weekend-trip-planner",
     title: "Weekend Trip Planner",
     subtitle: "Itinerary, packing checklist & trip budget",
-    badge: "Consumer · Instant",
+    badge: "Personal",
     icon: "travel",
     document: {
       format: "space-mango-document",
@@ -286,7 +407,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     id: "daily-fitness-habit-log",
     title: "Daily Fitness & Habit Log",
     subtitle: "Streaks, 1-tap workout log & progress",
-    badge: "Consumer · Instant",
+    badge: "Personal",
     icon: "fitness",
     document: {
       format: "space-mango-document",
@@ -500,7 +621,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     id: "team-launch-sprint",
     title: "Team Launch Sprint",
     subtitle: "Kanban board, launch brief & Go/No-Go poll",
-    badge: "Team · Instant",
+    badge: "Team",
     icon: "projects",
     document: {
       format: "space-mango-document",

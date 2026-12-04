@@ -60,12 +60,12 @@ export default function ProgressBarBlock({
     <div className="v3-progress-block" aria-label={title || label || "Progress"}>
       <div className="v3-progress-block-head">
         <span className="v3-block-title">{title || label || "Progress"}</span>
-        <span className="v3-progress-badge">{pct}%</span>
+        <span className="v3-progress-badge tabular-nums">{pct}%</span>
       </div>
       <div className="v3-progress-block-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <div className="v3-progress-block-fill" style={{ width: `${pct}%` }} />
       </div>
-      <div className="v3-progress-block-meta">
+      <div className="v3-progress-block-meta tabular-nums">
         <span>{formatNum(current)}</span>
         <span>Goal: {formatNum(safeTarget)}</span>
       </div>

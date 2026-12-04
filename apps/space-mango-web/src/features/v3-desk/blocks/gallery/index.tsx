@@ -61,7 +61,7 @@ function GalleryCardItem({
           />
         ) : (
           <div className="v3-gallery-cover-placeholder" aria-hidden="true">
-            <ImageIcon size={24} />
+            <ImageIcon size={18} strokeWidth={1.5} />
           </div>
         )}
         {statusVal !== undefined && statusVal !== null && statusVal !== "" && (
@@ -74,7 +74,7 @@ function GalleryCardItem({
         <div className="v3-gallery-title-row">
           <strong className="v3-gallery-title">{title}</strong>
           {currencyField && currencyVal !== undefined && currencyVal !== null && currencyVal !== "" && (
-            <span className="v3-gallery-price">
+            <span className="v3-gallery-price tabular-nums">
               {formatCurrencyValue(currencyVal, currencyField.currencyCode)}
             </span>
           )}
@@ -84,7 +84,8 @@ function GalleryCardItem({
             {Array.from({ length: maxRating }, (_, idx) => idx + 1).map((n) => (
               <Star
                 key={n}
-                size={13}
+                size={16}
+                strokeWidth={1.5}
                 className={n <= ratingVal ? "v3-rating-star--filled" : "v3-rating-star--empty"}
                 fill={n <= ratingVal ? "currentColor" : "none"}
                 aria-hidden="true"
@@ -151,8 +152,8 @@ export default function GalleryBlock({
       {block.props.title && <h3 className="v3-block-title">{block.props.title}</h3>}
       {records.length === 0 ? (
         <div className="v3-table-empty" role="status">
-          <p>No {entity.label.toLowerCase()} yet.</p>
-          <span>Add your first entry to fill this gallery.</span>
+          <p>No {entity.label.toLowerCase()} yet</p>
+          <span>Add your first entry to fill this gallery</span>
         </div>
       ) : (
         <div className="v3-gallery-grid">

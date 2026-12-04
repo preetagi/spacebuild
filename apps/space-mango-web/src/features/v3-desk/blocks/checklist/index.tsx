@@ -197,7 +197,7 @@ export default function ChecklistBlock({
     <div className="v3-checklist-block">
       <div className="v3-block-header">
         {block.props.title && <h3 className="v3-block-title">{block.props.title}</h3>}
-        <span className="v3-checklist-progress">
+        <span className="v3-checklist-progress tabular-nums">
           {doneCount} of {totalCount} done
         </span>
       </div>
@@ -267,31 +267,31 @@ export default function ChecklistBlock({
           })}
         </ul>
       ) : (
-        <p className="v3-muted-note">No items yet. Add one below.</p>
+        <p className="v3-muted-note">No items yet — add one below</p>
       )}
 
       {isEntityBound && writable && typeof onCreateRecord === "function" && (
         <form
           onSubmit={(e) => void handleAddItem(e)}
-          className="mt-2.5 flex items-center gap-2"
+          className="mt-3 flex items-center gap-2"
         >
           <input
             type="text"
             value={newItemLabel}
             onChange={(e) => setNewItemLabel(e.target.value)}
-            placeholder="Add item…"
+            placeholder="Add item"
             aria-label="Add checklist item"
             disabled={addingItem}
-            className="min-h-[38px] flex-1 rounded-xl border border-[#0F1D3A]/15 bg-[#FAF7F0] px-3 py-1.5 text-sm text-[#0F1D3A] placeholder:text-[#53627A] focus:border-[#FF8A00] focus:outline-none"
+            className="min-h-[40px] flex-1 rounded-xl border border-[var(--sm-border-strong)] bg-[var(--sm-surface-subtle)] px-3 py-2 text-sm text-[var(--sm-ink)] placeholder:text-[var(--sm-ink-muted)] focus:border-[var(--sm-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v3-focus)]"
           />
           <button
             type="submit"
             disabled={addingItem || newItemLabel.trim().length === 0}
             className="v3-btn v3-btn--soft"
-            style={{ minHeight: "38px", padding: "6px 12px" }}
+            style={{ minHeight: "40px", padding: "8px 12px" }}
           >
-            <Plus size={14} aria-hidden="true" />
-            <span>{addingItem ? "Adding…" : "Add item"}</span>
+            <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+            <span>{addingItem ? "Adding" : "Add item"}</span>
           </button>
         </form>
       )}

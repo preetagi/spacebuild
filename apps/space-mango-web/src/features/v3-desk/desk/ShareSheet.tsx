@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react"
-import { Check, Copy, Inbox, Link2, Share2, Sparkles, Trash2, Users, X } from "lucide-react"
+import { Check, Copy, Inbox, Link2, Share2, Trash2, Users, X } from "lucide-react"
 import { track } from "@/lib/track"
 import type {
   CardAccess as CardAccessLevel,
@@ -130,7 +130,7 @@ export function ShareSheet({
         aria-haspopup="dialog"
         onClick={onToggleMenu}
       >
-        <Share2 size={16} aria-hidden="true" />
+        <Share2 size={16} strokeWidth={1.5} aria-hidden="true" />
         <span>Share</span>
         {viewTogether && (
           <span className="v3-together-dot" aria-label="View together is active" />
@@ -138,6 +138,7 @@ export function ShareSheet({
         {currentRole === "owner" && totalApprovalBadge > 0 && (
           <span
             className="v3-badge-count"
+            style={{ fontVariantNumeric: "tabular-nums" }}
             aria-label={`${totalApprovalBadge} approvals waiting`}
           >
             {totalApprovalBadge}
@@ -155,7 +156,7 @@ export function ShareSheet({
               aria-label="Close Share menu"
               onClick={onCloseMenu}
             >
-              <X size={16} aria-hidden="true" />
+              <X size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
 
@@ -163,7 +164,7 @@ export function ShareSheet({
             <div className="v3-together-card">
               <div>
                 <div className="v3-together-title">
-                  <Users size={15} aria-hidden="true" />
+                  <Users size={16} strokeWidth={1.5} aria-hidden="true" />
                   <span>View together</span>
                 </div>
                 <p className="v3-together-desc">
@@ -192,7 +193,7 @@ export function ShareSheet({
                         {m.avatarInitials || m.name.slice(0, 2).toUpperCase()}
                       </span>
                     ))}
-                  <span className="v3-presence-label">
+                  <span className="v3-presence-label" style={{ fontVariantNumeric: "tabular-nums" }}>
                     {onlineMembers.length > 0
                       ? `${onlineMembers.length} live on this Space`
                       : "Live on this Space"}
@@ -205,8 +206,8 @@ export function ShareSheet({
             (pendingTasks.length > 0 || inboxNotifications.length > 0) && (
               <div className="v3-popover-section">
                 <h2 className="v3-popover-heading">
-                  <Inbox size={14} aria-hidden="true" />
-                  <span>Approvals Inbox ({totalApprovalBadge})</span>
+                  <Inbox size={16} strokeWidth={1.5} aria-hidden="true" />
+                  <span style={{ fontVariantNumeric: "tabular-nums" }}>Approvals Inbox ({totalApprovalBadge})</span>
                 </h2>
                 <ul className="v3-approval-list">
                   {pendingTasks.map((task) => (
@@ -254,8 +255,8 @@ export function ShareSheet({
           {spaceDetail && !isShareView && (
             <div className="v3-popover-section">
               <h2 className="v3-popover-heading">
-                <Users size={14} aria-hidden="true" />
-                <span>People in this Space ({spaceDetail.members.length})</span>
+                <Users size={16} strokeWidth={1.5} aria-hidden="true" />
+                <span style={{ fontVariantNumeric: "tabular-nums" }}>People in this Space ({spaceDetail.members.length})</span>
               </h2>
               <ul className="v3-member-list">
                 {spaceDetail.members.map((rawMember) => {
@@ -269,7 +270,7 @@ export function ShareSheet({
                         <span className="v3-member-name">
                           {member.name}
                           {member.pending && (
-                            <span className="v3-role-chip" style={{ marginLeft: "6px" }}>
+                            <span className="v3-role-chip" style={{ marginLeft: "8px" }}>
                               Pending
                             </span>
                           )}
@@ -287,12 +288,12 @@ export function ShareSheet({
                           >
                             {copiedInviteId === member.userId ? (
                               <>
-                                <Check size={12} aria-hidden="true" />
+                                <Check size={16} strokeWidth={1.5} aria-hidden="true" />
                                 <span>Copied</span>
                               </>
                             ) : (
                               <>
-                                <Copy size={12} aria-hidden="true" />
+                                <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
                                 <span>Copy invite link</span>
                               </>
                             )}
@@ -323,7 +324,7 @@ export function ShareSheet({
                               disabled={memberBusyId === member.userId}
                               onClick={() => void onRemoveMember(member.userId)}
                             >
-                              <Trash2 size={13} aria-hidden="true" />
+                              <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
                             </button>
                           </>
                         ) : (
@@ -344,7 +345,7 @@ export function ShareSheet({
                     id="v3-invite-email"
                     type="text"
                     className="v3-input"
-                    placeholder="Email or user ID…"
+                    placeholder="Email or user ID"
                     value={inviteEmail}
                     onChange={(e) => onInviteEmailChange(e.target.value)}
                     disabled={inviteBusy}
@@ -367,7 +368,7 @@ export function ShareSheet({
                     className="v3-btn v3-btn--primary-xs"
                     disabled={inviteBusy || !inviteEmail.trim()}
                   >
-                    {inviteBusy ? "…" : "Invite"}
+                    {inviteBusy ? "Inviting" : "Invite"}
                   </button>
                 </form>
               )}
@@ -382,14 +383,14 @@ export function ShareSheet({
                   <li
                     key={card.id}
                     className="v3-card-access-row"
-                    style={{ flexDirection: "column", alignItems: "stretch", gap: "6px" }}
+                    style={{ flexDirection: "column", alignItems: "stretch", gap: "8px" }}
                   >
                     <span className="v3-card-toggle-title">{card.title}</span>
                     <div
                       style={{
                         display: "grid",
                         gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-                        gap: "6px",
+                        gap: "8px",
                       }}
                     >
                       {cardAccessRoles.map((role) => (
@@ -398,8 +399,8 @@ export function ShareSheet({
                           style={{
                             display: "flex",
                             flexDirection: "column",
-                            gap: "2px",
-                            fontSize: "0.7rem",
+                            gap: "4px",
+                            fontSize: "0.75rem",
                             color: "var(--v3-body)",
                           }}
                         >
@@ -434,7 +435,7 @@ export function ShareSheet({
           {spaceDetail && (
             <div className="v3-popover-section">
               <h2 className="v3-popover-heading">
-                <Link2 size={14} aria-hidden="true" />
+                <Link2 size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>Share Link</span>
               </h2>
               {canShapeRole(currentRole) && (
@@ -478,7 +479,7 @@ export function ShareSheet({
                     disabled={shareBusy}
                     onClick={() => void onCreateShareLink({ includeSampleData })}
                   >
-                    {shareBusy ? "Creating…" : "Create link"}
+                    {shareBusy ? "Creating" : "Create link"}
                   </button>
                 </div>
               )}
@@ -524,12 +525,12 @@ export function ShareSheet({
                             >
                               {copiedLinkId === link.id ? (
                                 <>
-                                  <Check size={13} aria-hidden="true" />
+                                  <Check size={16} strokeWidth={1.5} aria-hidden="true" />
                                   <span>Copied</span>
                                 </>
                               ) : (
                                 <>
-                                  <Copy size={13} aria-hidden="true" />
+                                  <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
                                   <span>Copy Link</span>
                                 </>
                               )}
@@ -542,7 +543,7 @@ export function ShareSheet({
                               aria-label="Revoke share link"
                               onClick={() => void onRevokeShareLink(link.id)}
                             >
-                              <X size={14} aria-hidden="true" />
+                              <X size={16} strokeWidth={1.5} aria-hidden="true" />
                             </button>
                           )}
                         </div>
@@ -566,8 +567,8 @@ export function ShareSheet({
                     disabled={remixBusy}
                     onClick={() => void onMakeItYours()}
                   >
-                    <Sparkles size={14} aria-hidden="true" />
-                    <span>{remixBusy ? "Cloning…" : "Make it yours"}</span>
+                    <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
+                    <span>{remixBusy ? "Cloning" : "Make it yours"}</span>
                   </button>
                 </div>
               )}

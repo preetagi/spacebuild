@@ -68,53 +68,53 @@ export function RecordActivityPanel({ spaceId, recordId, readOnly = false, actor
   }
 
   return (
-    <section className="flex flex-col gap-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3">
-      <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-700">
-        <MessageSquare size={14} className="text-amber-600" aria-hidden="true" />
+    <section className="flex flex-col gap-2 rounded-xl border border-[var(--sm-border)] bg-[var(--sm-surface-subtle)] p-3">
+      <div className="flex items-center gap-2 text-xs font-semibold text-[var(--sm-ink)]">
+        <MessageSquare size={16} strokeWidth={1.5} className="text-[var(--sm-ink-muted)]" aria-hidden="true" />
         <span>Activity & comments</span>
       </div>
 
       {errorMsg && (
-        <div role="alert" className="text-xs text-red-700">
+        <div role="alert" className="text-xs text-[var(--v3-danger)]">
           {errorMsg}
         </div>
       )}
 
       {!readOnly && (
-        <form onSubmit={(e) => void handlePost(e)} className="flex gap-1.5">
+        <form onSubmit={(e) => void handlePost(e)} className="flex gap-2">
           <input
             type="text"
             value={commentText}
             onChange={(e) => setCommentText(e.target.value)}
-            placeholder="Add a note or comment…"
+            placeholder="Add a note or comment"
             disabled={busy}
-            className="flex-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-900 placeholder:text-stone-400"
+            className="flex-1 rounded-lg border border-[var(--sm-border-strong)] bg-[var(--sm-surface)] px-3 py-2 text-xs text-[var(--sm-ink)] placeholder:text-[var(--sm-ink-muted)]"
           />
           <button
             type="submit"
             disabled={busy || !commentText.trim()}
             aria-label="Post comment"
-            className="inline-flex items-center gap-1 rounded-lg bg-stone-900 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-stone-800 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg bg-[var(--sm-ink)] px-3 py-2 text-xs font-medium text-[var(--sm-bg)] hover:opacity-90 disabled:opacity-50"
           >
-            <Send size={12} aria-hidden="true" />
+            <Send size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </form>
       )}
 
       {items.length === 0 ? (
-        <p className="text-xs text-stone-500">No activity recorded yet.</p>
+        <p className="text-xs text-[var(--sm-ink-muted)]">No activity recorded yet</p>
       ) : (
-        <ul className="flex flex-col gap-1.5">
+        <ul className="flex flex-col gap-2">
           {items.map((item) => (
-            <li key={item.id} className="rounded-lg border border-stone-200/80 bg-white px-2.5 py-1.5 text-xs">
-              <div className="flex items-center justify-between gap-2 text-[11px] text-stone-500">
-                <span className="font-medium text-stone-700">{item.actorName || item.actorUserId}</span>
+            <li key={item.id} className="rounded-lg border border-[var(--sm-border)] bg-[var(--sm-surface)] px-3 py-2 text-xs">
+              <div className="flex items-center justify-between gap-2 text-xs tabular-nums text-[var(--sm-ink-muted)]">
+                <span className="font-medium text-[var(--sm-ink)]">{item.actorName || item.actorUserId}</span>
                 <span>{item.createdAt.slice(0, 16).replace("T", " ")}</span>
               </div>
               {item.kind === "comment" ? (
-                <p className="mt-0.5 text-stone-800">{item.body}</p>
+                <p className="mt-1 text-[var(--sm-ink)]">{item.body}</p>
               ) : (
-                <p className="mt-0.5 text-[11px] italic text-stone-500">{item.action}</p>
+                <p className="mt-1 text-xs text-[var(--sm-ink-muted)]">{item.action}</p>
               )}
             </li>
           ))}
@@ -125,7 +125,7 @@ export function RecordActivityPanel({ spaceId, recordId, readOnly = false, actor
         <button
           type="button"
           onClick={() => void loadPage(nextCursor, true)}
-          className="self-start text-xs font-medium text-amber-700 hover:underline"
+          className="self-start text-xs font-medium text-[var(--sm-accent)] hover:underline"
         >
           Load older activity
         </button>

@@ -46,46 +46,53 @@ export type SpaceMenuProps = {
   onOpenNebulaControls?: (tab?: NebulaAssistantDrawerTab) => void
   onActorChange?: (actorId: string) => void
   onSignOut?: () => Promise<void>
+  hideTrigger?: boolean
 }
 
 export function SpaceMenu(props: SpaceMenuProps) {
-  const { spaceMenuOpen, spaceDetail, onToggleMenu, onOpenShortcuts } = props
+  const { spaceMenuOpen, spaceDetail, hideTrigger = false, onToggleMenu, onOpenShortcuts } = props
+  if (hideTrigger && !spaceMenuOpen) {
+    return null
+  }
   return (
     <div className="v3-corner-anchor v3-corner-anchor--left">
-      <div className="v3-corner-pill-group">
-        <button
-          type="button"
-          className="v3-corner-pill"
-          aria-expanded={spaceMenuOpen}
-          aria-haspopup="dialog"
-          onClick={onToggleMenu}
-        >
-          <img
-            src={resolveAppIconSrc(spaceDetail?.space.icon)}
-            alt=""
-            className="v3-space-pill-icon"
-            onError={(e) => {
-              e.currentTarget.src = "/brand/space-mango-orbit.png"
-            }}
-          />
-          <span className="v3-corner-pill-text">
-            {spaceDetail ? spaceDetail.space.name : "Space"}
-          </span>
-          <ChevronDown size={16} aria-hidden="true" />
-        </button>
-        {onOpenShortcuts && (
+      {!hideTrigger && (
+        <div className="v3-corner-pill-group">
           <button
             type="button"
-            className="v3-shortcut-pill-btn"
-            aria-label="Keyboard shortcuts"
-            title="Keyboard shortcuts (?)"
-            onClick={onOpenShortcuts}
+            className="v3-corner-pill"
+            aria-label="Space menu"
+            aria-expanded={spaceMenuOpen}
+            aria-haspopup="dialog"
+            onClick={onToggleMenu}
           >
-            ?
+            <img
+              src={resolveAppIconSrc(spaceDetail?.space.icon)}
+              alt=""
+              className="v3-space-pill-icon"
+              onError={(e) => {
+                e.currentTarget.src = "/brand/space-mango-orbit.png"
+              }}
+            />
+            <span className="v3-corner-pill-text">
+              {spaceDetail ? spaceDetail.space.name : "Space"}
+            </span>
+            <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
-        )}
-        <PWAInstallButton />
-      </div>
+          {onOpenShortcuts && (
+            <button
+              type="button"
+              className="v3-shortcut-pill-btn"
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts (?)"
+              onClick={onOpenShortcuts}
+            >
+              ?
+            </button>
+          )}
+          <PWAInstallButton />
+        </div>
+      )}
 
       {spaceMenuOpen && (
         <Suspense fallback={null}>

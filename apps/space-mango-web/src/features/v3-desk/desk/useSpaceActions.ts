@@ -26,7 +26,7 @@ import {
 import type { ViewportState } from "../realtime"
 import { canShapeRole } from "./desk-helpers"
 import type { DeskAction, DeskUIState } from "./useDeskState"
-import type { DeskState, SpaceRecord } from "./ui-types"
+import type { DeskState, SpaceDetailResponse, SpaceRecord } from "./ui-types"
 
 export type SpaceCrudBridge = {
   renameSpace?: (nextName: string) => Promise<void>
@@ -169,7 +169,16 @@ export type UseSpaceActionsOptions = {
   loadAbortRef: MutableRefObject<AbortController | null>
   viewTogetherRef: MutableRefObject<boolean>
   broadcastViewport: (state: Omit<ViewportState, "userId">) => void
-  onCreateRecord: (entityId: string, values: Record<string, unknown>) => Promise<unknown>
+  onCreateRecord: (
+    entityId: string,
+    values: Record<string, unknown>,
+    targetSpaceId?: string,
+  ) => Promise<unknown>
+  canvasSpacesById?: Record<string, SpaceDetailResponse>
+  onCanvasSpaceUpdated?: (
+    spaceId: string,
+    updater: (prev: SpaceDetailResponse) => SpaceDetailResponse,
+  ) => void
 }
 
 export function useSpaceActions({
@@ -185,8 +194,33 @@ export function useSpaceActions({
   viewTogetherRef,
   broadcastViewport,
   onCreateRecord,
+  canvasSpacesById,
+  onCanvasSpaceUpdated,
 }: UseSpaceActionsOptions) {
   const { spaceDetail, shareToken, activeSpaceId } = state
+
+  const resolveTargetSpace = useCallback(
+    (targetSpaceId?: string): SpaceDetailResponse | null => {
+      if (targetSpaceId && targetSpaceId !== spaceDetail?.space.id) {
+        return canvasSpacesById?.[targetSpaceId] ?? null
+      }
+      return spaceDetail
+    },
+    [canvasSpacesById, spaceDetail],
+  )
+
+  const updateTargetSpaceDetail = useCallback(
+    (targetId: string, updater: (prev: SpaceDetailResponse) => SpaceDetailResponse) => {
+      if (spaceDetail && targetId === spaceDetail.space.id) {
+        dispatch({
+          type: "UPDATE_SPACE_DETAIL",
+          updater: (prev) => (prev ? updater(prev) : prev),
+        })
+      }
+      onCanvasSpaceUpdated?.(targetId, updater)
+    },
+    [dispatch, onCanvasSpaceUpdated, spaceDetail],
+  )
 
   const hydratePollsForSpace = useCallback(
     async (spaceId: string) => {
@@ -257,6 +291,7 @@ export function useSpaceActions({
         const detail = await getSpace(chosenId, reqOpts(controller.signal))
         if (controller.signal.aborted) return
         patch({ spaceDetail: detail, mobileCardIndex: 0 })
+        onCanvasSpaceUpdated?.(detail.space.id, () => detail)
       } catch (error) {
         if (controller.signal.aborted) return
         setField(
@@ -267,7 +302,7 @@ export function useSpaceActions({
         if (!controller.signal.aborted) setField("loading", false)
       }
     },
-    [activeSpaceId, loadAbortRef, patch, reqOpts, setField, shareToken],
+    [activeSpaceId, loadAbortRef, onCanvasSpaceUpdated, patch, reqOpts, setField, shareToken],
   )
 
   const selectSpace = useCallback(
@@ -276,6 +311,7 @@ export function useSpaceActions({
       try {
         const detail = await getSpace(spaceId, reqOpts())
         patch({ spaceDetail: detail, mobileCardIndex: 0, bannerError: "" })
+        onCanvasSpaceUpdated?.(detail.space.id, () => detail)
 
         if (focusCardId) {
           const nextOpen = detail.desk.openCardIds.includes(focusCardId)
@@ -288,10 +324,7 @@ export function useSpaceActions({
             minimizedCardIds: nextMin,
             focusedCardId: focusCardId,
           }
-          dispatch({
-            type: "UPDATE_SPACE_DETAIL",
-            updater: (prev) => (prev ? { ...prev, desk: nextDesk } : prev),
-          })
+          updateTargetSpaceDetail(spaceId, (prev) => ({ ...prev, desk: nextDesk }))
           void updateDeskState(spaceId, nextDesk, reqOpts()).catch(() => {})
         }
       } catch (error) {
@@ -300,114 +333,158 @@ export function useSpaceActions({
         setField("shapingLabel", "")
       }
     },
-    [dispatch, patch, reqOpts, setField],
+    [onCanvasSpaceUpdated, patch, reqOpts, setField, updateTargetSpaceDetail],
   )
 
-  const persistDesk = useCallback(
-    async (nextDesk: DeskState) => {
-      if (!spaceDetail) return
-      const previousDesk = spaceDetail.desk
-      dispatch({
-        type: "UPDATE_SPACE_DETAIL",
-        updater: (prev) => (prev ? { ...prev, desk: nextDesk } : prev),
-      })
+  const mutateAndPersistDesk = useCallback(
+    async (
+      targetSpaceId: string | undefined,
+      computeNextDesk: (target: SpaceDetailResponse) => DeskState,
+    ) => {
+      const resolvedId = targetSpaceId || spaceDetail?.space.id
+      if (!resolvedId) return
+
+      const knownTarget = resolveTargetSpace(targetSpaceId)
+      let previousDesk: DeskState | null = knownTarget?.desk ?? null
+      let nextDesk: DeskState | null = knownTarget ? computeNextDesk(knownTarget) : null
+
+      if (knownTarget && nextDesk) {
+        updateTargetSpaceDetail(resolvedId, (prev) => ({ ...prev, desk: nextDesk as DeskState }))
+      } else if (onCanvasSpaceUpdated) {
+        onCanvasSpaceUpdated(resolvedId, (prev) => {
+          previousDesk = prev.desk
+          nextDesk = computeNextDesk(prev)
+          return { ...prev, desk: nextDesk }
+        })
+      }
+
+      if (!nextDesk) return
+
       try {
-        await updateDeskState(spaceDetail.space.id, nextDesk, reqOpts())
-        if (viewTogetherRef.current) {
+        await updateDeskState(resolvedId, nextDesk, reqOpts())
+        if (viewTogetherRef.current && resolvedId === spaceDetail?.space.id) {
           broadcastViewport({
             focusedCardId: nextDesk.focusedCardId,
             activeViewMap: nextDesk.activeViewMap,
           })
         }
       } catch (error) {
-        dispatch({
-          type: "UPDATE_SPACE_DETAIL",
-          updater: (prev) => (prev ? { ...prev, desk: previousDesk } : prev),
-        })
+        if (previousDesk) {
+          const rollbackDesk = previousDesk
+          updateTargetSpaceDetail(resolvedId, (prev) => ({ ...prev, desk: rollbackDesk }))
+        }
         setField("bannerError", error instanceof Error ? error.message : "Could not update desk layout.")
       }
     },
-    [broadcastViewport, dispatch, reqOpts, setField, spaceDetail, viewTogetherRef],
+    [
+      broadcastViewport,
+      onCanvasSpaceUpdated,
+      reqOpts,
+      resolveTargetSpace,
+      setField,
+      spaceDetail?.space.id,
+      updateTargetSpaceDetail,
+      viewTogetherRef,
+    ],
+  )
+
+  const persistDesk = useCallback(
+    async (nextDesk: DeskState, targetSpaceId?: string) => {
+      await mutateAndPersistDesk(targetSpaceId, () => nextDesk)
+    },
+    [mutateAndPersistDesk],
   )
 
   const handleToggleCardOpen = useCallback(
-    (cardId: string) => {
-      if (!spaceDetail) return
-      const currentOpen = spaceDetail.desk.openCardIds
-      const isOpen = currentOpen.includes(cardId)
-      const nextOpen = isOpen
-        ? currentOpen.filter((id) => id !== cardId)
-        : [...currentOpen, cardId].slice(-3)
-      const nextFocused =
-        spaceDetail.desk.focusedCardId === cardId && isOpen ? null : spaceDetail.desk.focusedCardId
-      void persistDesk({ ...spaceDetail.desk, openCardIds: nextOpen, focusedCardId: nextFocused })
+    (cardId: string, targetSpaceId?: string) => {
+      void mutateAndPersistDesk(targetSpaceId, (target) => {
+        const currentOpen = target.desk.openCardIds
+        const isOpen = currentOpen.includes(cardId)
+        const nextOpen = isOpen
+          ? currentOpen.filter((id) => id !== cardId)
+          : [...currentOpen, cardId].slice(-3)
+        const nextFocused =
+          target.desk.focusedCardId === cardId && isOpen ? null : target.desk.focusedCardId
+        return { ...target.desk, openCardIds: nextOpen, focusedCardId: nextFocused }
+      })
     },
-    [persistDesk, spaceDetail],
+    [mutateAndPersistDesk],
   )
 
   const handleMinimizeCard = useCallback(
-    (cardId: string) => {
-      if (!spaceDetail) return
-      const nextOpen = spaceDetail.desk.openCardIds.filter((id) => id !== cardId)
-      const nextMin = Array.from(new Set([...(spaceDetail.desk.minimizedCardIds ?? []), cardId]))
-      const nextFocused =
-        spaceDetail.desk.focusedCardId === cardId ? null : spaceDetail.desk.focusedCardId
-      void persistDesk({
-        ...spaceDetail.desk,
-        openCardIds: nextOpen,
-        minimizedCardIds: nextMin,
-        focusedCardId: nextFocused,
+    (cardId: string, targetSpaceId?: string) => {
+      void mutateAndPersistDesk(targetSpaceId, (target) => {
+        const nextOpen = target.desk.openCardIds.filter((id) => id !== cardId)
+        const nextMin = Array.from(new Set([...(target.desk.minimizedCardIds ?? []), cardId]))
+        const nextFocused =
+          target.desk.focusedCardId === cardId ? null : target.desk.focusedCardId
+        return {
+          ...target.desk,
+          openCardIds: nextOpen,
+          minimizedCardIds: nextMin,
+          focusedCardId: nextFocused,
+        }
       })
     },
-    [persistDesk, spaceDetail],
+    [mutateAndPersistDesk],
   )
 
   const handleExpandTile = useCallback(
-    (cardId: string) => {
-      if (!spaceDetail) return
-      const nextOpen = Array.from(new Set([...spaceDetail.desk.openCardIds, cardId]))
-      const nextMin = (spaceDetail.desk.minimizedCardIds ?? []).filter((id) => id !== cardId)
-      void persistDesk({
-        ...spaceDetail.desk,
-        openCardIds: nextOpen,
-        minimizedCardIds: nextMin,
-        focusedCardId: cardId,
+    (cardId: string, targetSpaceId?: string) => {
+      void mutateAndPersistDesk(targetSpaceId, (target) => {
+        const nextOpen = Array.from(new Set([...target.desk.openCardIds, cardId]))
+        const nextMin = (target.desk.minimizedCardIds ?? []).filter((id) => id !== cardId)
+        return {
+          ...target.desk,
+          openCardIds: nextOpen,
+          minimizedCardIds: nextMin,
+          focusedCardId: cardId,
+        }
       })
     },
-    [persistDesk, spaceDetail],
+    [mutateAndPersistDesk],
   )
 
   const handleSelectCardView = useCallback(
-    (cardId: string, viewId: string, record?: SpaceRecord) => {
-      if (!spaceDetail) return
-      const card = visibleCards.find((c) => c.id === cardId)
-      const currentViewId = spaceDetail.desk.activeViewMap[cardId] ?? card?.defaultViewId ?? ""
+    (cardId: string, viewId: string, record?: SpaceRecord, targetSpaceId?: string) => {
+      const resolvedId = targetSpaceId || spaceDetail?.space.id
+      if (!resolvedId) return
+      const target = resolveTargetSpace(targetSpaceId)
+      const targetCards =
+        target && target.space.id !== spaceDetail?.space.id
+          ? (target.hasDraft && target.draftDocument
+              ? target.draftDocument.cards
+              : target.document.cards)
+          : visibleCards
+      const card = targetCards.find((c) => c.id === cardId)
       if (record) {
+        const currentViewId = target?.desk.activeViewMap[cardId] ?? card?.defaultViewId ?? ""
         dispatch({ type: "UPDATE_SELECTED_RECORDS", updater: (prev) => ({ ...prev, [cardId]: record }) })
         dispatch({ type: "UPDATE_PREVIOUS_VIEWS", updater: (prev) => ({ ...prev, [cardId]: currentViewId }) })
       }
-      const nextOpen = spaceDetail.desk.openCardIds.includes(cardId)
-        ? spaceDetail.desk.openCardIds
-        : [...spaceDetail.desk.openCardIds, cardId].slice(-3)
-      void persistDesk({
-        ...spaceDetail.desk,
-        openCardIds: nextOpen,
-        activeViewMap: { ...spaceDetail.desk.activeViewMap, [cardId]: viewId },
+      void mutateAndPersistDesk(targetSpaceId, (currentTarget) => {
+        const nextOpen = currentTarget.desk.openCardIds.includes(cardId)
+          ? currentTarget.desk.openCardIds
+          : [...currentTarget.desk.openCardIds, cardId].slice(-3)
+        return {
+          ...currentTarget.desk,
+          openCardIds: nextOpen,
+          activeViewMap: { ...currentTarget.desk.activeViewMap, [cardId]: viewId },
+        }
       })
     },
-    [dispatch, persistDesk, spaceDetail, visibleCards],
+    [dispatch, mutateAndPersistDesk, resolveTargetSpace, spaceDetail?.space.id, visibleCards],
   )
 
   const handleBackFromDetail = useCallback(
-    (card: CardSpec) => {
-      if (!spaceDetail) return
+    (card: CardSpec, targetSpaceId?: string) => {
       const backViewId = state.previousViewByCard[card.id] || card.defaultViewId
-      void persistDesk({
-        ...spaceDetail.desk,
-        activeViewMap: { ...spaceDetail.desk.activeViewMap, [card.id]: backViewId },
-      })
+      void mutateAndPersistDesk(targetSpaceId, (target) => ({
+        ...target.desk,
+        activeViewMap: { ...target.desk.activeViewMap, [card.id]: backViewId },
+      }))
     },
-    [persistDesk, spaceDetail, state.previousViewByCard],
+    [mutateAndPersistDesk, state.previousViewByCard],
   )
 
   const handleCreateSpace = useCallback(
@@ -441,15 +518,18 @@ export function useSpaceActions({
   const handlePublishDraft = useCallback(async () => {
     if (!spaceDetail || state.publishBusy) return
     patch({ publishBusy: true, bannerError: "" })
-    try {
-      const updated = await publishSpace(spaceDetail.space.id, "Updated from Nebula", reqOpts())
-      patch({ spaceDetail: updated, bannerNotice: "Your team now sees the updated Space." })
-    } catch (error) {
-      setField("bannerError", error instanceof Error ? error.message : "Could not publish updates.")
-    } finally {
-      setField("publishBusy", false)
-    }
-  }, [patch, reqOpts, setField, spaceDetail, state.publishBusy])
+      try {
+        const updated = await publishSpace(spaceDetail.space.id, "Updated from Nebula", reqOpts())
+        patch({ spaceDetail: updated, bannerNotice: "Your team now sees the updated Space." })
+        onCanvasSpaceUpdated?.(updated.space.id, () => updated)
+      } catch (error) {
+        setField("bannerError", error instanceof Error ? error.message : "Could not publish updates.")
+      } finally {
+        setField("publishBusy", false)
+      }
+    },
+    [onCanvasSpaceUpdated, patch, reqOpts, setField, spaceDetail, state.publishBusy],
+  )
 
   const handleDiscardDraft = useCallback(async () => {
     if (!spaceDetail || state.publishBusy) return
@@ -457,12 +537,13 @@ export function useSpaceActions({
     try {
       const updated = await discardDraft(spaceDetail.space.id, reqOpts())
       patch({ spaceDetail: updated, bannerNotice: "Draft changes were undone." })
+      onCanvasSpaceUpdated?.(updated.space.id, () => updated)
     } catch (error) {
       setField("bannerError", error instanceof Error ? error.message : "Could not undo draft changes.")
     } finally {
       setField("publishBusy", false)
     }
-  }, [patch, reqOpts, setField, spaceDetail, state.publishBusy])
+  }, [onCanvasSpaceUpdated, patch, reqOpts, setField, spaceDetail, state.publishBusy])
 
   const handleRollback = useCallback(
     async (revisionId: string) => {
@@ -471,13 +552,14 @@ export function useSpaceActions({
       try {
         const updated = await rollbackSpace(spaceDetail.space.id, revisionId, reqOpts())
         patch({ spaceDetail: updated, spaceMenuOpen: false, bannerNotice: "Restored earlier version." })
+        onCanvasSpaceUpdated?.(updated.space.id, () => updated)
       } catch (error) {
         setField("bannerError", error instanceof Error ? error.message : "Could not restore that version.")
       } finally {
         setField("rollbackBusyId", null)
       }
     },
-    [patch, reqOpts, setField, spaceDetail, state.rollbackBusyId],
+    [onCanvasSpaceUpdated, patch, reqOpts, setField, spaceDetail, state.rollbackBusyId],
   )
 
   const handleSelectTheme = useCallback(
@@ -510,6 +592,7 @@ export function useSpaceActions({
         await saveDraft(spaceDetail.space.id, nextDoc, reqOpts())
         const published = await publishSpace(spaceDetail.space.id, `Theme: ${nextTheme}`, reqOpts())
         patch({ spaceDetail: published, bannerNotice: `Switched theme to ${nextTheme}.` })
+        onCanvasSpaceUpdated?.(published.space.id, () => published)
       } catch (error) {
         patch({
           spaceDetail: prevDetail,
@@ -519,7 +602,7 @@ export function useSpaceActions({
         setField("themeBusy", false)
       }
     },
-    [activeDocument, currentRole, dispatch, patch, reqOpts, setField, shareToken, spaceDetail, state.themeBusy],
+    [activeDocument, currentRole, dispatch, onCanvasSpaceUpdated, patch, reqOpts, setField, shareToken, spaceDetail, state.themeBusy],
   )
 
   const handleCreateManualCardSubmit = useCallback(
@@ -540,13 +623,14 @@ export function useSpaceActions({
           newCardTitle: "",
           bannerNotice: `Created "${title}" Card.`,
         })
+        onCanvasSpaceUpdated?.(updated.space.id, () => updated)
       } catch (err) {
         setField("bannerError", err instanceof Error ? err.message : "Could not create Card.")
       } finally {
         setField("addCardBusy", false)
       }
     },
-    [patch, reqOpts, setField, spaceDetail, state.addCardBusy, state.newCardKind, state.newCardTitle],
+    [onCanvasSpaceUpdated, patch, reqOpts, setField, spaceDetail, state.addCardBusy, state.newCardKind, state.newCardTitle],
   )
 
   const handleDirectAddSubmit = useCallback(
@@ -616,6 +700,7 @@ export function useSpaceActions({
         await saveDraft(spaceDetail.space.id, nextDoc, reqOpts())
         const published = await publishSpace(spaceDetail.space.id, `Renamed Space to ${trimmed}`, reqOpts())
         patch({ spaceDetail: published, bannerNotice: `Renamed Space to "${trimmed}".` })
+        onCanvasSpaceUpdated?.(published.space.id, () => published)
       } catch (error) {
         patch({
           spaceDetail: prevDetail,
@@ -624,7 +709,7 @@ export function useSpaceActions({
         })
       }
     },
-    [activeDocument, currentRole, dispatch, patch, reqOpts, setField, shareToken, spaceDetail, state.spaces],
+    [activeDocument, currentRole, dispatch, onCanvasSpaceUpdated, patch, reqOpts, setField, shareToken, spaceDetail, state.spaces],
   )
 
   const handleArchiveSpace = useCallback(async () => {
@@ -683,6 +768,7 @@ export function useSpaceActions({
         await saveDraft(spaceDetail.space.id, nextDoc, reqOpts())
         const published = await publishSpace(spaceDetail.space.id, `Renamed Card to ${trimmed}`, reqOpts())
         patch({ spaceDetail: published, bannerNotice: `Renamed Card to "${trimmed}".` })
+        onCanvasSpaceUpdated?.(published.space.id, () => published)
       } catch (error) {
         patch({
           spaceDetail: prevDetail,
@@ -690,7 +776,7 @@ export function useSpaceActions({
         })
       }
     },
-    [activeDocument, currentRole, dispatch, patch, reqOpts, shareToken, spaceDetail],
+    [activeDocument, currentRole, dispatch, onCanvasSpaceUpdated, patch, reqOpts, shareToken, spaceDetail],
   )
 
   const handleDeleteCard = useCallback(
@@ -719,6 +805,7 @@ export function useSpaceActions({
         await saveDraft(spaceDetail.space.id, nextDoc, reqOpts())
         const published = await publishSpace(spaceDetail.space.id, `Deleted Card ${targetCard.title}`, reqOpts())
         patch({ spaceDetail: published, bannerNotice: `Deleted "${targetCard.title}".` })
+        onCanvasSpaceUpdated?.(published.space.id, () => published)
       } catch (error) {
         patch({
           spaceDetail: prevDetail,
@@ -726,7 +813,7 @@ export function useSpaceActions({
         })
       }
     },
-    [activeDocument, currentRole, dispatch, patch, reqOpts, shareToken, spaceDetail],
+    [activeDocument, currentRole, dispatch, onCanvasSpaceUpdated, patch, reqOpts, shareToken, spaceDetail],
   )
 
   const handleImportCsv = useCallback(

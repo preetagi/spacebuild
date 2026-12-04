@@ -3,21 +3,25 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type TouchEvent,
 } from "react"
-import type { SpaceRole } from "@space-mango/spec"
+import type { SpaceCardDefinition as CardSpec, SpaceRole } from "@space-mango/spec"
 import type { RequestOptions } from "./api"
 import type { DeskLayoutMode } from "./desk/CardDock"
 import { ChatPanel } from "./desk/ChatPanel"
 import { DeskCanvas } from "./desk/DeskCanvas"
 import { DeskModals } from "./desk/DeskModals"
+import type { CanvasSpaceCluster } from "./desk/InfiniteCanvas"
 import { NebulaAssistantDrawer, type NebulaAssistantDrawerTab } from "./desk/NebulaAssistantDrawer"
 import { ShareSheet } from "./desk/ShareSheet"
 import { ShortcutHelpModal } from "./desk/ShortcutHelpModal"
 import { SpaceMenu } from "./desk/SpaceMenu"
-import { canShapeRole } from "./desk/desk-helpers"
+import { SpaceRail } from "./desk/SpaceRail"
+import { canShapeRole, cardAccessForRole } from "./desk/desk-helpers"
+import { useCanvasSpaces } from "./desk/useCanvasSpaces"
 import { useChatRuntime } from "./desk/useChatRuntime"
 import { useDeskDerived } from "./desk/useDeskDerived"
 import { useDeskEffects } from "./desk/useDeskEffects"
@@ -28,8 +32,66 @@ import { useNebulaV5Runtime } from "./desk/useNebulaV5Runtime"
 import { useRecordActions } from "./desk/useRecordActions"
 import { useShareActions } from "./desk/useShareActions"
 import { useSpaceActions } from "./desk/useSpaceActions"
+import type { PollData } from "./desk/ui-types"
 import { useSpaceEventStream } from "./useSpaceEventStream"
 import "./v3-desk.css"
+
+const MOBILE_VIEWPORT_MEDIA_QUERY = "(max-width: 767px)"
+
+function areStringArraysEqual(a: string[] | undefined, b: string[] | undefined): boolean {
+  const left = a ?? []
+  const right = b ?? []
+  if (left.length !== right.length) return false
+  for (let i = 0; i < left.length; i += 1) {
+    if (left[i] !== right[i]) return false
+  }
+  return true
+}
+
+function arePollsEqual(a: PollData | null | undefined, b: PollData): boolean {
+  if (!a) return false
+  if (a === b) return true
+  if (
+    a.id !== b.id ||
+    a.spaceId !== b.spaceId ||
+    (a.cardId ?? null) !== (b.cardId ?? null) ||
+    (a.threadId ?? null) !== (b.threadId ?? null) ||
+    a.question !== b.question ||
+    Boolean(a.allowMultiple) !== Boolean(b.allowMultiple) ||
+    Boolean(a.anonymous) !== Boolean(b.anonymous) ||
+    a.status !== b.status ||
+    a.createdBy !== b.createdBy ||
+    a.createdAt !== b.createdAt ||
+    (a.closedAt ?? null) !== (b.closedAt ?? null) ||
+    (a.totalVotes ?? 0) !== (b.totalVotes ?? 0) ||
+    a.canClose !== b.canClose ||
+    !areStringArraysEqual(a.viewerVotedOptionIds, b.viewerVotedOptionIds) ||
+    a.options.length !== b.options.length
+  ) {
+    return false
+  }
+  for (let i = 0; i < a.options.length; i += 1) {
+    const ao = a.options[i]
+    const bo = b.options[i]
+    if (
+      ao.id !== bo.id ||
+      ao.label !== bo.label ||
+      ao.count !== bo.count ||
+      ao.percentage !== bo.percentage ||
+      !areStringArraysEqual(ao.voters, bo.voters)
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+function readIsMobileViewport(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false
+  }
+  return window.matchMedia(MOBILE_VIEWPORT_MEDIA_QUERY).matches
+}
 
 const LazyCommandPalette = lazy(() =>
   import("./desk/CommandPalette").then((m) => ({ default: m.CommandPalette })),
@@ -59,27 +121,112 @@ export function SpaceDesk({
   const [layoutMode, setLayoutMode] = useState<DeskLayoutMode>(() => {
     try { return window.localStorage.getItem("spacemango:desk-layout-mode") === "canvas" ? "canvas" : "sidebar" } catch { return "sidebar" }
   })
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(readIsMobileViewport)
   const [nebulaControlsOpen, setNebulaControlsOpen] = useState(false)
   const [nebulaControlsTab, setNebulaControlsTab] = useState<NebulaAssistantDrawerTab>("routines")
-  const handleChangeLayoutMode = useCallback((mode: DeskLayoutMode) => {
-    setLayoutMode(mode)
-    try { window.localStorage.setItem("spacemango:desk-layout-mode", mode) } catch { /* ignore */ }
-  }, [])
 
   const loadAbortRef = useRef<AbortController | null>(null)
   const viewTogetherRef = useRef(state.viewTogether)
+  const pollsByIdRef = useRef(state.pollsById)
   const recordsUpdatedListenersRef = useRef<Set<(payload: { entityId: string }) => void>>(new Set())
   const touchStartXRef = useRef<number | null>(null)
   const chatScrollRef = useRef<HTMLDivElement>(null)
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
   const broadcastRef = useRef<(reason: string) => void>(() => {})
   const jobsDispatchedRef = useRef<(jobs: typeof state.activeJobs, delayMs: number) => void>(() => {})
+  const layoutModeRef = useRef<DeskLayoutMode>(layoutMode)
+  const selectSpaceRef = useRef<(spaceId: string, focusCardId?: string | null) => Promise<void>>(async () => {})
+  const addOrFocusSpaceRef = useRef<
+    ((spaceId: string, detailOverride?: NonNullable<typeof spaceDetail>) => Promise<unknown>) | null
+  >(null)
+  const changeLayoutModeRef = useRef<(mode: DeskLayoutMode) => void>(() => {})
+  const prevSyncedSpaceIdRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return
+    const mql = window.matchMedia(MOBILE_VIEWPORT_MEDIA_QUERY)
+    const sync = () => setIsMobileViewport(mql.matches)
+    sync()
+    if (typeof mql.addEventListener === "function") {
+      mql.addEventListener("change", sync)
+      return () => mql.removeEventListener("change", sync)
+    }
+    mql.addListener(sync)
+    return () => mql.removeListener(sync)
+  }, [])
+
+  useEffect(() => {
+    layoutModeRef.current = layoutMode
+  }, [layoutMode])
+
+  const handleChangeLayoutMode = useCallback(
+    (mode: DeskLayoutMode) => {
+      layoutModeRef.current = mode
+      setLayoutMode(mode)
+      try { window.localStorage.setItem("spacemango:desk-layout-mode", mode) } catch { /* ignore */ }
+      if (mode === "canvas" && !shareToken && spaceDetail?.space.id) {
+        void addOrFocusSpaceRef.current?.(spaceDetail.space.id, spaceDetail)
+      }
+    },
+    [shareToken, spaceDetail],
+  )
+
+  useEffect(() => {
+    changeLayoutModeRef.current = handleChangeLayoutMode
+  }, [handleChangeLayoutMode])
 
   useEffect(() => {
     viewTogetherRef.current = state.viewTogether
   }, [state.viewTogether])
 
+  useEffect(() => {
+    pollsByIdRef.current = state.pollsById
+  }, [state.pollsById])
+
+  const handlePollUpdated = useCallback(
+    (poll: PollData | null | undefined) => {
+      if (!poll || !poll.id) return
+      const existing = pollsByIdRef.current[poll.id]
+      if (arePollsEqual(existing, poll)) return
+      dispatch({ type: "MERGE_POLLS", polls: [poll] })
+    },
+    [dispatch],
+  )
+
   const reqOpts = useCallback((signal?: AbortSignal): RequestOptions => ({ actorId, signal }), [actorId])
+
+  const isDesktopSidebar3Pane =
+    layoutMode === "sidebar" && !shareToken && Boolean(spaceDetail) && !isMobileViewport
+
+  const canvasSpaces = useCanvasSpaces({
+    actorId,
+    activeSpaceId,
+    activeSpaceDetail: spaceDetail,
+    spaces,
+    shareToken,
+    reqOpts,
+    onSelectActiveSpace: (sid) => selectSpaceRef.current(sid),
+    onChangeLayoutMode: (mode) => changeLayoutModeRef.current(mode),
+    onBannerError: (msg) => setField("bannerError", msg),
+  })
+
+  const { syncSpaceDetailToCanvas, addOrFocusSpaceOnCanvas } = canvasSpaces
+
+  useEffect(() => {
+    addOrFocusSpaceRef.current = addOrFocusSpaceOnCanvas
+  }, [addOrFocusSpaceOnCanvas])
+
+  useEffect(() => {
+    if (!spaceDetail) return
+    const nextId = spaceDetail.space.id
+    const isNewSpaceSwitch = nextId !== prevSyncedSpaceIdRef.current
+    prevSyncedSpaceIdRef.current = nextId
+    if (isNewSpaceSwitch && layoutModeRef.current === "canvas" && !shareToken) {
+      void addOrFocusSpaceOnCanvas(nextId, spaceDetail)
+      return
+    }
+    syncSpaceDetailToCanvas(spaceDetail)
+  }, [spaceDetail, shareToken, addOrFocusSpaceOnCanvas, syncSpaceDetailToCanvas])
 
   const emitRecordsUpdated = useCallback((entityId: string) => {
     for (const listener of recordsUpdatedListenersRef.current) {
@@ -113,7 +260,18 @@ export function SpaceDesk({
     desktopGridClass,
     resolvedThemeKey,
     transferEligibleSpaces,
-  } = useDeskDerived(spaceDetail, spaces, state.cardTransferModal, state.mobileCardIndex, state.pendingApprovalsCount)
+  } = useDeskDerived(
+    spaceDetail,
+    spaces,
+    state.cardTransferModal,
+    state.mobileCardIndex,
+    state.pendingApprovalsCount,
+    {
+      isSidebar3Pane: isDesktopSidebar3Pane,
+      layoutMode,
+      chatExpanded: state.chatExpanded,
+    },
+  )
 
   const spaceActions = useSpaceActions({
     state,
@@ -128,6 +286,8 @@ export function SpaceDesk({
     viewTogetherRef,
     broadcastViewport: (vp) => broadcastViewport(vp),
     onCreateRecord: (entityId, values) => recordActions.handleCreateRecord(entityId, values),
+    canvasSpacesById: canvasSpaces.canvasSpacesById,
+    onCanvasSpaceUpdated: canvasSpaces.patchCanvasSpace,
   })
 
   const recordActions = useRecordActions({
@@ -140,7 +300,42 @@ export function SpaceDesk({
     refreshInbox: spaceActions.refreshInbox,
     emitRecordsUpdated,
     broadcastDataChange: (reason) => broadcastRef.current(reason),
+    canvasSpacesById: canvasSpaces.canvasSpacesById,
+    onCanvasSpaceUpdated: canvasSpaces.patchCanvasSpace,
   })
+
+  const handleSelectSpace = useCallback(
+    async (spaceId: string, focusCardId?: string | null) => {
+      if (layoutModeRef.current === "canvas" && !shareToken) {
+        patch({ spaceMenuOpen: false, activeSpaceId: spaceId })
+        const detail = await addOrFocusSpaceOnCanvas(spaceId)
+        if (detail) {
+          patch({ spaceDetail: detail, mobileCardIndex: 0, bannerError: "" })
+          if (focusCardId) {
+            spaceActions.handleExpandTile(focusCardId, spaceId)
+          }
+        }
+        return
+      }
+      await spaceActions.selectSpace(spaceId, focusCardId)
+    },
+    [addOrFocusSpaceOnCanvas, patch, shareToken, spaceActions],
+  )
+
+  const handleFocusCanvasSpace = useCallback(
+    async (spaceId: string) => {
+      setField("activeSpaceId", spaceId)
+      const detail = await addOrFocusSpaceOnCanvas(spaceId)
+      if (detail) {
+        patch({ spaceDetail: detail, mobileCardIndex: 0, bannerError: "" })
+      }
+    },
+    [addOrFocusSpaceOnCanvas, patch, setField],
+  )
+
+  useEffect(() => {
+    selectSpaceRef.current = handleSelectSpace
+  }, [handleSelectSpace])
 
   const shareActions = useShareActions({
     state,
@@ -148,7 +343,7 @@ export function SpaceDesk({
     setField,
     patch,
     reqOpts,
-    selectSpace: spaceActions.selectSpace,
+    selectSpace: (sid, cid) => selectSpaceRef.current(sid, cid),
     handleExpandTile: spaceActions.handleExpandTile,
     refreshInbox: spaceActions.refreshInbox,
     broadcastDataChange: (reason) => broadcastRef.current(reason),
@@ -185,7 +380,7 @@ export function SpaceDesk({
         const message =
           typeof payload.message === "string" && payload.message
             ? payload.message
-            : "Upgrade your workspace plan to use this feature."
+            : "Upgrade your workspace plan to use this feature"
         setField("bannerNotice", message)
         return
       }
@@ -203,7 +398,7 @@ export function SpaceDesk({
       const message =
         typeof payload.message === "string" && payload.message
           ? payload.message
-          : "Your access to this Space has changed."
+          : "Your access to this Space has changed"
       setField("bannerError", message)
     },
   })
@@ -226,6 +421,15 @@ export function SpaceDesk({
         type: "UPDATE_SPACE_DETAIL",
         updater: (prev) => (prev ? { ...prev, hasDraft: true, draftDocument: draftDoc } : prev),
       }),
+    layoutMode,
+    canvasContext: canvasSpaces.buildCanvasContext(layoutMode),
+    onCanvasCommands: (commands) => {
+      void canvasSpaces.executeCanvasCommands(commands, {
+        onChangeLayoutMode: handleChangeLayoutMode,
+        onSelectActiveSpace: (sid) => handleSelectSpace(sid),
+        onFocusCard: (sid, cid) => spaceActions.handleExpandTile(cid, sid),
+      })
+    },
     onBroadcastDataChange: broadcastDataChange,
     onBannerError: (msg) => setField("bannerError", msg),
     onFocusInput: () => chatInputRef.current?.focus(),
@@ -253,8 +457,12 @@ export function SpaceDesk({
     [nebulaV5],
   )
 
+  const hasPendingJobs = state.activeJobs.some(
+    (job) => job.status !== "completed" && job.status !== "failed" && job.status !== "cancelled",
+  )
+
   const { handleJobsDispatched } = useJobPolling({
-    enabled: !sseStream.connected && !shareToken,
+    enabled: !shareToken && (!sseStream.connected || hasPendingJobs),
     shareToken,
     activeSpaceId,
     reqOpts,
@@ -281,6 +489,8 @@ export function SpaceDesk({
     patch,
     actorId,
     initialSpaceId,
+    layoutMode,
+    isMobileViewport,
     showNebula,
     currentRole,
     visibleCards,
@@ -303,6 +513,43 @@ export function SpaceDesk({
     persistDesk: spaceActions.persistDesk,
   })
 
+  const canvasClusters: CanvasSpaceCluster[] = useMemo(() => {
+    const primaryId = spaceDetail?.space.id ?? activeSpaceId
+    const clusters: CanvasSpaceCluster[] = []
+    for (const sid of canvasSpaces.canvasSpaceOrder) {
+      const detail =
+        canvasSpaces.canvasSpacesById[sid] ??
+        (spaceDetail?.space.id === sid ? spaceDetail : undefined)
+      if (!detail) continue
+      const role = detail.space.role ?? "owner"
+      const canDraft = role === "owner" || role === "editor"
+      const doc = canDraft && detail.hasDraft && detail.draftDocument ? detail.draftDocument : detail.document
+      const clusterVisible = doc.cards.filter((c) => cardAccessForRole(c, role) !== "none")
+      const minSet = new Set(detail.desk.minimizedCardIds ?? [])
+      const matched = detail.desk.openCardIds
+        .filter((id) => !minSet.has(id))
+        .map((id) => clusterVisible.find((c) => c.id === id))
+        .filter((c): c is CardSpec => Boolean(c))
+      const clusterCards =
+        matched.length > 0
+          ? matched
+          : clusterVisible.filter((c) => !minSet.has(c.id)).slice(0, 2)
+      clusters.push({
+        detail,
+        origin: canvasSpaces.canvasSpaceOrigins[sid] ?? { x: 0, y: 0 },
+        cards: clusterCards,
+        isActive: sid === primaryId,
+      })
+    }
+    return clusters
+  }, [
+    activeSpaceId,
+    canvasSpaces.canvasSpaceOrder,
+    canvasSpaces.canvasSpaceOrigins,
+    canvasSpaces.canvasSpacesById,
+    spaceDetail,
+  ])
+
   function handleTouchStart(event: TouchEvent<HTMLDivElement>) {
     touchStartXRef.current = event.touches[0]?.clientX ?? null
   }
@@ -317,12 +564,21 @@ export function SpaceDesk({
     })
   }
 
+  const rootClassName = [
+    "v3-desk",
+    state.chatExpanded && showNebula ? "v3-desk--chat-open" : "",
+    isDesktopSidebar3Pane ? "v3-desk--sidebar-3pane" : "",
+  ]
+    .filter(Boolean)
+    .join(" ")
+
   return (
-    <div className={`v3-desk ${state.chatExpanded && showNebula ? "v3-desk--chat-open" : ""}`} data-role={currentRole} data-space-theme={resolvedThemeKey}>
+    <div className={rootClassName} data-role={currentRole} data-space-theme={resolvedThemeKey}>
       <SpaceMenu
         spaceMenuOpen={state.spaceMenuOpen} spaceDetail={spaceDetail} spaces={spaces} visibleCards={visibleCards}
         currentRole={currentRole} showNebula={showNebula} isShareView={Boolean(shareToken)} resolvedThemeKey={resolvedThemeKey}
         layoutMode={layoutMode} onChangeLayoutMode={handleChangeLayoutMode}
+        hideTrigger={isDesktopSidebar3Pane}
         newSpaceOpen={state.newSpaceOpen} newSpacePrompt={state.newSpacePrompt} newSpaceBusy={state.newSpaceBusy}
         rollbackBusyId={state.rollbackBusyId} themeBusy={state.themeBusy} memoryPrinciples={state.memoryPrinciples}
         memoryForgetBusyId={state.memoryForgetBusyId} connectors={state.connectors} actorId={actorId} availableActors={availableActors}
@@ -330,7 +586,7 @@ export function SpaceDesk({
         onCloseMenu={() => setField("spaceMenuOpen", false)}
         onToggleNewSpace={() => setField("newSpaceOpen", !state.newSpaceOpen)}
         onNewSpacePromptChange={(v) => setField("newSpacePrompt", v)}
-        onCreateSpace={spaceActions.handleCreateSpace} onSelectSpace={(id) => spaceActions.selectSpace(id)}
+        onCreateSpace={spaceActions.handleCreateSpace} onSelectSpace={(id) => handleSelectSpace(id)}
         onOpenAddCard={() => patch({ addCardModalOpen: true, spaceMenuOpen: false })}
         onToggleCardOpen={spaceActions.handleToggleCardOpen} onRollback={spaceActions.handleRollback}
         onSelectTheme={spaceActions.handleSelectTheme} onForgetPrinciple={shareActions.handleForgetPrinciple}
@@ -355,6 +611,43 @@ export function SpaceDesk({
         onCopyLink={shareActions.handleCopyLink} onRevokeShareLink={shareActions.handleRevokeShareLink}
         onMakeItYours={() => shareActions.handleMakeItYours()}
       />
+      {isDesktopSidebar3Pane && (
+        <SpaceRail
+          spaces={spaces}
+          activeSpaceId={spaceDetail?.space.id ?? (activeSpaceId || null)}
+          layoutMode={layoutMode}
+          spaceMenuOpen={state.spaceMenuOpen}
+          showNewSpace={showNebula}
+          onSelectSpace={handleSelectSpace}
+          onNewSpace={() => patch({ spaceMenuOpen: true, newSpaceOpen: true, shareMenuOpen: false })}
+          onChangeLayoutMode={handleChangeLayoutMode}
+          onOpenSpaceMenu={() => patch({ spaceMenuOpen: !state.spaceMenuOpen, shareMenuOpen: false })}
+        />
+      )}
+      {showNebula && (
+        <ChatPanel
+          runtime={chatRuntime} nebulaV5={nebulaV5} chatExpanded={state.chatExpanded} showChatHistory={state.showChatHistory}
+          spaceDetail={spaceDetail} activeContextCard={activeContextCard} currentRole={currentRole}
+          totalApprovalBadge={totalApprovalBadge} publishBusy={state.publishBusy} activeJobs={state.activeJobs}
+          pollsById={state.pollsById} chatScrollRef={chatScrollRef} chatInputRef={chatInputRef}
+          layoutMode={layoutMode}
+          isSidebarPane={isDesktopSidebar3Pane && state.chatExpanded}
+          onExpandChat={() => { setField("chatExpanded", true); window.setTimeout(() => chatInputRef.current?.focus(), 40) }}
+          onCollapseChat={() => setField("chatExpanded", false)}
+          onToggleHistory={() => setField("showChatHistory", !state.showChatHistory)}
+          onCloseHistory={() => setField("showChatHistory", false)}
+          onOpenNebulaControls={handleOpenNebulaControls}
+          onPublishDraft={spaceActions.handlePublishDraft} onDiscardDraft={spaceActions.handleDiscardDraft}
+          onOpenShareMenu={() => setField("shareMenuOpen", true)} onCancelJob={spaceActions.handleCancelJob}
+          onSelectSpace={(sid) => handleSelectSpace(sid)}
+          onOpenBuildSpace={async (sid, cid) => {
+            if (!sid) return
+            if (spaceDetail?.space.id === sid) { if (cid) spaceActions.handleExpandTile(cid, sid); return }
+            await handleSelectSpace(sid, cid)
+          }}
+          onVotePoll={recordActions.handleVotePoll} onClosePoll={recordActions.handleClosePoll}
+        />
+      )}
       <DeskCanvas
         layoutMode={layoutMode} onChangeLayoutMode={handleChangeLayoutMode}
         loading={state.loading} shapingLabel={state.shapingLabel} bannerError={state.bannerError} bannerNotice={state.bannerNotice}
@@ -375,7 +668,7 @@ export function SpaceDesk({
         onReorderHomePins={(ids) => void shareActions.handleReorderHomePins(ids)}
         onCancelLoad={() => { loadAbortRef.current?.abort(); patch({ loading: false, shapingLabel: "" }) }}
         onNewSpacePromptChange={(v) => setField("newSpacePrompt", v)} onCreateSpace={(p) => void spaceActions.handleCreateSpace(p)}
-        onSelectSpace={(id) => void spaceActions.selectSpace(id)}
+        onSelectSpace={(id) => void handleSelectSpace(id)}
         onToggleCardOpen={spaceActions.handleToggleCardOpen} onExpandTile={spaceActions.handleExpandTile}
         onSelectMobileCardIndex={(i) => setField("mobileCardIndex", i)} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}
         onSelectRecord={(cid, rec) => dispatch({ type: "UPDATE_SELECTED_RECORDS", updater: (prev) => ({ ...prev, [cid]: rec }) })}
@@ -389,34 +682,23 @@ export function SpaceDesk({
         onUpdateRecord={recordActions.handleUpdateRecord} onDeleteRecord={recordActions.handleDeleteRecord}
         onExportCsv={recordActions.handleExportCsv} onRunAiTask={recordActions.handleRunAiTask}
         onToggleReaction={recordActions.handleToggleReaction} onDocSaved={recordActions.handleDocSaved}
-        onCelebrateCompanion={() => setField("bannerNotice", "Celebrated with companion!")}
-        onPollUpdated={(poll) => dispatch({ type: "MERGE_POLLS", polls: [poll] })}
+        onCelebrateCompanion={() => setField("bannerNotice", "Celebrated with companion")}
+        onPollUpdated={handlePollUpdated}
         onVotePoll={recordActions.handleVotePoll} onClosePoll={recordActions.handleClosePoll}
         onRunQuery={recordActions.handleRunSpaceQuery} onWidgetAction={recordActions.handleWidgetAction}
-        subscribeRecordsUpdated={subscribeRecordsUpdated} onRecordCreatedNotice={() => setField("bannerNotice", "Entry saved.")}
+        subscribeRecordsUpdated={subscribeRecordsUpdated} onRecordCreatedNotice={() => setField("bannerNotice", "Entry saved")}
+        canvasClusters={canvasClusters}
+        canvasPan={canvasSpaces.pan}
+        canvasZoom={canvasSpaces.zoom}
+        canvasPanAnimating={canvasSpaces.panAnimating}
+        onCanvasPanChange={canvasSpaces.setPan}
+        onCanvasZoomChange={canvasSpaces.setZoom}
+        onCanvasPanAnimatingChange={canvasSpaces.setPanAnimating}
+        onFocusCanvasSpace={(sid) => void handleFocusCanvasSpace(sid)}
+        onRemoveCanvasSpace={(sid) => void canvasSpaces.removeSpaceFromCanvas(sid)}
+        onFitAllCanvas={canvasSpaces.fitAll}
+        canvasLayoutRevision={canvasSpaces.layoutRevision}
       />
-      {showNebula && (
-        <ChatPanel
-          runtime={chatRuntime} nebulaV5={nebulaV5} chatExpanded={state.chatExpanded} showChatHistory={state.showChatHistory}
-          spaceDetail={spaceDetail} activeContextCard={activeContextCard} currentRole={currentRole}
-          totalApprovalBadge={totalApprovalBadge} publishBusy={state.publishBusy} activeJobs={state.activeJobs}
-          pollsById={state.pollsById} chatScrollRef={chatScrollRef} chatInputRef={chatInputRef}
-          onExpandChat={() => { setField("chatExpanded", true); window.setTimeout(() => chatInputRef.current?.focus(), 40) }}
-          onCollapseChat={() => setField("chatExpanded", false)}
-          onToggleHistory={() => setField("showChatHistory", !state.showChatHistory)}
-          onCloseHistory={() => setField("showChatHistory", false)}
-          onOpenNebulaControls={handleOpenNebulaControls}
-          onPublishDraft={spaceActions.handlePublishDraft} onDiscardDraft={spaceActions.handleDiscardDraft}
-          onOpenShareMenu={() => setField("shareMenuOpen", true)} onCancelJob={spaceActions.handleCancelJob}
-          onSelectSpace={(sid) => spaceActions.selectSpace(sid)}
-          onOpenBuildSpace={async (sid, cid) => {
-            if (!sid) return
-            if (spaceDetail?.space.id === sid) { if (cid) spaceActions.handleExpandTile(cid); return }
-            await spaceActions.selectSpace(sid, cid)
-          }}
-          onVotePoll={recordActions.handleVotePoll} onClosePoll={recordActions.handleClosePoll}
-        />
-      )}
       <DeskModals
         spaceDetail={spaceDetail} activeDocument={activeDocument} cardTransferModal={state.cardTransferModal}
         transferEligibleSpaces={transferEligibleSpaces} transferTargetSpaceId={state.transferTargetSpaceId}
@@ -445,7 +727,7 @@ export function SpaceDesk({
             canCreatePoll={Boolean(spaceDetail && currentRole !== "viewer" && !shareToken)}
             showChat={showNebula} chatExpanded={state.chatExpanded}
             onClose={() => setField("commandPaletteOpen", false)}
-            onSelectSpace={(sid) => void spaceActions.selectSpace(sid)}
+            onSelectSpace={(sid) => void handleSelectSpace(sid)}
             onSelectCard={(cid) => spaceActions.handleExpandTile(cid)}
             onOpenHomePin={(pin) => void shareActions.handleOpenHomePin(pin)}
             onOpenAddCard={() => setField("addCardModalOpen", true)}

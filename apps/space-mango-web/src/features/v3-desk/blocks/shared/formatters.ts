@@ -8,7 +8,13 @@ import type {
 import type { FilterPredicate, SpaceRecord } from "../../desk/ui-types"
 import type { ViewFilterState } from "./types"
 
-export const CHART_PALETTE = ["#F4A236", "#0F1D3A", "#2A9D8F", "#E76F51", "#53627A"]
+export const CHART_PALETTE = [
+  "var(--sm-accent)",
+  "var(--sm-ink)",
+  "var(--sm-ink-muted)",
+  "var(--sm-border-strong)",
+  "var(--sm-accent-highlight)",
+]
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
   USD: "$",

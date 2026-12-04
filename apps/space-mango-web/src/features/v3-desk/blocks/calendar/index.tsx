@@ -109,7 +109,7 @@ export default function CalendarBlock({
   if (!entity) {
     return (
       <div className="v3-block-empty" role="status">
-        Calendar is waiting for a list with dates.
+        Calendar is waiting for a list with dates
       </div>
     )
   }
@@ -122,13 +122,15 @@ export default function CalendarBlock({
           <span className="v3-calendar-month-label">{monthLabel}</span>
         </div>
         <div className="v3-row-btn-group">
-          <div className="mr-1 inline-flex rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-xs">
+          <div className="mr-1 inline-flex rounded-lg border border-[var(--sm-border)] bg-[var(--sm-surface-subtle)] p-1 text-xs">
             {(["month", "week", "agenda"] as const).map((m) => (
               <button
                 key={m}
                 type="button"
-                className={`rounded-md px-2 py-0.5 capitalize ${
-                  calMode === m ? "bg-white font-semibold text-stone-900 shadow-xs" : "text-stone-600"
+                className={`rounded-md px-2 py-1 capitalize ${
+                  calMode === m
+                    ? "bg-[var(--sm-surface)] font-semibold text-[var(--sm-ink)]"
+                    : "text-[var(--sm-ink-muted)]"
                 }`}
                 onClick={() => setCalMode(m)}
               >
@@ -145,7 +147,7 @@ export default function CalendarBlock({
               setMonthCursor((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
             }}
           >
-            <ChevronLeft size={16} aria-hidden="true" />
+            <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -167,13 +169,16 @@ export default function CalendarBlock({
               setMonthCursor((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
             }}
           >
-            <ChevronRight size={16} aria-hidden="true" />
+            <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
       </div>
 
       {reminderNotice && (
-        <div role="status" className="mb-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800">
+        <div
+          role="status"
+          className="mb-2 rounded-lg border border-[var(--v3-success)] bg-[var(--v3-success-bg)] px-3 py-2 text-xs text-[var(--v3-success)]"
+        >
           {reminderNotice}
         </div>
       )}
@@ -201,7 +206,7 @@ export default function CalendarBlock({
               } ${isSelected ? "v3-calendar-cell--selected" : ""}`}
               onClick={() => setSelectedDay((prev) => (prev === cell.key ? "" : cell.key))}
             >
-              <span className="v3-calendar-day-num">{cell.dayNum}</span>
+              <span className="v3-calendar-day-num tabular-nums">{cell.dayNum}</span>
               <div className="v3-calendar-day-events">
                 {dayItems.slice(0, 2).map((item) => {
                   const label = titleFieldId
@@ -223,7 +228,7 @@ export default function CalendarBlock({
                   )
                 })}
                 {dayItems.length > 2 && (
-                  <span className="v3-calendar-more">+{dayItems.length - 2}</span>
+                  <span className="v3-calendar-more tabular-nums">+{dayItems.length - 2}</span>
                 )}
               </div>
             </div>
@@ -248,14 +253,14 @@ export default function CalendarBlock({
         )}
         {agendaDays.length === 0 ? (
           <div className="v3-table-empty" role="status">
-            <p>Nothing scheduled for this view yet.</p>
-            <span>Entries with dates will appear on the calendar automatically.</span>
+            <p>Nothing scheduled for this view yet</p>
+            <span>Entries with dates will appear on the calendar automatically</span>
           </div>
         ) : (
           agendaDays.map((group) => (
             <div key={group.dateKey} className="v3-calendar-agenda-group">
-              <div className="v3-calendar-agenda-date">
-                <CalendarIcon size={13} aria-hidden="true" />
+              <div className="v3-calendar-agenda-date tabular-nums">
+                <CalendarIcon size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>{formatDateDisplay(group.dateKey)}</span>
               </div>
               <div className="v3-calendar-agenda-items">
@@ -265,7 +270,7 @@ export default function CalendarBlock({
                     : entity.label
                   const statusVal = statusFieldId ? rec.values[statusFieldId] : undefined
                   return (
-                    <div key={rec.id} className="flex items-center gap-1.5">
+                    <div key={rec.id} className="flex items-center gap-2">
                       <button
                         type="button"
                         className="v3-calendar-agenda-item flex-1"
@@ -283,7 +288,7 @@ export default function CalendarBlock({
                           type="button"
                           title="Set opt-in reminder"
                           aria-label={`Set reminder for ${title}`}
-                          className="rounded-md border border-stone-200 p-1.5 text-stone-500 hover:border-amber-400 hover:text-amber-700"
+                          className="rounded-md border border-[var(--sm-border)] p-2 text-[var(--sm-ink-muted)] hover:border-[var(--sm-accent)] hover:text-[var(--sm-ink)]"
                           onClick={async () => {
                             try {
                               const isoDate = `${group.dateKey}T09:00:00.000Z`
@@ -297,13 +302,13 @@ export default function CalendarBlock({
                                 },
                                 actorId,
                               )
-                              setReminderNotice(`Opt-in reminder scheduled for "${title}" on ${group.dateKey}.`)
+                              setReminderNotice(`Opt-in reminder scheduled for "${title}" on ${group.dateKey}`)
                             } catch (err) {
-                              setReminderNotice(err instanceof Error ? err.message : "Could not schedule reminder.")
+                              setReminderNotice(err instanceof Error ? err.message : "Could not schedule reminder")
                             }
                           }}
                         >
-                          <Bell size={13} aria-hidden="true" />
+                          <Bell size={16} strokeWidth={1.5} aria-hidden="true" />
                         </button>
                       )}
                     </div>

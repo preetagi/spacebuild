@@ -33,7 +33,8 @@ export function RecordCellDisplay({
             return (
               <Star
                 key={n}
-                size={14}
+                size={16}
+                strokeWidth={1.5}
                 className={filled ? "v3-rating-star--filled" : "v3-rating-star--empty"}
                 fill={filled ? "currentColor" : "none"}
                 aria-hidden="true"
@@ -54,7 +55,7 @@ export function RecordCellDisplay({
                 onQuickUpdate(current === n && !field.required ? 0 : n)
               }}
             >
-              <Star size={14} fill={filled ? "currentColor" : "none"} aria-hidden="true" />
+              <Star size={16} strokeWidth={1.5} fill={filled ? "currentColor" : "none"} aria-hidden="true" />
             </button>
           )
         })}
@@ -71,7 +72,7 @@ export function RecordCellDisplay({
         <div className="v3-progress-track">
           <div className="v3-progress-fill" style={{ width: `${pct}%` }} />
         </div>
-        <span className="v3-progress-label">{pct}%</span>
+        <span className="v3-progress-label tabular-nums">{pct}%</span>
       </div>
     )
   }
@@ -101,7 +102,7 @@ export function RecordCellDisplay({
         className="v3-cell-link"
         onClick={(e) => e.stopPropagation()}
       >
-        <Mail size={13} aria-hidden="true" />
+        <Mail size={16} strokeWidth={1.5} aria-hidden="true" />
         <span>{str}</span>
       </a>
     )
@@ -126,7 +127,7 @@ export function RecordCellDisplay({
         onClick={(e) => e.stopPropagation()}
       >
         <span>{display}</span>
-        <ExternalLink size={12} aria-hidden="true" />
+        <ExternalLink size={16} strokeWidth={1.5} aria-hidden="true" />
       </a>
     )
   }
@@ -137,7 +138,7 @@ export function RecordCellDisplay({
     if (!isSafeImageUrl(str) || imgFailed) {
       return (
         <span className="v3-cell-thumb-fallback" title="Image link">
-          <ImageIcon size={15} aria-hidden="true" />
+          <ImageIcon size={16} strokeWidth={1.5} aria-hidden="true" />
         </span>
       )
     }

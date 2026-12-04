@@ -69,7 +69,7 @@ export default function KanbanBoardBlock({
   if (!entity) {
     return (
       <div className="v3-block-empty" role="status">
-        Board data is not configured yet.
+        Board data is not configured yet
       </div>
     )
   }
@@ -147,10 +147,10 @@ export default function KanbanBoardBlock({
 
       {records.length === 0 && (
         <div
-          className="rounded-xl border border-[#0F1D3A]/10 bg-[#FAF7F0] px-3.5 py-2.5 text-sm text-[#53627A]"
+          className="rounded-xl border border-[var(--sm-border)] bg-[var(--sm-surface-subtle)] px-4 py-3 text-sm text-[var(--sm-ink-muted)]"
           role="status"
         >
-          No {entity.label.toLowerCase()} yet. Use <strong>+ Add</strong> in any column to get started.
+          No {entity.label.toLowerCase()} yet — use <strong>+ Add</strong> in any column to get started
         </div>
       )}
 
@@ -167,7 +167,7 @@ export default function KanbanBoardBlock({
               className="v3-kanban-col transition-colors"
               style={
                 isDropActive
-                  ? { borderColor: "#FF8A00", backgroundColor: "#FFF8EE" }
+                  ? { borderColor: "var(--sm-accent)", backgroundColor: "var(--sm-surface-tinted)" }
                   : undefined
               }
               onDragOver={(e) => {
@@ -195,7 +195,7 @@ export default function KanbanBoardBlock({
             >
               <div className="v3-kanban-col-head v3-kanban-col-header">
                 <span>{col}</span>
-                <span className="v3-badge-count">{items.length}</span>
+                <span className="v3-badge-count tabular-nums">{items.length}</span>
               </div>
 
               <div className="v3-kanban-col-items flex flex-col gap-2">
@@ -225,11 +225,12 @@ export default function KanbanBoardBlock({
                           setDragOverCol(null)
                         }}
                       >
-                        <div className="flex items-start gap-1.5">
+                        <div className="flex items-start gap-2">
                           {writable && columnsList.length > 1 && (
                             <GripVertical
-                              size={14}
-                              className="mt-0.5 shrink-0 cursor-grab text-[#53627A]/70"
+                              size={16}
+                              strokeWidth={1.5}
+                              className="mt-1 shrink-0 cursor-grab text-[var(--sm-ink-muted)]"
                               aria-hidden="true"
                             />
                           )}
@@ -261,7 +262,7 @@ export default function KanbanBoardBlock({
                 isAddingHere ? (
                   <form
                     onSubmit={(e) => void handleColumnAdd(e, col)}
-                    className="mt-1 flex flex-col gap-1.5"
+                    className="mt-1 flex flex-col gap-2"
                   >
                     <input
                       type="text"
@@ -269,19 +270,19 @@ export default function KanbanBoardBlock({
                       onChange={(e) =>
                         setDraftByCol((prev) => ({ ...prev, [col]: e.target.value }))
                       }
-                      placeholder={`Add to ${col}…`}
+                      placeholder={`Add to ${col}`}
                       aria-label={`New item title for ${col}`}
                       autoFocus
                       disabled={creatingCol === col}
-                      className="min-h-[34px] w-full rounded-lg border border-[#0F1D3A]/15 bg-white px-2.5 py-1 text-xs text-[#0F1D3A] placeholder:text-[#53627A] focus:border-[#FF8A00] focus:outline-none"
+                      className="min-h-[36px] w-full rounded-lg border border-[var(--sm-border-strong)] bg-[var(--sm-surface)] px-3 py-1 text-xs text-[var(--sm-ink)] placeholder:text-[var(--sm-ink-muted)] focus:border-[var(--sm-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v3-focus)]"
                     />
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <button
                         type="submit"
                         disabled={creatingCol === col || !(draftByCol[col] ?? "").trim()}
                         className="v3-btn v3-btn--primary-xs"
                       >
-                        {creatingCol === col ? "Adding…" : "Add"}
+                        {creatingCol === col ? "Adding" : "Add"}
                       </button>
                       <button
                         type="button"
@@ -298,9 +299,9 @@ export default function KanbanBoardBlock({
                     type="button"
                     aria-label={`Add item to ${col}`}
                     onClick={() => setAddingCol(col)}
-                    className="mt-1 inline-flex min-h-[34px] w-full cursor-pointer items-center justify-center gap-1 rounded-lg border border-dashed border-[#0F1D3A]/20 bg-[#FAF7F0]/70 px-2 py-1 text-xs font-semibold text-[#0F1D3A] transition hover:border-[#FF8A00] hover:bg-[#FFF8EE]"
+                    className="mt-1 inline-flex min-h-[36px] w-full cursor-pointer items-center justify-center gap-1 rounded-lg border border-dashed border-[var(--sm-border-strong)] bg-[var(--sm-surface-subtle)] px-2 py-1 text-xs font-semibold text-[var(--sm-ink)] transition-colors hover:border-[var(--sm-accent)] hover:bg-[var(--sm-surface-tinted)]"
                   >
-                    <Plus size={13} aria-hidden="true" />
+                    <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
                     <span>Add</span>
                   </button>
                 )

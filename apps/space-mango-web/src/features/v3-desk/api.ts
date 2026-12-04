@@ -9,7 +9,10 @@ import type {
 } from "@space-mango/spec"
 import type {
   BackgroundJobInfo,
+  CanvasCommand,
+  CanvasContextPayload,
   ConnectorInfo,
+  DeskLayoutMode,
   DeskState,
   HomePinItem,
   InboxNotification,
@@ -653,6 +656,8 @@ export type NebulaTurnPayload = {
   openCardIds?: string[]
   activeCardId?: string | null
   activeViewId?: string | null
+  layoutMode?: DeskLayoutMode
+  canvasContext?: CanvasContextPayload | null
   clientId?: string
   turnId?: string
   streamVersion?: "v4"
@@ -674,6 +679,7 @@ export type NebulaTurnResult = {
   createdSpace?: SpaceDetailResponse
   draftDocument?: SpaceDocumentV3
   hasDraft?: boolean
+  canvasCommands?: CanvasCommand[]
 }
 
 export type NebulaTurnCallbacks = {
@@ -889,6 +895,7 @@ export type NebulaDecisionResponse = {
   emittedBlocks?: NebulaMessageBlock[]
   updatedSpace?: SpaceDetailResponse | null
   poll?: PollData | null
+  canvasCommands?: CanvasCommand[]
 }
 
 /**

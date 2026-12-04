@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import {
   ArrowLeft, Check, ChevronRight, CircleHelp, ExternalLink, LoaderCircle,
-  LogOut, PlugZap, Settings2, ShieldCheck, UserRound, X,
+  LogOut, PlugZap, RotateCcw, Settings2, ShieldCheck, UserRound, X,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -36,7 +36,7 @@ const pages: { id: Page; label: string; icon: LucideIcon }[] = [
 const pretty = (value: string) => value.replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())
 
 function connectorError(error: unknown) {
-  if (error instanceof HostApiError && error.status === 401) return "Sign in again to manage your connectors."
+  if (error instanceof HostApiError && error.status === 401) return "Sign in again to manage your connectors"
   return error instanceof Error ? error.message : "Connectors could not be loaded. Try again."
 }
 
@@ -60,7 +60,7 @@ export function safeAuthUrl(value: string) {
   const url = new URL(value, baseOrigin)
   const localHttp = url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
   if (!ALLOWED_OAUTH_HOSTS.has(url.hostname) || (url.protocol !== "https:" && !localHttp)) {
-    throw new Error("This connector returned an invalid sign-in address.")
+    throw new Error("This connector returned an invalid sign-in address")
   }
   return url.toString()
 }
@@ -73,7 +73,7 @@ function readInitialOAuthState(): { page: Page; notice: string; errorText: strin
   if (!oauthResult) return { page: "general", notice: "", errorText: "" }
   const connectorName = ({ google: "Google Workspace", "google-drive": "Google Drive", "microsoft-365": "Microsoft 365", github: "GitHub", dropbox: "Dropbox", trello: "Trello", slack: "Slack", notion: "Notion", linear: "Linear", airtable: "Airtable", hubspot: "HubSpot", zoom: "Zoom", jira: "Jira" } as Record<string, string>)[connectorId] || "Connector"
   if (oauthResult === "connected") {
-    return { page: "connectors", notice: `${connectorName} connected for your account.`, errorText: "" }
+    return { page: "connectors", notice: `${connectorName} connected for your account`, errorText: "" }
   }
   const reason = params.get("reason")
   const messages: Record<string, string> = {
@@ -164,13 +164,13 @@ export function SettingsPage({ onBack, onSignOut }: { onBack: () => void; onSign
     try {
       if (connector.connected) {
         await hostRequest<ConnectorActionResult>(`/connectors/${encodeURIComponent(connector.id)}/disconnect`, { method: "POST" })
-        setNotice(`${connector.name} disconnected.`)
+        setNotice(`${connector.name} disconnected`)
         await loadConnectors()
       } else {
         const result = await hostRequest<ConnectorActionResult>(`/connectors/${encodeURIComponent(connector.id)}/connect`, { method: "POST" })
         if (result.url) window.location.assign(safeAuthUrl(result.url))
         else {
-          setNotice(`${connector.name} is ready.`)
+          setNotice(`${connector.name} is ready`)
           await loadConnectors()
         }
       }
@@ -192,49 +192,49 @@ export function SettingsPage({ onBack, onSignOut }: { onBack: () => void; onSign
             <img src="/brand/space-mango-orbit.png" alt="" aria-hidden="true" />
             <span>Space Mango</span>
           </button>
-          <button className="settings-back" type="button" onClick={onBack}><ArrowLeft aria-hidden="true" />Back to app</button>
+          <button className="settings-back" type="button" onClick={onBack}><ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />Back to app</button>
         </div>
 
         <nav className="settings-nav" aria-label="Settings sections">
           {pages.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" className="settings-nav-item" aria-current={page === id ? "page" : undefined} onClick={() => { setPage(id); setNotice("") }}>
-              <Icon aria-hidden="true" /><span>{label}</span><ChevronRight className="settings-nav-chevron" aria-hidden="true" />
+              <Icon size={18} strokeWidth={1.5} aria-hidden="true" /><span>{label}</span><ChevronRight size={16} strokeWidth={1.5} className="settings-nav-chevron" aria-hidden="true" />
             </button>
           ))}
         </nav>
 
         {onSignOut && <div className="settings-sidebar-footer">
-          <Button className="settings-signout" variant="ghost" onClick={() => void onSignOut()}><LogOut aria-hidden="true" />Sign out</Button>
+          <Button className="settings-signout" variant="ghost" onClick={() => void onSignOut()}><LogOut size={16} strokeWidth={1.5} aria-hidden="true" />Sign out</Button>
         </div>}
       </aside>
 
       <section className="settings-main" aria-labelledby="settings-title">
         <div className="settings-main-top">
-          <Button className="settings-mobile-back" variant="ghost" onClick={onBack}><ArrowLeft aria-hidden="true" />Back to app</Button>
+          <Button className="settings-mobile-back" variant="ghost" onClick={onBack}><ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />Back to app</Button>
           <div className="settings-content">
             <header className="settings-heading">
-              <span className="settings-heading-icon"><ActiveIcon aria-hidden="true" /></span>
-              <div><h1 id="settings-title">{activePage.label}</h1><p>Manage your Space Mango workspace.</p></div>
+              <span className="settings-heading-icon"><ActiveIcon size={18} strokeWidth={1.5} aria-hidden="true" /></span>
+              <div><h1 id="settings-title">{activePage.label}</h1><p>Manage your Space Mango workspace</p></div>
             </header>
 
             {page === "general" && <GeneralSection authStatus={authStatus} />}
             {page === "connectors" && <section className="settings-section" aria-labelledby="connectors-title">
               <div className="settings-section-heading">
-                <div><h2 id="connectors-title">Your connectors</h2><p>Connect services the agent can use for your account.</p></div>
+                <div><h2 id="connectors-title">Your connectors</h2><p>Connect services the agent can use for your account</p></div>
                 <Button variant="ghost" onClick={() => void loadConnectors()} disabled={loadingConnectors} aria-label="Refresh connectors">
-                  {loadingConnectors ? <LoaderCircle className="settings-spin" aria-hidden="true" /> : "Refresh"}
+                  {loadingConnectors ? <LoaderCircle size={16} strokeWidth={1.5} className="settings-spin" aria-hidden="true" /> : "Refresh"}
                 </Button>
               </div>
-              {notice && <p className="settings-notice" role="status"><Check aria-hidden="true" />{notice}</p>}
-              {connectorErrorText && <div className="settings-alert" role="alert"><span>{connectorErrorText}</span><button type="button" onClick={() => void loadConnectors()} aria-label="Retry loading connectors"><LoaderCircle aria-hidden="true" /></button></div>}
-              {loadingConnectors && !visibleConnectors.length && !connectorErrorText ? <p className="settings-loading" role="status"><LoaderCircle className="settings-spin" aria-hidden="true" />Loading connectors…</p>
+              {notice && <p className="settings-notice" role="status"><Check size={16} strokeWidth={1.5} aria-hidden="true" />{notice}</p>}
+              {connectorErrorText && <div className="settings-alert" role="alert"><span>{connectorErrorText}</span><button type="button" onClick={() => void loadConnectors()} aria-label="Retry loading connectors"><RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" /></button></div>}
+              {loadingConnectors && !visibleConnectors.length && !connectorErrorText ? <p className="settings-loading" role="status"><LoaderCircle size={16} strokeWidth={1.5} className="settings-spin" aria-hidden="true" />Loading connectors</p>
                 : connectorErrorText && !visibleConnectors.length ? null
-                  : !visibleConnectors.length ? <div className="settings-empty"><PlugZap aria-hidden="true" /><h3>No connectors are available yet</h3><p>Connector options will appear here when they’re enabled for this workspace.</p></div>
+                  : !visibleConnectors.length ? <div className="settings-empty"><PlugZap size={18} strokeWidth={1.5} aria-hidden="true" /><h3>No connectors are available yet</h3><p>Connector options will appear here when they’re enabled for this workspace</p></div>
                     : <div className="connector-groups">{groupedConnectors.map(([category, items]) => <div className="connector-group" key={category}>
                       <h3>{pretty(category)}</h3>
                       <div className="connector-list">{items.map((connector) => <ConnectorRow key={connector.id} connector={connector} busy={busyConnector === connector.id} onChange={() => void changeConnector(connector)} />)}</div>
                     </div>)}</div>}
-              <p className="settings-footnote"><CircleHelp aria-hidden="true" />Available connections depend on workspace setup. Credentials stay private to your account.</p>
+              <p className="settings-footnote"><CircleHelp size={16} strokeWidth={1.5} aria-hidden="true" />Available connections depend on workspace setup. Credentials stay private to your account.</p>
             </section>}
             {page === "privacy" && <PrivacySection />}
           </div>
@@ -249,11 +249,11 @@ function GeneralSection({ authStatus }: { authStatus: AuthStatus | null }) {
   const label = identity?.name || identity?.email || (authStatus?.authenticated ? "Signed in" : "Workspace account")
   return <div className="settings-stack">
     <section className="settings-section">
-      <div className="settings-section-heading"><div><h2>Account</h2><p>Identity used for this workspace session.</p></div></div>
+      <div className="settings-section-heading"><div><h2>Account</h2><p>Identity used for this workspace session</p></div></div>
       <div className="settings-list">
         <div className="settings-row">
-          <span className="settings-row-icon"><UserRound aria-hidden="true" /></span>
-          <div className="settings-row-copy"><strong>{label}</strong><span>{authStatus?.authenticated ? "Your apps and connector access are associated with this account." : "Account details will appear after you sign in."}</span></div>
+          <span className="settings-row-icon"><UserRound size={18} strokeWidth={1.5} aria-hidden="true" /></span>
+          <div className="settings-row-copy"><strong>{label}</strong><span>{authStatus?.authenticated ? "Your apps and connector access are associated with this account" : "Account details will appear after you sign in"}</span></div>
           <span className={"settings-badge " + (authStatus?.authenticated ? "is-ready" : "")}>{authStatus?.authenticated ? "Active" : "Checking"}</span>
         </div>
       </div>
@@ -262,7 +262,7 @@ function GeneralSection({ authStatus }: { authStatus: AuthStatus | null }) {
       <div className="settings-section-heading"><div><h2>Appearance</h2><p>Space Mango uses a warm cream and navy console. Generated spaces can have their own identity.</p></div></div>
       <div className="settings-list">
         <div className="settings-row">
-          <span className="settings-row-icon"><Settings2 aria-hidden="true" /></span>
+          <span className="settings-row-icon"><Settings2 size={18} strokeWidth={1.5} aria-hidden="true" /></span>
           <div className="settings-row-copy"><strong>Workspace appearance</strong><span>Cream · Navy · Mango</span></div>
           <span className="settings-badge">Current</span>
         </div>
@@ -283,8 +283,8 @@ function ConnectorRow({ connector, busy, onChange }: { connector: Connector; bus
       <span className="connector-meta">{capabilities || "No agent actions enabled"} <span aria-hidden="true">·</span> {share}</span>
       {!connector.connectable && connector.statusMessage && <span className="connector-help">{connector.statusMessage}</span>}
     </div>
-    <Button className={"connector-action " + (connector.connected ? "is-connected" : "")} variant={connector.connected ? "outline" : "secondary"} title={busy ? "Updating connector…" : connector.statusMessage || `Manage ${connector.name}`} disabled={busy || !connector.connected && (!connector.configured || !connector.connectable)} onClick={onChange}>
-      {busy ? <LoaderCircle className="settings-spin" aria-hidden="true" /> : connector.connected ? <><X aria-hidden="true" />Disconnect</> : <><ExternalLink aria-hidden="true" />Connect</>}
+    <Button className={"connector-action " + (connector.connected ? "is-connected" : "")} variant={connector.connected ? "outline" : "secondary"} title={busy ? "Updating connector" : connector.statusMessage || `Manage ${connector.name}`} disabled={busy || !connector.connected && (!connector.configured || !connector.connectable)} onClick={onChange}>
+      {busy ? <LoaderCircle size={16} strokeWidth={1.5} className="settings-spin" aria-hidden="true" /> : connector.connected ? <><X size={16} strokeWidth={1.5} aria-hidden="true" />Disconnect</> : <><ExternalLink size={16} strokeWidth={1.5} aria-hidden="true" />Connect</>}
     </Button>
   </article>
 }
@@ -292,15 +292,15 @@ function ConnectorRow({ connector, busy, onChange }: { connector: Connector; bus
 function PrivacySection() {
   return <div className="settings-stack">
     <section className="settings-section">
-      <div className="settings-section-heading"><div><h2>Connector privacy</h2><p>Access follows the account that connects a service.</p></div></div>
+      <div className="settings-section-heading"><div><h2>Connector privacy</h2><p>Access follows the account that connects a service</p></div></div>
       <div className="settings-list">
-        <div className="settings-row settings-row-top"><span className="settings-row-icon"><ShieldCheck aria-hidden="true" /></span><div className="settings-row-copy"><strong>Credentials stay with your account</strong><span>Connector tokens are private. Sharing an app does not share your credentials with collaborators.</span></div></div>
-        <div className="settings-row settings-row-top"><span className="settings-row-icon"><PlugZap aria-hidden="true" /></span><div className="settings-row-copy"><strong>App data follows its sharing settings</strong><span>Collaborators can access shared app data according to their role. External service access uses each person’s own authorized connector.</span></div></div>
+        <div className="settings-row settings-row-top"><span className="settings-row-icon"><ShieldCheck size={18} strokeWidth={1.5} aria-hidden="true" /></span><div className="settings-row-copy"><strong>Credentials stay with your account</strong><span>Connector tokens are private. Sharing an app does not share your credentials with collaborators.</span></div></div>
+        <div className="settings-row settings-row-top"><span className="settings-row-icon"><PlugZap size={18} strokeWidth={1.5} aria-hidden="true" /></span><div className="settings-row-copy"><strong>App data follows its sharing settings</strong><span>Collaborators can access shared app data according to their role. External service access uses each person’s own authorized connector.</span></div></div>
       </div>
     </section>
     <section className="settings-section">
-      <div className="settings-section-heading"><div><h2>Agent access</h2><p>Connector actions are limited to the capabilities shown beside each connection.</p></div></div>
-      <p className="settings-footnote"><CircleHelp aria-hidden="true" />Disconnect a service any time from the Connectors section.</p>
+      <div className="settings-section-heading"><div><h2>Agent access</h2><p>Connector actions are limited to the capabilities shown beside each connection</p></div></div>
+      <p className="settings-footnote"><CircleHelp size={16} strokeWidth={1.5} aria-hidden="true" />Disconnect a service any time from the Connectors section</p>
     </section>
   </div>
 }

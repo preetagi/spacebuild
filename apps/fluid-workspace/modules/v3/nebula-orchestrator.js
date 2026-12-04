@@ -13,7 +13,12 @@ import {
   recordAiUsageToPostgres,
 } from './subagent-runtime.js';
 import { getOrCreateAutoOntology } from '../ontology-runtime/auto-ontology.js';
-import { createNebulaToolset, runOfflineMultiTurnFallback } from './nebula-tools.js';
+import {
+  createNebulaToolset,
+  execManageDesk,
+  runOfflineMultiTurnFallback,
+  tryOfflineCanvasCommand,
+} from './nebula-tools.js';
 import { V3StoreError } from './store.js';
 import { classifyChatBuildIntent } from './intent-gate.js';
 import {
@@ -166,8 +171,23 @@ export function buildSpaceOutline(doc, maxChars = 600) {
   return outline.length > maxChars ? `${outline.slice(0, maxChars - 1)}…` : outline;
 }
 
-export function buildActiveDeskContext({ activeSpaceDetail, openCardIds, activeCardId, activeViewId, runningJobs, memoryPrinciples, connectors, timestamp = null }) {
+export function buildActiveDeskContext({
+  activeSpaceDetail,
+  openCardIds,
+  activeCardId,
+  activeViewId,
+  runningJobs,
+  memoryPrinciples,
+  connectors,
+  existingSpaces = [],
+  ontologyMatches = [],
+  layoutMode = 'sidebar',
+  canvasContext = null,
+  timestamp = null,
+}) {
   const lines = ['=== ACTIVE_DESK_CONTEXT (Currently Open Screen — use ONLY when user refers to the open Space) ==='];
+  lines.push(`Layout Mode: ${layoutMode === 'canvas' ? 'canvas' : 'sidebar'}`);
+
   if (!activeSpaceDetail?.space) {
     lines.push('Viewing: Home desk (no open Space).');
   } else {
@@ -184,6 +204,62 @@ export function buildActiveDeskContext({ activeSpaceDetail, openCardIds, activeC
     if (outline) {
       lines.push('Space Outline:');
       lines.push(outline);
+    }
+  }
+
+  if (canvasContext && typeof canvasContext === 'object') {
+    const parts = [];
+    if (canvasContext.focusedSpaceId) parts.push(`focusedSpace=${canvasContext.focusedSpaceId}`);
+    if (canvasContext.focusedCardId) parts.push(`focusedCard=${canvasContext.focusedCardId}`);
+    if (canvasContext.viewport && typeof canvasContext.viewport === 'object') {
+      const vp = canvasContext.viewport;
+      const vpBits = [];
+      if (typeof vp.x === 'number') vpBits.push(`x:${Math.round(vp.x)}`);
+      if (typeof vp.y === 'number') vpBits.push(`y:${Math.round(vp.y)}`);
+      if (typeof vp.zoom === 'number') vpBits.push(`zoom:${vp.zoom}`);
+      if (vpBits.length > 0) parts.push(`viewport(${vpBits.join(', ')})`);
+    }
+    const canvasSpaces = Array.isArray(canvasContext.spaces)
+      ? canvasContext.spaces
+      : Array.isArray(canvasContext.spaceIds)
+        ? canvasContext.spaceIds
+        : [];
+    if (canvasSpaces.length > 0) {
+      const spaceList = canvasSpaces
+        .slice(0, 12)
+        .map((s) => (typeof s === 'string' ? s : s?.spaceId || s?.id || s?.name))
+        .filter(Boolean)
+        .join(', ');
+      if (spaceList) parts.push(`onCanvas=[${spaceList}]`);
+    }
+    if (parts.length > 0) {
+      lines.push(`Canvas Context: ${parts.join(' | ')}`);
+    }
+  }
+
+  const spacesList = Array.isArray(existingSpaces) ? existingSpaces.slice(0, 12) : [];
+  if (spacesList.length > 0) {
+    const matchBySpaceId = new Map();
+    for (const m of Array.isArray(ontologyMatches) ? ontologyMatches : []) {
+      const sid = m?.spaceId || m?.id;
+      if (sid) matchBySpaceId.set(sid, m);
+    }
+    lines.push('EXISTING_SPACES (check before creating a duplicate Space):');
+    for (const sp of spacesList) {
+      const sid = sp?.id || sp?.spaceId;
+      if (!sid) continue;
+      const sname = String(sp?.name || 'Untitled Space').slice(0, 60);
+      const srole = sp?.role || 'owner';
+      const match = matchBySpaceId.get(sid);
+      const overlapConcepts = Array.isArray(match?.matchedConcepts)
+        ? match.matchedConcepts.slice(0, 4).join(', ')
+        : Array.isArray(match?.concepts)
+          ? match.concepts.slice(0, 4).join(', ')
+          : match?.reason || '';
+      const overlapHint = overlapConcepts
+        ? ` [ontology overlap: ${overlapConcepts}${typeof match?.score === 'number' ? ` (${match.score.toFixed(2)})` : ''}]`
+        : '';
+      lines.push(`- ${sid}: "${sname}" (role: ${srole})${overlapHint}`);
     }
   }
 
@@ -222,7 +298,7 @@ export const STATIC_NEBULA_SYSTEM_PREFIX = [
   'NEVER mention internal mechanics, system tags, developer jargon, HTML/browser terms, or database concepts to the user.',
   '',
   'CRITICAL CONTEXT BOUNDARY RULES:',
-  '1. If the user asks to create/build/start a NEW Space, app, tracker, planner, or project (for a different topic or explicitly saying "new Space"), ALWAYS call `create_space` — even if another Space is currently open in ACTIVE_DESK_CONTEXT. Never mention or alter the unrelated open Space.',
+  '1. If the user asks to create/build/start a NEW Space, app, tracker, planner, or project (for a different topic or explicitly saying "new Space"), ALWAYS check `EXISTING_SPACES` first; if no existing Space fits, call `create_space` — even if another Space is currently open in ACTIVE_DESK_CONTEXT. Never mention or alter the unrelated open Space.',
   '2. If the user asks to add a Card/tab/field/checklist or change layout inside the currently open Space, call `evolve_space`.',
   '3. If the user asks for an interactive calculator, timer, estimator, visualizer, or custom interactive tool inside a Space, call `create_custom_widget`.',
   '4. If the user wants to log/add/update/delete an item or record inside a Space, inspect the field IDs in ACTIVE_DESK_CONTEXT and call `upsert_records`.',
@@ -237,10 +313,97 @@ export const STATIC_NEBULA_SYSTEM_PREFIX = [
   '11. For informational, coaching, planning, cross-Space status, or lookup questions (e.g. "What is on my plate this week?", "Where did I save X?", "How is my Goa move going?"), ALWAYS gather real context first using `search_my_spaces`, `manage_memory`, or `query_connector` and reply warmly in plain English. NEVER auto-dispatch `create_space` on a pure question — offer to create or update a Card only as an optional next step via `propose_action`.',
   '12. Use `manage_memory` to recall preferences/facts, supersede outdated facts cleanly, or forget items when asked.',
   '13. Use `query_connector` ONLY for read-only lookups on the user’s own connected tools; any external write must go through `propose_action` confirmation first.',
+  '14. Before calling `create_space`, always check `EXISTING_SPACES` in ACTIVE_DESK_CONTEXT: if an existing Space already covers the user’s goal, offer to open (`manage_desk`) or update (`evolve_space`) it instead of silently creating a duplicate.',
+  '15. When asked to pan, zoom, navigate, focus, place Spaces, fit, switch between Sidebar and Infinite Canvas, or arrange Spaces/Cards on the Infinite Canvas, ALWAYS invoke the `manage_desk` tool directly (`focus_canvas_space`, `focus_canvas_card`, `add_space_to_canvas`, `set_canvas_viewport`, `arrange_canvas`, or `set_layout_mode`) — NEVER output raw JSON like `{"action":"focus_canvas_space"}` in prose.',
 ].join('\n');
 
 export function buildNebulaSystemPrompt(deskContextSection) {
   return `${STATIC_NEBULA_SYSTEM_PREFIX}\n\n${deskContextSection}`;
+}
+
+const CANVAS_DESK_ACTIONS = new Set([
+  'focus_canvas_space',
+  'focus_canvas_card',
+  'add_space_to_canvas',
+  'set_canvas_viewport',
+  'arrange_canvas',
+  'set_layout_mode',
+]);
+
+const RAW_CANVAS_ACTION_JSON_RE =
+  /\{\s*["'](?:action|name|tool)["']\s*:\s*["'](?:focus_canvas_space|focus_canvas_card|add_space_to_canvas|set_canvas_viewport|arrange_canvas|set_layout_mode|manage_desk)["']/i;
+
+function sanitizeCanvasDeskArgs(raw) {
+  if (!raw || typeof raw !== 'object' || !CANVAS_DESK_ACTIONS.has(raw.action)) return null;
+  const sanitized = { action: raw.action };
+  if (typeof raw.spaceId === 'string' && raw.spaceId.trim()) sanitized.spaceId = raw.spaceId.trim();
+  if (typeof raw.targetSpaceId === 'string' && raw.targetSpaceId.trim()) sanitized.targetSpaceId = raw.targetSpaceId.trim();
+  if (typeof raw.cardId === 'string' && raw.cardId.trim()) sanitized.cardId = raw.cardId.trim();
+  if (typeof raw.x === 'number' && Number.isFinite(raw.x)) sanitized.x = raw.x;
+  if (typeof raw.y === 'number' && Number.isFinite(raw.y)) sanitized.y = raw.y;
+  if (typeof raw.zoom === 'number' && Number.isFinite(raw.zoom)) sanitized.zoom = raw.zoom;
+  if (['fit_all', 'reset', 'zoom_in', 'zoom_out'].includes(raw.viewportPreset)) {
+    sanitized.viewportPreset = raw.viewportPreset;
+  }
+  if (['sidebar', 'canvas'].includes(raw.layoutMode)) {
+    sanitized.layoutMode = raw.layoutMode;
+  }
+  if (['side_by_side', 'grid', 'reset_positions'].includes(raw.arrangement)) {
+    sanitized.arrangement = raw.arrangement;
+  }
+  return sanitized;
+}
+
+function extractRawCanvasActionFromText(text) {
+  const src = String(text || '');
+  if (!src.includes('{')) return null;
+
+  for (let i = 0; i < src.length; i += 1) {
+    if (src[i] !== '{') continue;
+    let depth = 0;
+    let inString = false;
+    let escape = false;
+    for (let j = i; j < src.length; j += 1) {
+      const ch = src[j];
+      if (inString) {
+        if (escape) {
+          escape = false;
+        } else if (ch === '\\') {
+          escape = true;
+        } else if (ch === '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        inString = true;
+      } else if (ch === '{') {
+        depth += 1;
+      } else if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          const slice = src.slice(i, j + 1);
+          try {
+            const parsed = JSON.parse(slice);
+            const direct = sanitizeCanvasDeskArgs(parsed);
+            if (direct) return direct;
+            if (parsed && typeof parsed === 'object' && (parsed.name === 'manage_desk' || parsed.tool === 'manage_desk')) {
+              let inner = parsed.arguments ?? parsed.args ?? parsed.parameters ?? parsed.input;
+              if (typeof inner === 'string') {
+                inner = JSON.parse(inner);
+              }
+              const wrapped = sanitizeCanvasDeskArgs(inner);
+              if (wrapped) return wrapped;
+            }
+          } catch {
+            // Ignore non-JSON brace blocks
+          }
+          break;
+        }
+      }
+    }
+  }
+  return null;
 }
 
 /**
@@ -374,6 +537,48 @@ function buildOfferSpaceActionCard({ userText, title, memoryFacts = [] }) {
   };
 }
 
+export function buildReuseExistingSpaceQuestionCard({
+  matchedSpaceId,
+  matchedSpaceName,
+  userText,
+  memoryFacts = [],
+}) {
+  const spaceName = String(matchedSpaceName || 'your existing Space').trim();
+  return {
+    id: makeId('blk_q'),
+    type: 'question_card',
+    toolUseId: makeId('tu'),
+    question: `You already have "${spaceName}" — would you like to open it, update it with this, or create a new Space?`,
+    allowFreeText: true,
+    choices: [
+      {
+        id: 'open_existing',
+        label: 'Open existing Space',
+        description: `Switch to "${spaceName}"`,
+        nextTool: 'manage_desk',
+        actionKind: 'manage_desk',
+        actionPayload: { action: 'switch_space', targetSpaceId: matchedSpaceId },
+      },
+      {
+        id: 'optimize_existing',
+        label: 'Optimize & update existing',
+        description: `Update "${spaceName}" with your new request`,
+        nextTool: 'evolve_space',
+        actionKind: 'evolve_space',
+        actionPayload: { spaceId: matchedSpaceId, changeRequest: userText },
+      },
+      {
+        id: 'create_new',
+        label: 'Create new Space anyway',
+        description: 'Start a separate Space from scratch',
+        nextTool: 'create_space',
+        actionKind: 'create_space',
+        actionPayload: { goal: userText, allowDuplicate: true },
+      },
+    ],
+  };
+}
+
 export async function runNebulaTurn({
   store,
   nebulaStore = null,
@@ -388,6 +593,8 @@ export async function runNebulaTurn({
   openCardIds = [],
   activeCardId = null,
   activeViewId = null,
+  layoutMode = 'sidebar',
+  canvasContext = null,
   clientId = null,
   turnId = null,
   connectors = [],
@@ -497,6 +704,7 @@ export async function runNebulaTurn({
         blocks,
         deduplicated: true,
         dispatchedJobs: [],
+        canvasCommands: [],
         openui: null,
         createdSpace: null,
         updatedSpace: null,
@@ -600,6 +808,8 @@ export async function runNebulaTurn({
   const collector = {
     emittedBlocks: [],
     dispatchedJobs: [],
+    canvasCommands: [],
+    toolCalls: [],
     updatedSpace: null,
     createdSpace: null,
     poll: null,
@@ -660,16 +870,31 @@ export async function runNebulaTurn({
       ? existingSpaces.map((s) => s?.id || s?.spaceId).filter(Boolean)
       : null;
 
-    const [recalledUnified, semanticContext] = await Promise.all([recallUnifiedContext({
-      spaceStore: store,
-      nebulaStore: activeNebulaStore,
-      actor,
-      query: userText,
-      accessibleSpaceIds,
-      limit: 5,
-    }).catch(() => []), getOrCreateAutoOntology({ store, pool: store.pool || null, env })
-      .discoverTurnContext({ tenantId: actor.tenantId || 'default', actorId: actor.id, question: userText })
-      .catch(() => null)]);
+    const autoOntology = getOrCreateAutoOntology({ store, pool: store.pool || null, env });
+    const [recalledUnified, semanticContext, ontologyMatchesRaw] = await Promise.all([
+      recallUnifiedContext({
+        spaceStore: store,
+        nebulaStore: activeNebulaStore,
+        actor,
+        query: userText,
+        accessibleSpaceIds,
+        limit: 5,
+      }).catch(() => []),
+      autoOntology
+        .discoverTurnContext({ tenantId: actor?.tenantId || 'default', actorId, question: userText })
+        .catch(() => null),
+      Promise.resolve()
+        .then(() =>
+          autoOntology.findSemanticSpaceMatches?.({
+            tenantId: actor?.tenantId || 'default',
+            actorId,
+            prompt: userText,
+            existingSpaces,
+          })
+        )
+        .catch(() => []),
+    ]);
+    const ontologyMatches = Array.isArray(ontologyMatchesRaw) ? ontologyMatchesRaw : [];
 
     memoryFacts = (Array.isArray(recalledUnified) ? recalledUnified : [])
       .map((item) => String(item?.summaryText || item?.content || '').trim())
@@ -695,6 +920,7 @@ export async function runNebulaTurn({
       prompt: userText,
       activeSpace: activeSpaceDetail?.space || null,
       existingSpaces,
+      ontologyMatches,
       llmClassify,
       env,
     });
@@ -702,8 +928,10 @@ export async function runNebulaTurn({
     const hasPendingDecision = hasUnresolvedPendingDecision(priorHistory);
     const effectiveStreamText = streamTextImpl || llmDeps?.streamText || streamText;
     const hasCustomStreamHook = Boolean(streamTextImpl || llmDeps?.streamText);
+    let ranOfflineFallback = false;
 
     const runFallback = async () => {
+      ranOfflineFallback = true;
       const fb = await runOfflineMultiTurnFallback({
         store,
         actor,
@@ -723,6 +951,7 @@ export async function runNebulaTurn({
         }
       }
       if (fb.dispatchedJobs?.length) collector.dispatchedJobs.push(...fb.dispatchedJobs);
+      if (fb.canvasCommands?.length) collector.canvasCommands.push(...fb.canvasCommands);
       if (fb.updatedSpace) collector.updatedSpace = fb.updatedSpace;
       if (fb.createdSpace) collector.createdSpace = fb.createdSpace;
       if (fb.poll) collector.poll = fb.poll;
@@ -780,6 +1009,29 @@ export async function runNebulaTurn({
         usedLlm = false;
         modelUsed = 'fast-intent-gate';
       }
+    } else if (
+      intentGate.intent === 'offer_existing_space' &&
+      intentGate.matchedSpaceId &&
+      !hasPendingDecision &&
+      !hasCustomStreamHook
+    ) {
+      if (turnController.signal.aborted) {
+        finalStatus = 'cancelled';
+      } else {
+        const reuseQuestionCard = buildReuseExistingSpaceQuestionCard({
+          matchedSpaceId: intentGate.matchedSpaceId,
+          matchedSpaceName: intentGate.matchedSpaceName,
+          userText,
+          memoryFacts,
+        });
+        collector.emittedBlocks.push(reuseQuestionCard);
+        emitV4({ type: 'message_block', messageId: assistantMsg.id, block: reuseQuestionCard });
+        replyText = `You already have "${intentGate.matchedSpaceName || 'a similar Space'}"! Would you like to open it, update it, or create a new Space anyway?`;
+        onDelta?.(replyText);
+        emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: replyText });
+        usedLlm = false;
+        modelUsed = 'fast-intent-gate';
+      }
     } else if (!cfg.configured && !hasCustomStreamHook) {
       if (turnController.signal.aborted) {
         finalStatus = 'cancelled';
@@ -789,25 +1041,6 @@ export async function runNebulaTurn({
         collector.emittedBlocks.push(offerCard);
         emitV4({ type: 'message_block', messageId: assistantMsg.id, block: offerCard });
         replyText = `I can help organize your ${title} details right here, or shape it into a dedicated Space with Cards and checklists.`;
-        onDelta?.(replyText);
-        emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: replyText });
-        usedLlm = false;
-      } else if (!hasPendingDecision && intentGate.intent === 'offer_existing_space' && intentGate.matchedSpaceId) {
-        const reuseCard = {
-          id: makeId('blk_act'),
-          type: 'action_card',
-          toolUseId: makeId('tu'),
-          confirmationToken: `tok_${crypto.randomBytes(16).toString('hex')}`,
-          title: `Open "${intentGate.matchedSpaceName}"`,
-          description: `You already have "${intentGate.matchedSpaceName}" on your desk.`,
-          confirmLabel: 'Open existing Space',
-          cancelLabel: 'Create new instead',
-          actionKind: 'manage_desk',
-          actionPayload: { action: 'switch_space', targetSpaceId: intentGate.matchedSpaceId },
-        };
-        collector.emittedBlocks.push(reuseCard);
-        emitV4({ type: 'message_block', messageId: assistantMsg.id, block: reuseCard });
-        replyText = `You already have "${intentGate.matchedSpaceName}"! Would you like to open it, or build a separate one?`;
         onDelta?.(replyText);
         emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: replyText });
         usedLlm = false;
@@ -833,6 +1066,10 @@ export async function runNebulaTurn({
         runningJobs,
         memoryPrinciples: mergedMemoryPrinciples,
         connectors,
+        existingSpaces,
+        ontologyMatches,
+        layoutMode: layoutMode === 'canvas' ? 'canvas' : 'sidebar',
+        canvasContext,
       });
       const system = buildNebulaSystemPrompt(deskContext);
       const sdkMessages = buildSdkHistory(priorHistory, userText);
@@ -935,6 +1172,9 @@ export async function runNebulaTurn({
                   }
                 } else if (part.type === 'tool-call') {
                   clearFirstTokenTimer();
+                  if (!collector.toolCalls.some((tc) => (part.toolCallId && tc?.toolCallId === part.toolCallId))) {
+                    collector.toolCalls.push({ toolCallId: part.toolCallId || null, toolName: part.toolName });
+                  }
                   const { label, loadingLabel } = getToolLabels(part.toolName);
                   onStatus?.(loadingLabel);
                   const tuBlock = {
@@ -1031,8 +1271,101 @@ export async function runNebulaTurn({
               emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: replyText });
             }
           }
+
+          // Post-stream safety net: if the live LLM skipped manage_desk (e.g. emitted raw JSON or prose only)
+          const hadManageDeskCall = collector.toolCalls.some(
+            (tc) => tc === 'manage_desk' || tc?.toolName === 'manage_desk'
+          );
+          if (!ranOfflineFallback && collector.canvasCommands.length === 0 && !hadManageDeskCall) {
+            const rawCanvasArgs = extractRawCanvasActionFromText(replyText);
+            const hasRawCanvasJson = Boolean(rawCanvasArgs) || RAW_CANVAS_ACTION_JSON_RE.test(replyText);
+
+            if (rawCanvasArgs) {
+              const hasExplicitTarget = Boolean(rawCanvasArgs.targetSpaceId || rawCanvasArgs.spaceId);
+              let resolvedFromOffline = null;
+              if (
+                !hasExplicitTarget &&
+                (rawCanvasArgs.action === 'focus_canvas_space' ||
+                  rawCanvasArgs.action === 'add_space_to_canvas' ||
+                  rawCanvasArgs.action === 'focus_canvas_card')
+              ) {
+                resolvedFromOffline = await tryOfflineCanvasCommand({
+                  store,
+                  actor,
+                  activeSpaceId,
+                  openCardIds,
+                  activeCardId,
+                  collector,
+                  text: userText,
+                });
+              }
+
+              if (resolvedFromOffline) {
+                flushCollectedBlocks();
+                replyText = resolvedFromOffline.reply || 'Updated your canvas view.';
+              } else {
+                let deskRes = await execManageDesk({
+                  store,
+                  actor,
+                  activeSpaceId,
+                  openCardIds,
+                  collector,
+                  args: rawCanvasArgs,
+                });
+                if (
+                  !deskRes.ok &&
+                  deskRes.error === 'SPACE_NOT_FOUND' &&
+                  rawCanvasArgs.targetSpaceId &&
+                  typeof store?.listSpaces === 'function'
+                ) {
+                  const accessible = await Promise.resolve().then(() => store.listSpaces(actor)).catch(() => []);
+                  const targetLower = rawCanvasArgs.targetSpaceId.toLowerCase();
+                  const byName = (Array.isArray(accessible) ? accessible : []).find(
+                    (sp) => sp?.name && String(sp.name).trim().toLowerCase() === targetLower
+                  );
+                  if (byName?.id || byName?.spaceId) {
+                    deskRes = await execManageDesk({
+                      store,
+                      actor,
+                      activeSpaceId,
+                      openCardIds,
+                      collector,
+                      args: { ...rawCanvasArgs, targetSpaceId: byName.id || byName.spaceId },
+                    });
+                  }
+                }
+                flushCollectedBlocks();
+                replyText = deskRes.message || (deskRes.ok ? 'Updated your canvas view.' : 'I could not update that canvas view.');
+              }
+            } else {
+              const hadText = Boolean(replyText.trim());
+              const offlineCanvasRes = await tryOfflineCanvasCommand({
+                store,
+                actor,
+                activeSpaceId,
+                openCardIds,
+                activeCardId,
+                collector,
+                text: userText,
+              });
+              if (offlineCanvasRes) {
+                flushCollectedBlocks();
+                if (hasRawCanvasJson || !hadText || collector.canvasCommands.length === 0) {
+                  replyText = offlineCanvasRes.reply || 'Updated your canvas view.';
+                  if (!hasRawCanvasJson && !hadText && offlineCanvasRes.reply) {
+                    onDelta?.(replyText);
+                    emitV4({ type: 'message_delta', messageId: assistantMsg.id, blockId: textBlockId, textDelta: replyText });
+                  }
+                }
+              } else if (hasRawCanvasJson) {
+                replyText = 'Let me know which Space or view you would like to adjust on your canvas.';
+              }
+            }
+          }
+
           if (
             !hasPendingDecision &&
+            collector.canvasCommands.length === 0 &&
             intentGate?.intent === 'offer_space_card' &&
             !collector.emittedBlocks.some((b) => b?.type === 'action_card' || b?.type === 'build_card')
           ) {
@@ -1169,6 +1502,7 @@ export async function runNebulaTurn({
     status: finalStatus,
     blocks: persistedAssistant?.blocks || finalBlocks,
     dispatchedJobs: collector.dispatchedJobs,
+    canvasCommands: collector.canvasCommands,
     openui: collector.openui || null,
     poll: collector.poll || null,
     docProposal: collector.docProposal || null,

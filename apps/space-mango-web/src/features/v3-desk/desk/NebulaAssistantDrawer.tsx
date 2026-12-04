@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Archive, Brain, Calendar, Clock, Play, ShieldOff, Trash2, X } from "lucide-react"
+import { Archive, Calendar, Clock, Layers, Play, ShieldOff, Trash2, X } from "lucide-react"
 import type { SpaceRole } from "@space-mango/spec"
 import type { NebulaV5Runtime } from "./useNebulaV5Runtime"
 import type { SpaceDetailResponse } from "./ui-types"
@@ -44,7 +44,7 @@ export function NebulaAssistantDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-end bg-slate-900/25 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-end bg-black/30"
       role="dialog"
       aria-modal="true"
       aria-label="Agent Settings"
@@ -52,27 +52,27 @@ export function NebulaAssistantDrawer({
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="flex h-full w-full max-w-[440px] flex-col border-l border-slate-200 bg-white text-slate-900 shadow-xl">
+      <div className="flex h-full w-full max-w-[440px] flex-col border-l border-slate-200 bg-white text-slate-900 shadow-sm">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div>
-            <h2 className="text-base font-semibold tracking-tight text-slate-900">
+            <h2 className="text-base font-semibold text-slate-900">
               Agent Settings
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-500">
               Nebula manages these via chat — inspect or adjust anytime
             </p>
           </div>
           <button
             type="button"
-            className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
             aria-label="Close Agent Settings"
             onClick={onClose}
           >
-            <X size={16} aria-hidden="true" />
+            <X size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="border-b border-slate-200 px-5 py-2.5">
+        <div className="border-b border-slate-200 px-5 py-3">
           <div
             className={`grid ${routinesEnabled ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-lg bg-slate-100 p-1`}
             role="tablist"
@@ -82,14 +82,14 @@ export function NebulaAssistantDrawer({
                 type="button"
                 role="tab"
                 aria-selected={effectiveTab === "routines"}
-                className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`flex items-center justify-center gap-2 rounded px-3 py-2 text-xs font-medium transition-colors ${
                   effectiveTab === "routines"
                     ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
                 onClick={() => onTabChange("routines")}
               >
-                <Clock size={13} aria-hidden="true" />
+                <Clock size={16} strokeWidth={1.5} aria-hidden="true" />
                 <span>Routines</span>
               </button>
             )}
@@ -97,28 +97,28 @@ export function NebulaAssistantDrawer({
               type="button"
               role="tab"
               aria-selected={effectiveTab === "memory"}
-              className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`flex items-center justify-center gap-2 rounded px-3 py-2 text-xs font-medium transition-colors ${
                 effectiveTab === "memory"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
               onClick={() => onTabChange("memory")}
             >
-              <Brain size={13} aria-hidden="true" />
+              <Layers size={16} strokeWidth={1.5} aria-hidden="true" />
               <span>Memory & Access</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={effectiveTab === "connectors"}
-              className={`flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              className={`flex items-center justify-center gap-2 rounded px-3 py-2 text-xs font-medium transition-colors ${
                 effectiveTab === "connectors"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
               onClick={() => onTabChange("connectors")}
             >
-              <Calendar size={13} aria-hidden="true" />
+              <Calendar size={16} strokeWidth={1.5} aria-hidden="true" />
               <span>Connected Tools</span>
             </button>
           </div>
@@ -131,7 +131,7 @@ export function NebulaAssistantDrawer({
                 Ask Nebula in chat to schedule a briefing or check-in (for example, &ldquo;Check what needs my attention every morning at 8am&rdquo;). Routines only run once enabled.
               </p>
 
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs text-slate-500">
                   <span className="font-medium text-slate-700">Active & paused routines</span>
                   <span className="tabular-nums">{nebulaV5.routines.length} configured</span>
@@ -145,13 +145,13 @@ export function NebulaAssistantDrawer({
                     {nebulaV5.routines.map((rt) => {
                       const busy = nebulaV5.routineBusyId === rt.id
                       return (
-                        <li key={rt.id} className="space-y-2 p-3.5">
+                        <li key={rt.id} className="space-y-2 p-4">
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <div className="truncate text-sm font-medium text-slate-900">
                                 {rt.name}
                               </div>
-                              <div className="mt-0.5 text-xs text-slate-500">
+                              <div className="mt-1 text-xs text-slate-500">
                                 {rt.enabled ? "Active" : "Paused"} · {rt.scheduleExpr}
                                 {rt.lastRunAt ? (
                                   <span className="tabular-nums">
@@ -160,14 +160,14 @@ export function NebulaAssistantDrawer({
                                 ) : null}
                               </div>
                             </div>
-                            <div className="flex shrink-0 items-center gap-1.5">
+                            <div className="flex shrink-0 items-center gap-2">
                               <button
                                 type="button"
                                 disabled={busy || !rt.enabled}
                                 onClick={() => void nebulaV5.runRoutineNow(rt.id)}
                                 className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                               >
-                                <Play size={11} aria-hidden="true" />
+                                <Play size={16} strokeWidth={1.5} aria-hidden="true" />
                                 <span>Run now</span>
                               </button>
                               <button
@@ -193,7 +193,7 @@ export function NebulaAssistantDrawer({
           {effectiveTab === "memory" && (
             <div className="space-y-5">
               <p className="text-xs leading-relaxed text-slate-600">
-                Nebula automatically learns your preferences in conversation, updates conflicting facts over time, and tracks where each note came from. Say &ldquo;Forget…&rdquo; in chat or remove any item below.
+                Nebula automatically learns your preferences in conversation, updates conflicting facts over time, and tracks where each note came from. Say &ldquo;Forget&rdquo; in chat or remove any item below.
               </p>
 
               <div className="space-y-2">
@@ -211,7 +211,7 @@ export function NebulaAssistantDrawer({
                       <li key={item.id} className="flex items-start justify-between gap-3 p-3">
                         <div className="min-w-0">
                           <p className="text-xs leading-relaxed text-slate-800">{item.summaryText}</p>
-                          <div className="mt-1 text-[11px] text-slate-500">
+                          <div className="mt-1 text-xs text-slate-500">
                             {item.ownershipKind.replace(/_/g, " ")}
                             {item.sourceSpaceId ? " · Linked to Space" : " · Personal"}
                           </div>
@@ -222,7 +222,7 @@ export function NebulaAssistantDrawer({
                           onClick={() => void nebulaV5.forgetMemory(item.id)}
                           className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
                         >
-                          <Trash2 size={11} aria-hidden="true" />
+                          <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
                           <span>Forget</span>
                         </button>
                       </li>
@@ -232,12 +232,12 @@ export function NebulaAssistantDrawer({
               </div>
 
               {activeSpaceId && (
-                <div className="space-y-3 rounded-xl border border-slate-200 p-3.5">
+                <div className="space-y-3 rounded-2xl border border-slate-200 p-3">
                   <div>
                     <div className="text-xs font-semibold text-slate-800">
                       Shared-Space Assistant Access · {activeSpaceName}
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-500">
                       Shared Spaces require both owner sharing and recipient permission. Revoking immediately blocks Nebula reads and cleans derived memories.
                     </p>
                   </div>
@@ -245,7 +245,7 @@ export function NebulaAssistantDrawer({
                   {isOwner ? (
                     <div className="space-y-2">
                       {spaceMembers.length > 0 ? (
-                        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+                        <ul className="divide-y divide-slate-200 rounded border border-slate-200">
                           {spaceMembers.map((member) => (
                             <li
                               key={member.userId}
@@ -255,9 +255,9 @@ export function NebulaAssistantDrawer({
                                 <div className="truncate font-medium text-slate-800">
                                   {member.name || member.email || member.userId}
                                 </div>
-                                <div className="text-[11px] text-slate-500">{member.role}</div>
+                                <div className="text-xs text-slate-500">{member.role}</div>
                               </div>
-                              <div className="flex shrink-0 items-center gap-1.5">
+                              <div className="flex shrink-0 items-center gap-2">
                                 <button
                                   type="button"
                                   disabled={nebulaV5.grantBusy}
@@ -278,7 +278,7 @@ export function NebulaAssistantDrawer({
                                   onClick={() => void nebulaV5.revokeSpaceGrant(activeSpaceId, member.userId)}
                                   className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2 py-1 text-xs text-rose-700 hover:bg-rose-50"
                                 >
-                                  <ShieldOff size={11} aria-hidden="true" />
+                                  <ShieldOff size={16} strokeWidth={1.5} aria-hidden="true" />
                                   <span>Revoke</span>
                                 </button>
                               </div>
@@ -292,7 +292,7 @@ export function NebulaAssistantDrawer({
                             value={grantRecipientId}
                             onChange={(e) => setGrantRecipientId(e.target.value)}
                             placeholder="Collaborator user ID"
-                            className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400"
+                            className="flex-1 rounded border border-slate-200 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400"
                           />
                           <button
                             type="button"
@@ -300,7 +300,7 @@ export function NebulaAssistantDrawer({
                             onClick={() =>
                               void nebulaV5.revokeSpaceGrant(activeSpaceId, grantRecipientId.trim())
                             }
-                            className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                            className="rounded border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50"
                           >
                             Revoke
                           </button>
@@ -320,7 +320,7 @@ export function NebulaAssistantDrawer({
                             recipientAssistantEnabled: true,
                           })
                         }
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="rounded border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         Allow Nebula to use this Space
                       </button>
@@ -330,9 +330,9 @@ export function NebulaAssistantDrawer({
                         onClick={() =>
                           actorId && void nebulaV5.revokeSpaceGrant(activeSpaceId, actorId)
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                        className="inline-flex items-center gap-1 rounded border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50"
                       >
-                        <ShieldOff size={12} aria-hidden="true" />
+                        <ShieldOff size={16} strokeWidth={1.5} aria-hidden="true" />
                         <span>Exclude from Nebula</span>
                       </button>
                     </div>
@@ -343,7 +343,7 @@ export function NebulaAssistantDrawer({
                       <div className="flex items-center justify-between gap-3">
                         <div>
                           <div className="text-xs font-medium text-slate-800">Close this Space</div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-xs text-slate-500">
                             Hides it from Nebula&apos;s active context while keeping all records and memories safe.
                           </div>
                         </div>
@@ -351,10 +351,10 @@ export function NebulaAssistantDrawer({
                           type="button"
                           disabled={nebulaV5.spaceLifecycleBusy}
                           onClick={() => void nebulaV5.closeCurrentSpace(activeSpaceId)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                          className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                         >
-                          <Archive size={12} aria-hidden="true" />
-                          <span>{nebulaV5.spaceLifecycleBusy ? "Closing…" : "Close Space"}</span>
+                          <Archive size={16} strokeWidth={1.5} aria-hidden="true" />
+                          <span>{nebulaV5.spaceLifecycleBusy ? "Closing" : "Close Space"}</span>
                         </button>
                       </div>
                     </div>
@@ -373,14 +373,14 @@ export function NebulaAssistantDrawer({
                       <div className="text-sm font-semibold text-slate-900">
                         {nebulaV5.connectorContract.firstExternalExtension.name}
                       </div>
-                      <span className="text-xs text-slate-500">
+                      <span className="text-xs text-slate-500 tabular-nums">
                         Read-first · v{nebulaV5.connectorContract.contractVersion}
                       </span>
                     </div>
                     <p className="text-xs leading-relaxed text-slate-600">
                       External credentials stay strictly on the server and never enter model prompts. Any external write action requires explicit host confirmation before execution.
                     </p>
-                    <div className="space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-700">
+                    <div className="space-y-2 border-t border-slate-100 pt-3 text-xs text-slate-700">
                       <div>
                         <span className="text-slate-500">Planned capabilities:</span>{" "}
                         {nebulaV5.connectorContract.firstExternalExtension.capabilities
@@ -393,13 +393,13 @@ export function NebulaAssistantDrawer({
                     </div>
                   </div>
 
-                  <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
+                  <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
                     <div className="font-semibold text-slate-800">Model routing</div>
                     <div className="text-slate-600">{primaryProviderLabel}</div>
                   </div>
                 </>
               ) : (
-                <p className="text-xs text-slate-500">Loading connector policy…</p>
+                <p className="text-xs text-slate-500">Loading connector policy</p>
               )}
             </div>
           )}
