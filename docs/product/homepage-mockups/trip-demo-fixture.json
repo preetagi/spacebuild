@@ -1,0 +1,38 @@
+{
+  "fictional": true,
+  "currency": "INR",
+  "participants": [
+    "Maya",
+    "Ari",
+    "Sam",
+    "Noor",
+    "Dev"
+  ],
+  "initialExpenses": [
+    {
+      "name": "Extra night",
+      "amount": 9000,
+      "participants": [
+        "Maya",
+        "Ari",
+        "Sam"
+      ]
+    }
+  ],
+  "exampleExpense": {
+    "name": "Dinner",
+    "amount": 3000,
+    "participants": [
+      "Maya",
+      "Ari",
+      "Sam",
+      "Noor",
+      "Dev"
+    ]
+  },
+  "expected": {
+    "totalBefore": 9000,
+    "totalAfter": 12000,
+    "shareAddedEach": 600
+  }
+}
