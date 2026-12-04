@@ -572,3 +572,10 @@ Completed all 15 tickets across Sprints 1–5 (`PI2-S1-01`..`PI2-S5-03`) via iso
 
 - Updated [MarketingHome.tsx](file:///Users/harpreetkohli/antigravity/imported_project/apps/space-mango-web/src/MarketingHome.tsx) and [marketing.css](file:///Users/harpreetkohli/antigravity/imported_project/apps/space-mango-web/src/marketing.css) to position Space Mango clearly as a personal assistant that understands the user, add dedicated **Collaborate and share** (`#collaborate`, team/friend sharing with private credentials) and **Your knowledge, protected** (`#knowledge`, knowledge ownership and derived-key encrypted connector storage) sections, and refine typography, 4px spacing scale, sentence-case labels, warm surface tokens, hero edge masking, nested radii, and button motion.
 - Verified with `npm --prefix apps/space-mango-web run build` (`tsc -b && vite build`) and live browser inspection at `1440x900` and `390x844` (`0` console errors, `0` failed requests, `0` horizontal overflow).
+
+
+### `v5.5.1` — Landing Page 3D Box Hero, Parallax Cutouts & Multi-Device Showcase (`2026-12-04`)
+
+- Rebuilt [MarketingHome.tsx](file:///Users/harpreetkohli/antigravity/imported_project/apps/space-mango-web/src/MarketingHome.tsx) and [marketing.css](file:///Users/harpreetkohli/antigravity/imported_project/apps/space-mango-web/src/marketing.css) with a floating pill header, continuous flipping hero word (`box` / `apps` / `chats`), scroll-opening CSS 3D box fanning out 5 life/work possibilities, **"Be the boss of your life"** autonomy toggles (`Work`, `Leisure`, `Fitness`, `Music`), interactive **Laptop / Kitchen Tablet / Phone** portability switcher, 5-tab interactive **Apps** stage, and deep dark `#081021` **Knowledge & Cryptographic Security** chapter.
+- Added transparent background-free human cutouts (`cutout-musician.png`, `cutout-kitchen.png`, `cutout-team.png` in `apps/space-mango-web/public/brand/`) with scroll-driven parallax (`data-parallax`).
+- Verified live on `http://localhost:3005/` at `1440x900` and `390x844` (`0` console errors, `0` failed requests, `0` horizontal overflow).

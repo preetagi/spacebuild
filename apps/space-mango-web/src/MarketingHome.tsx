@@ -5,117 +5,44 @@ import {
   BookOpen,
   Calendar,
   Check,
+  Dumbbell,
+  Laptop,
   Lock,
   Menu,
-  MessageSquare,
+  Music,
   Plane,
   Search,
   ShieldCheck,
-  Sparkles,
+  Smartphone,
+  Tablet,
+  Timer,
   Users,
   X,
 } from "lucide-react"
 import "./marketing.css"
 
-type SpaceItem = {
-  id: string
-  label: string
-  meta: string
-  done: boolean
-}
+const FLIP_WORDS = ["box", "apps", "chats"] as const
 
-type SpacePreset = {
-  id: string
-  chip: string
-  prompt: string
-  title: string
-  subtitle: string
-  badge: string
-  people: { initials: string; name: string; color: string }[]
-  items: SpaceItem[]
-  memoryNote: string
-}
+const BOX_POSSIBILITIES = [
+  { id: "work", tag: "Work", title: "Q4 Studio Launch", meta: "4 of 5 tasks ready", tone: "navy" },
+  { id: "music", tag: "Music", title: "Acoustic Bridge Notes", meta: "Capo 3 · Am → F → C", tone: "amber" },
+  { id: "kitchen", tag: "Kitchen", title: "Miso Ramen Prep", meta: "12m broth timer", tone: "cream" },
+  { id: "fitness", tag: "Fitness", title: "Half-Marathon Block", meta: "Week 6 · Tempo 8km", tone: "navy" },
+  { id: "leisure", tag: "Friends", title: "Kyoto in November", meta: "Shared with Maya & Liam", tone: "amber" },
+] as const
 
-const HERO_PRESETS: SpacePreset[] = [
-  {
-    id: "assistant",
-    chip: "Morning brief",
-    prompt: "Prepare my morning brief and priorities for today",
-    title: "Today’s Focus",
-    subtitle: "Personal assistant · Updated from your notes",
-    badge: "Private to you",
-    people: [{ initials: "YO", name: "You", color: "#0f1d3a" }],
-    items: [
-      { id: "a1", label: "Review Q4 studio budget before 11:00", meta: "Moved from yesterday", done: true },
-      { id: "a2", label: "Send final itinerary to Maya & Liam", meta: "Waiting on ryokan link", done: false },
-      { id: "a3", label: "Draft onboarding notes for new designer", meta: "Linked to Studio Launch", done: false },
-    ],
-    memoryNote: "Remembered: You prefer deep work blocks before noon",
-  },
-  {
-    id: "trip",
-    chip: "Friends trip",
-    prompt: "Plan our autumn trip to Kyoto with Maya and Liam",
-    title: "Kyoto in November",
-    subtitle: "Shared with 3 friends · Live itinerary",
-    badge: "Shared space",
-    people: [
-      { initials: "MA", name: "Maya", color: "#9a4f00" },
-      { initials: "LI", name: "Liam", color: "#1d3b6b" },
-      { initials: "YO", name: "You", color: "#0f1d3a" },
-    ],
-    items: [
-      { id: "t1", label: "Book 3 nights in Gion near Shirakawa", meta: "Maya voted yes", done: true },
-      { id: "t2", label: "Reserve morning train to Arashiyama", meta: "07:40 departure", done: false },
-      { id: "t3", label: "Pin coffee spots & dinner shortlist", meta: "6 places saved", done: false },
-    ],
-    memoryNote: "Your travel cards & personal tokens stay private to your account",
-  },
-  {
-    id: "team",
-    chip: "Team launch",
-    prompt: "Coordinate our product launch with design and engineering",
-    title: "Studio Launch v1",
-    subtitle: "Team space · 4 collaborators",
-    badge: "Team space",
-    people: [
-      { initials: "SA", name: "Sam", color: "#2c4c3b" },
-      { initials: "EL", name: "Elena", color: "#9a4f00" },
-      { initials: "YO", name: "You", color: "#0f1d3a" },
-    ],
-    items: [
-      { id: "s1", label: "Finalize landing page copy & pricing", meta: "Approved by Elena", done: true },
-      { id: "s2", label: "Run end-to-end checkout check", meta: "Assigned to Sam", done: true },
-      { id: "s3", label: "Publish changelog & invite beta list", meta: "Scheduled Friday", done: false },
-    ],
-    memoryNote: "Everyone sees the live plan without sharing personal API keys",
-  },
-  {
-    id: "knowledge",
-    chip: "Knowledge vault",
-    prompt: "Organize my reading notes on local-first software",
-    title: "Local-First Research",
-    subtitle: "Personal knowledge · 14 linked notes",
-    badge: "Encrypted storage",
-    people: [{ initials: "YO", name: "You", color: "#0f1d3a" }],
-    items: [
-      { id: "k1", label: "CRDT sync tradeoffs & offline conflict rules", meta: "3 highlights", done: true },
-      { id: "k2", label: "Key derivation for per-user connector tokens", meta: "Architecture note", done: false },
-      { id: "k3", label: "Compare SQLite & Postgres sync latency", meta: "Open question", done: false },
-    ],
-    memoryNote: "Your knowledge stays structured in your space, not a chat log",
-  },
-]
+const LIFE_MODES = [
+  { id: "work", label: "Work", line: "Run launches, client notes, and budgets on your own terms." },
+  { id: "leisure", label: "Leisure", line: "Plan trips, weekend dinners, and reading lists without clutter." },
+  { id: "fitness", label: "Fitness", line: "Track training blocks, recovery, and meals in one calm view." },
+  { id: "music", label: "Music", line: "Keep lyrics, chord charts, and rehearsal memos together." },
+] as const
 
-type AppTabId = "assistant" | "team" | "friends" | "knowledge"
+type AppTabId = "assistant" | "musician" | "team" | "friends" | "knowledge"
 
-const APP_TABS: {
-  id: AppTabId
-  label: string
-  tag: string
-  icon: typeof Calendar
-}[] = [
+const APP_TABS: { id: AppTabId; label: string; tag: string; icon: typeof Calendar }[] = [
   { id: "assistant", label: "Personal Assistant", tag: "Daily brief", icon: Calendar },
+  { id: "musician", label: "Musician Notes", tag: "Chords & lyrics", icon: Music },
   { id: "team", label: "Team Workspace", tag: "Product launch", icon: Users },
   { id: "friends", label: "Friends Planner", tag: "Group trip", icon: Plane },
   { id: "knowledge", label: "Knowledge Vault", tag: "Your notes", icon: BookOpen },
@@ -133,36 +60,31 @@ const KNOWLEDGE_CARDS = [
     id: "n2",
     category: "Decisions",
     title: "Why connector tokens stay isolated",
-    excerpt: "Sharing a space link grants view or edit access to the space, never your OAuth credentials.",
+    excerpt: "Sharing a space link grants access to the space, never your OAuth credentials.",
     updated: "Updated yesterday",
   },
   {
     id: "n3",
     category: "Links",
     title: "Kyoto ryokan & train timetable",
-    excerpt: "Saved from browser with notes for Maya and Liam.",
+    excerpt: "Saved with notes for Maya and Liam.",
     updated: "Updated 3d ago",
   },
 ]
 
-const POSSIBILITIES = [
-  { title: "Something you’re building", detail: "Give a new project or team launch a living home" },
-  { title: "Somewhere you’re going", detail: "Plan trips and weekends with friends in one shared view" },
-  { title: "Something you’re learning", detail: "Keep notes, sources, and open questions connected" },
-  { title: "Something entirely your own", detail: "You don’t need a category for every idea" },
-]
-
 const CHAPTERS = [
+  { id: "autonomy", label: "Your rules" },
+  { id: "musician", label: "Creators" },
+  { id: "kitchen", label: "Kitchen" },
+  { id: "portability", label: "Devices" },
   { id: "apps", label: "Apps" },
   { id: "collaborate", label: "Collaborate" },
-  { id: "how-it-works", label: "How it works" },
   { id: "knowledge", label: "Security" },
-  { id: "manifesto", label: "Manifesto" },
 ]
 
 function BrandMark() {
   return (
-    <svg className="brand-mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+    <svg className="brand-mark" width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
       <rect width="28" height="28" rx="8" fill="#0F1D3A" />
       <circle cx="14" cy="14" r="6" fill="#FF8A00" />
       <circle cx="16.5" cy="11.5" r="2" fill="#FAF7F0" />
@@ -170,76 +92,42 @@ function BrandMark() {
   )
 }
 
-function useRevealAndChapterObserver() {
-  const containerRef = useRef<HTMLDivElement | null>(null)
-  const [activeChapter, setActiveChapter] = useState<string>("apps")
-
-  useEffect(() => {
-    const root = containerRef.current
-    if (!root) return
-
-    const revealTargets = root.querySelectorAll<HTMLElement>("[data-reveal]")
-    if (!("IntersectionObserver" in window)) {
-      revealTargets.forEach((el) => el.setAttribute("data-visible", "true"))
-      return
-    }
-
-    const revealObserver = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            entry.target.setAttribute("data-visible", "true")
-            revealObserver.unobserve(entry.target)
-          }
-        }
-      },
-      { threshold: 0.1, rootMargin: "0px 0px -32px 0px" },
-    )
-    revealTargets.forEach((el) => revealObserver.observe(el))
-
-    const chapterObserver = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting && entry.target.id) {
-            setActiveChapter(entry.target.id)
-          }
-        }
-      },
-      { rootMargin: "-35% 0px -55% 0px", threshold: 0 },
-    )
-    for (const ch of CHAPTERS) {
-      const el = root.querySelector<HTMLElement>(`#${ch.id}`)
-      if (el) chapterObserver.observe(el)
-    }
-
-    return () => {
-      revealObserver.disconnect()
-      chapterObserver.disconnect()
-    }
-  }, [])
-
-  return { containerRef, activeChapter }
-}
-
 export function MarketingHome() {
-  const { containerRef: pageRef, activeChapter } = useRevealAndChapterObserver()
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const pageRef = useRef<HTMLDivElement | null>(null)
+  const boxStageRef = useRef<HTMLDivElement | null>(null)
 
-  // Interactive hero demo state
-  const [activePresetId, setActivePresetId] = useState<string>("assistant")
-  const [customInput, setCustomInput] = useState<string>("")
-  const [customTitle, setCustomTitle] = useState<string | null>(null)
-  const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {}
-    for (const preset of HERO_PRESETS) {
-      for (const item of preset.items) {
-        initial[item.id] = item.done
-      }
-    }
-    return initial
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [activeChapter, setActiveChapter] = useState<string>("autonomy")
+  const [flipIndex, setFlipIndex] = useState(0)
+  const [boxOpen, setBoxOpen] = useState(0.18)
+
+  // Autonomy rules & life modes
+  const [activeLifeMode, setActiveLifeMode] = useState<(typeof LIFE_MODES)[number]["id"]>("work")
+  const [rules, setRules] = useState({
+    askBeforeSaving: true,
+    keepNotesPrivate: true,
+    adaptToRoutine: true,
   })
 
-  // Interactive Apps Showcase state
+  // Musician interactive notes
+  const [musicNotes, setMusicNotes] = useState([
+    { id: "m1", text: "Verse 2: switch to fingerpicking on Am → F", tag: "Chords", done: true },
+    { id: "m2", text: "Record 45s acoustic bridge memo before 6 PM", tag: "Studio", done: false },
+    { id: "m3", text: "Share rough setlist with Maya for Friday", tag: "Live", done: false },
+  ])
+
+  // Kitchen tablet interactive steps
+  const [kitchenSteps, setKitchenSteps] = useState([
+    { id: "k1", text: "Char ginger, garlic & scallions in sesame oil", time: "4 min", done: true },
+    { id: "k2", text: "Simmer dashi & white miso gently (no boil)", time: "12 min", done: false },
+    { id: "k3", text: "Soft-boil eggs & top with toasted nori", time: "6 min", done: false },
+  ])
+  const [kitchenTimerOn, setKitchenTimerOn] = useState(false)
+
+  // Portability device switcher
+  const [activeDevice, setActiveDevice] = useState<"laptop" | "tablet" | "phone">("laptop")
+
+  // Apps stage
   const [activeAppTab, setActiveAppTab] = useState<AppTabId>("assistant")
   const [knowledgeFilter, setKnowledgeFilter] = useState<"All" | "Notes" | "Decisions" | "Links">("All")
   const [knowledgeQuery, setKnowledgeQuery] = useState("")
@@ -254,13 +142,93 @@ export function MarketingHome() {
     { id: "tr3", place: "Philosopher’s Path afternoon", votes: 3, picked: true },
   ])
 
-  const activePreset = useMemo(
-    () => HERO_PRESETS.find((preset) => preset.id === activePresetId) ?? HERO_PRESETS[0],
-    [activePresetId],
-  )
+  // Continuous flipping word timer
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setFlipIndex((prev) => (prev + 1) % FLIP_WORDS.length)
+    }, 2200)
+    return () => window.clearInterval(id)
+  }, [])
 
-  const doneCount = activePreset.items.filter((item) => checkedMap[item.id]).length
-  const progressPct = Math.round((doneCount / activePreset.items.length) * 100)
+  // Scroll-scrubbed 3D box + parallax cutouts + reveal + active chapter
+  useEffect(() => {
+    const scroller = pageRef.current
+    if (!scroller) return
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const revealTargets = scroller.querySelectorAll<HTMLElement>("[data-reveal]")
+
+    if (reducedMotion) {
+      setBoxOpen(1)
+      revealTargets.forEach((el) => el.setAttribute("data-visible", "true"))
+      return
+    }
+
+    const revealObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.setAttribute("data-visible", "true")
+            revealObserver.unobserve(entry.target)
+          }
+        }
+      },
+      { root: scroller, threshold: 0.1, rootMargin: "0px 0px -32px 0px" },
+    )
+    revealTargets.forEach((el) => revealObserver.observe(el))
+
+    const chapterObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.target.id) {
+            setActiveChapter(entry.target.id)
+          }
+        }
+      },
+      { root: scroller, rootMargin: "-35% 0px -55% 0px", threshold: 0 },
+    )
+    for (const ch of CHAPTERS) {
+      const el = scroller.querySelector<HTMLElement>(`#${ch.id}`)
+      if (el) chapterObserver.observe(el)
+    }
+
+    let rafId = 0
+    const updateScrollEffects = () => {
+      rafId = 0
+      const vh = scroller.clientHeight || window.innerHeight
+      const scrollTop = scroller.scrollTop
+
+      // 3D box opening progress across first 520px of scroll
+      const progress = Math.min(1, Math.max(0.18, 0.18 + (scrollTop / 420) * 0.82))
+      setBoxOpen(progress)
+
+      // Parallax cutouts
+      const parallaxEls = scroller.querySelectorAll<HTMLElement>("[data-parallax]")
+      parallaxEls.forEach((el) => {
+        const speed = Number(el.dataset.parallax || "0")
+        const rect = el.getBoundingClientRect()
+        const centerOffset = rect.top + rect.height / 2 - vh / 2
+        const shift = Math.max(-48, Math.min(48, -centerOffset * speed))
+        el.style.transform = `translate3d(0, ${shift.toFixed(1)}px, 0)`
+      })
+    }
+
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateScrollEffects)
+      }
+    }
+
+    scroller.addEventListener("scroll", onScroll, { passive: true })
+    updateScrollEffects()
+
+    return () => {
+      scroller.removeEventListener("scroll", onScroll)
+      if (rafId) window.cancelAnimationFrame(rafId)
+      revealObserver.disconnect()
+      chapterObserver.disconnect()
+    }
+  }, [])
 
   const filteredKnowledge = useMemo(() => {
     const q = knowledgeQuery.trim().toLowerCase()
@@ -272,61 +240,42 @@ export function MarketingHome() {
     })
   }, [knowledgeFilter, knowledgeQuery])
 
-  function handleSelectPreset(id: string) {
-    setActivePresetId(id)
-    setCustomTitle(null)
-  }
-
-  function handleCustomPromptSubmit(event: React.FormEvent) {
-    event.preventDefault()
-    const trimmed = customInput.trim()
-    if (!trimmed) return
-    setCustomTitle(trimmed.length > 36 ? `${trimmed.slice(0, 36)}…` : trimmed)
-  }
-
-  function toggleHeroItem(itemId: string) {
-    setCheckedMap((prev) => ({ ...prev, [itemId]: !prev[itemId] }))
-  }
-
-  function toggleTeamTask(id: string) {
-    setTeamTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)))
-  }
-
-  function toggleTripStop(id: string) {
-    setTripStops((prev) =>
-      prev.map((s) =>
-        s.id === id ? { ...s, picked: !s.picked, votes: s.picked ? s.votes - 1 : s.votes + 1 } : s,
-      ),
-    )
-  }
+  const activeLife = LIFE_MODES.find((m) => m.id === activeLifeMode) ?? LIFE_MODES[0]
+  const flapAngle = Math.round(boxOpen * 128) // 23deg -> 128deg open
 
   return (
     <div className="marketing-page" ref={pageRef}>
-      <header className="marketing-nav">
-        <a className="marketing-wordmark" href="/" aria-label="Space Mango home">
-          <BrandMark />
-          <span>Space Mango</span>
-        </a>
-        <nav aria-label="Main navigation">
-          {CHAPTERS.map((ch) => (
-            <a key={ch.id} href={`#${ch.id}`} className={activeChapter === ch.id ? "is-current" : undefined}>
-              {ch.label}
-            </a>
-          ))}
-        </nav>
-        <div className="marketing-nav-actions">
-          <a className="marketing-nav-cta" href="/?login=1">
-            Sign in <ArrowUpRight size={16} strokeWidth={1.5} aria-hidden="true" />
+      {/* Apple-style slim floating pill header */}
+      <header className="marketing-nav-wrap">
+        <div className="marketing-nav-pill">
+          <a className="marketing-wordmark" href="/" aria-label="Space Mango home">
+            <BrandMark />
+            <span>Space Mango</span>
           </a>
-          <button
-            type="button"
-            className="mobile-menu-btn"
-            aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-            aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen((open) => !open)}
-          >
-            {mobileMenuOpen ? <X size={18} strokeWidth={1.5} /> : <Menu size={18} strokeWidth={1.5} />}
-          </button>
+          <nav aria-label="Main navigation">
+            {CHAPTERS.map((ch) => (
+              <a key={ch.id} href={`#${ch.id}`} className={activeChapter === ch.id ? "is-current" : undefined}>
+                {ch.label}
+              </a>
+            ))}
+          </nav>
+          <div className="marketing-nav-actions">
+            <a className="nav-quiet-link" href="/?login=1">
+              Sign in
+            </a>
+            <a className="nav-pill-cta" href="/?create=1">
+              Create space
+            </a>
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((open) => !open)}
+            >
+              {mobileMenuOpen ? <X size={18} strokeWidth={1.5} /> : <Menu size={18} strokeWidth={1.5} />}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -344,167 +293,353 @@ export function MarketingHome() {
       )}
 
       <main>
-        {/* Editorial Hero with merged human photo + interactive live Space Mango preview */}
-        <section className="marketing-hero" aria-labelledby="hero-title">
-          <div className="hero-top-grid">
-            <div className="hero-copy">
-              <p className="eyebrow">Space Mango Personal Assistant</p>
-              <h1 id="hero-title">Your life doesn’t fit in a chat</h1>
-              <p className="hero-lede">
-                A personal assistant that understands you, keeps your knowledge yours, and lets you work with friends or
-                a team in one place.
-              </p>
+        {/* Chapter 1: Centered Hero with Flipping Word + Scroll-Opening 3D Box */}
+        <section className="hero-chapter" aria-labelledby="hero-title">
+          <div className="hero-centered">
+            <p className="eyebrow">Space Mango Personal Assistant</p>
+            <h1 id="hero-title">
+              Your life doesn’t fit in a{" "}
+              <span className="flip-slot" aria-live="polite">
+                <span key={FLIP_WORDS[flipIndex]} className="flip-word">
+                  {FLIP_WORDS[flipIndex]}
+                </span>
+              </span>
+            </h1>
+            <p className="hero-sub">
+              Work. Leisure. Fitness. Music. You imagine it—your space opens around what you want.
+            </p>
+            <div className="hero-actions">
+              <a className="primary-cta" href="/?create=1">
+                Create your space <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
+              </a>
+              <a className="text-cta" href="#autonomy">
+                See what unfolds
+              </a>
+            </div>
+          </div>
 
-              <form className="hero-prompt-form" onSubmit={handleCustomPromptSubmit}>
-                <label htmlFor="hero-goal-input" className="sr-only">
-                  Describe a goal to preview a space
-                </label>
-                <input
-                  id="hero-goal-input"
-                  type="text"
-                  value={customInput}
-                  onChange={(e) => setCustomInput(e.target.value)}
-                  placeholder="Try typing a goal, e.g. Plan our Lisbon offsite"
-                />
-                <button type="submit" className="prompt-submit-btn">
-                  Shape space
-                </button>
-              </form>
-
-              <div className="hero-preset-chips" role="tablist" aria-label="Example spaces">
-                {HERO_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={activePresetId === preset.id && !customTitle}
-                    className={activePresetId === preset.id && !customTitle ? "preset-chip is-active" : "preset-chip"}
-                    onClick={() => handleSelectPreset(preset.id)}
+          {/* 3D Box that opens as you scroll, releasing infinite possibilities */}
+          <div className="box-stage" ref={boxStageRef}>
+            <div className="box-emerging-grid" style={{ opacity: Math.min(1, boxOpen * 1.15) }}>
+              {BOX_POSSIBILITIES.map((card, i) => {
+                const spread = (boxOpen - 0.18) / 0.82
+                const offsetX = (i - 2) * spread * 14
+                const offsetY = -spread * (28 + (i % 2) * 18)
+                const scale = 0.88 + spread * 0.12
+                return (
+                  <div
+                    key={card.id}
+                    className={`emerging-card tone-${card.tone}`}
+                    style={{
+                      transform: `translate3d(${offsetX.toFixed(1)}px, ${offsetY.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`,
+                    }}
                   >
-                    {preset.chip}
-                  </button>
-                ))}
-              </div>
-
-              <div className="hero-actions">
-                <a className="primary-cta" href="/?create=1">
-                  Create your space <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
-                </a>
-                <a className="text-cta" href="#apps">
-                  Explore live apps
-                </a>
-              </div>
+                    <span>{card.tag}</span>
+                    <strong>{card.title}</strong>
+                    <small>{card.meta}</small>
+                  </div>
+                )
+              })}
             </div>
 
-            <div className="hero-stage-column">
-              <div className="hero-photo-backdrop" aria-hidden="true">
-                <img src="/brand/human-solo-focus.jpg" alt="" />
+            <div className="cube-scene" aria-hidden="true">
+              <div className="cube-body">
+                <div className="cube-face cube-front">
+                  <span className="cube-seal">Space Mango</span>
+                </div>
+                <div className="cube-face cube-back" />
+                <div className="cube-face cube-left" />
+                <div className="cube-face cube-right" />
+                <div className="cube-face cube-bottom" />
+                <div
+                  className="cube-flap cube-flap-left"
+                  style={{ transform: `rotateZ(${-flapAngle}deg)` }}
+                />
+                <div
+                  className="cube-flap cube-flap-right"
+                  style={{ transform: `rotateZ(${flapAngle}deg)` }}
+                />
+                <div
+                  className="cube-flap cube-flap-back"
+                  style={{ transform: `rotateX(${flapAngle}deg)` }}
+                />
               </div>
+              <div className="cube-glow" style={{ opacity: boxOpen * 0.85 }} />
+            </div>
+            <p className="box-hint">Scroll to open the box</p>
+          </div>
+        </section>
 
-              <div className="hero-workbench" aria-live="polite">
-                <div key={`${activePreset.id}-${customTitle ?? ""}`} className="workbench-card">
-                  <div className="workbench-top">
-                    <div>
-                      <span className="workbench-prompt-echo">
-                        <MessageSquare size={14} strokeWidth={1.5} aria-hidden="true" />
-                        {customTitle ? `“${customInput.trim()}”` : `“${activePreset.prompt}”`}
-                      </span>
-                      <h2>{customTitle ?? activePreset.title}</h2>
-                      <p className="workbench-subtitle">{activePreset.subtitle}</p>
-                    </div>
-                    <span className="workbench-badge">{activePreset.badge}</span>
-                  </div>
+        {/* Chapter 2: Be the boss of your life */}
+        <section className="autonomy-chapter" id="autonomy" data-reveal aria-labelledby="autonomy-title">
+          <div className="chapter-centered">
+            <p className="eyebrow">You’re the boss</p>
+            <h2 id="autonomy-title">Be the boss of your life</h2>
+            <p className="chapter-lead">
+              Work how you want. Rest how you want. Not what AI tells you.
+            </p>
 
-                  <div className="workbench-progress">
-                    <div className="workbench-progress-meta">
-                      <span>Progress</span>
-                      <span>
-                        {doneCount} of {activePreset.items.length} done ({progressPct}%)
-                      </span>
-                    </div>
-                    <div className="workbench-progress-track">
-                      <div className="workbench-progress-fill" style={{ width: `${progressPct}%` }} />
-                    </div>
-                  </div>
+            <div className="life-pills" role="tablist" aria-label="Life areas">
+              {LIFE_MODES.map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeLifeMode === mode.id}
+                  className={activeLifeMode === mode.id ? "life-pill is-active" : "life-pill"}
+                  onClick={() => setActiveLifeMode(mode.id)}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+            <p className="life-mode-caption" key={activeLife.id}>
+              {activeLife.line}
+            </p>
 
-                  <ul className="workbench-list">
-                    {activePreset.items.map((item) => {
-                      const isDone = Boolean(checkedMap[item.id])
-                      return (
-                        <li key={item.id}>
-                          <button
-                            type="button"
-                            className={isDone ? "workbench-item is-done" : "workbench-item"}
-                            onClick={() => toggleHeroItem(item.id)}
-                            aria-pressed={isDone}
-                          >
-                            <span className="check-box" aria-hidden="true">
-                              {isDone && <Check size={12} strokeWidth={2} />}
-                            </span>
-                            <span className="item-copy">
-                              <strong>{item.label}</strong>
-                              <small>{item.meta}</small>
-                            </span>
-                          </button>
-                        </li>
-                      )
-                    })}
-                  </ul>
+            <div className="rules-bar" role="group" aria-label="Your assistant rules">
+              <button
+                type="button"
+                className={rules.askBeforeSaving ? "rule-toggle is-on" : "rule-toggle"}
+                onClick={() => setRules((r) => ({ ...r, askBeforeSaving: !r.askBeforeSaving }))}
+                aria-pressed={rules.askBeforeSaving}
+              >
+                <span className="rule-dot" />
+                Ask before saving
+              </button>
+              <button
+                type="button"
+                className={rules.keepNotesPrivate ? "rule-toggle is-on" : "rule-toggle"}
+                onClick={() => setRules((r) => ({ ...r, keepNotesPrivate: !r.keepNotesPrivate }))}
+                aria-pressed={rules.keepNotesPrivate}
+              >
+                <span className="rule-dot" />
+                Keep personal notes private
+              </button>
+              <button
+                type="button"
+                className={rules.adaptToRoutine ? "rule-toggle is-on" : "rule-toggle"}
+                onClick={() => setRules((r) => ({ ...r, adaptToRoutine: !r.adaptToRoutine }))}
+                aria-pressed={rules.adaptToRoutine}
+              >
+                <span className="rule-dot" />
+                Adapt to my routine
+              </button>
+            </div>
+          </div>
+        </section>
 
-                  <div className="workbench-footer">
-                    <div className="avatar-stack" aria-label="Participants">
-                      {activePreset.people.map((person) => (
-                        <span
-                          key={person.name}
-                          className="avatar-pill"
-                          style={{ backgroundColor: person.color }}
-                          title={person.name}
-                        >
-                          {person.initials}
+        {/* Chapter 3: Musician managing his notes (Background-free Cutout + Parallax) */}
+        <section className="persona-chapter" id="musician" data-reveal aria-labelledby="musician-title">
+          <div className="persona-grid">
+            <div className="cutout-stage" data-parallax="0.06">
+              <img
+                src="/brand/cutout-musician.png"
+                alt="A musician holding an acoustic guitar and an open notebook"
+                loading="lazy"
+              />
+            </div>
+            <div className="persona-content">
+              <p className="eyebrow">For creators & musicians</p>
+              <h2 id="musician-title">Keep your chords, lyrics, and studio notes in one place</h2>
+              <p className="persona-short">
+                No folders to maintain. Capture a melody note between takes and pick up right where you left off.
+              </p>
+              <div className="mini-app-card">
+                <div className="mini-app-head">
+                  <Music size={16} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Songwriting · Track 04</span>
+                </div>
+                <ul className="mini-check-list">
+                  {musicNotes.map((note) => (
+                    <li key={note.id}>
+                      <button
+                        type="button"
+                        className={note.done ? "mini-row is-done" : "mini-row"}
+                        onClick={() =>
+                          setMusicNotes((prev) => prev.map((n) => (n.id === note.id ? { ...n, done: !n.done } : n)))
+                        }
+                        aria-pressed={note.done}
+                      >
+                        <span className="check-box" aria-hidden="true">
+                          {note.done && <Check size={12} strokeWidth={2} />}
                         </span>
-                      ))}
+                        <span className="mini-row-text">{note.text}</span>
+                        <span className="mini-row-tag">{note.tag}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Chapter 4: Kitchen Tablet while cooking (Background-free Cutout + Parallax) */}
+        <section className="persona-chapter persona-chapter-white" id="kitchen" data-reveal aria-labelledby="kitchen-title">
+          <div className="persona-grid persona-grid-flip">
+            <div className="persona-content">
+              <p className="eyebrow">Hands-free in the kitchen</p>
+              <h2 id="kitchen-title">Your tablet becomes a calm kitchen companion</h2>
+              <p className="persona-short">
+                Check off prep steps, run a broth timer, and keep your recipes clean—without digging through ad-filled
+                blogs.
+              </p>
+              <div className="mini-app-card">
+                <div className="mini-app-head">
+                  <Timer size={16} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Weeknight Miso Ramen</span>
+                  <button
+                    type="button"
+                    className={kitchenTimerOn ? "timer-chip is-on" : "timer-chip"}
+                    onClick={() => setKitchenTimerOn((v) => !v)}
+                  >
+                    {kitchenTimerOn ? "11:48 running" : "Start 12m timer"}
+                  </button>
+                </div>
+                <ul className="mini-check-list">
+                  {kitchenSteps.map((step) => (
+                    <li key={step.id}>
+                      <button
+                        type="button"
+                        className={step.done ? "mini-row is-done" : "mini-row"}
+                        onClick={() =>
+                          setKitchenSteps((prev) => prev.map((s) => (s.id === step.id ? { ...s, done: !s.done } : s)))
+                        }
+                        aria-pressed={step.done}
+                      >
+                        <span className="check-box" aria-hidden="true">
+                          {step.done && <Check size={12} strokeWidth={2} />}
+                        </span>
+                        <span className="mini-row-text">{step.text}</span>
+                        <span className="mini-row-tag">{step.time}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            <div className="cutout-stage" data-parallax="-0.06">
+              <img
+                src="/brand/cutout-kitchen.png"
+                alt="A person in a linen apron cooking while reading a tablet on a stand"
+                loading="lazy"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Chapter 5: Portability — Screen inside Laptop / Tablet / Phone */}
+        <section className="portability-chapter" id="portability" data-reveal aria-labelledby="portability-title">
+          <div className="chapter-centered">
+            <p className="eyebrow">Portable by design</p>
+            <h2 id="portability-title">Your space moves with you</h2>
+            <p className="chapter-lead">
+              Start on your laptop at a desk, check it on a kitchen tablet, or update it from your phone on a run.
+            </p>
+
+            <div className="device-switcher" role="tablist" aria-label="Device preview">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeDevice === "laptop"}
+                className={activeDevice === "laptop" ? "device-tab is-active" : "device-tab"}
+                onClick={() => setActiveDevice("laptop")}
+              >
+                <Laptop size={16} strokeWidth={1.5} aria-hidden="true" /> Laptop
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeDevice === "tablet"}
+                className={activeDevice === "tablet" ? "device-tab is-active" : "device-tab"}
+                onClick={() => setActiveDevice("tablet")}
+              >
+                <Tablet size={16} strokeWidth={1.5} aria-hidden="true" /> Kitchen Tablet
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeDevice === "phone"}
+                className={activeDevice === "phone" ? "device-tab is-active" : "device-tab"}
+                onClick={() => setActiveDevice("phone")}
+              >
+                <Smartphone size={16} strokeWidth={1.5} aria-hidden="true" /> Phone
+              </button>
+            </div>
+          </div>
+
+          <div className="device-stage" key={activeDevice}>
+            {activeDevice === "laptop" && (
+              <div className="laptop-frame">
+                <div className="laptop-screen">
+                  <div className="screen-topbar">
+                    <span>Space Mango · Studio Launch</span>
+                    <span className="screen-pill">Synced</span>
+                  </div>
+                  <div className="screen-columns">
+                    <div className="screen-col">
+                      <strong>Active Sprint</strong>
+                      <p>Design review with Maya · 14:00</p>
+                      <p>Finalize release notes · Ready</p>
                     </div>
-                    <span className="workbench-memory">
-                      <Lock size={14} strokeWidth={1.5} aria-hidden="true" />
-                      {activePreset.memoryNote}
-                    </span>
+                    <div className="screen-col">
+                      <strong>Fitness & Break</strong>
+                      <p>
+                        <Dumbbell size={14} strokeWidth={1.5} aria-hidden="true" /> 6km evening run
+                      </p>
+                      <p>Stretch & hydrate at 17:30</p>
+                    </div>
+                  </div>
+                </div>
+                <div className="laptop-base" />
+              </div>
+            )}
+
+            {activeDevice === "tablet" && (
+              <div className="tablet-frame">
+                <div className="tablet-screen">
+                  <div className="screen-topbar">
+                    <span>Kitchen · Dinner Prep</span>
+                    <span className="screen-pill">Hands-free</span>
+                  </div>
+                  <div className="tablet-grid">
+                    <div>
+                      <strong>Ingredients</strong>
+                      <p>Miso paste, dashi, scallions, soft egg</p>
+                    </div>
+                    <div>
+                      <strong>Timer</strong>
+                      <p className="big-timer">12:00</p>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            )}
+
+            {activeDevice === "phone" && (
+              <div className="phone-frame">
+                <div className="phone-screen">
+                  <div className="screen-topbar">
+                    <span>Kyoto Trip</span>
+                    <span className="screen-pill">Live</span>
+                  </div>
+                  <p className="phone-line">Maya added 2 ryokan options in Gion</p>
+                  <p className="phone-line">Morning train: 07:40 from Kyoto Station</p>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
-        {/* Chapter Statement */}
-        <section className="problem-section" data-reveal aria-labelledby="problem-title">
-          <p className="eyebrow">A familiar feeling</p>
-          <div className="problem-copy">
-            <h2 id="problem-title">You’ve been doing it backwards</h2>
-            <div>
-              <p>
-                You have an idea. First, you find an app. Then you learn how it works. Then you figure out how to make
-                your idea fit inside it.
-              </p>
-              <p>
-                Another idea. Another app. Another set of rules. Even AI gives you answers in a chat, then leaves you
-                to put the pieces together.
-              </p>
-              <p className="problem-question">What if your personal assistant started with you instead</p>
-            </div>
-          </div>
-        </section>
-
-        {/* Interactive Apps Stage */}
+        {/* Chapter 6: Interactive Apps Stage */}
         <section className="apps-section" id="apps" data-reveal aria-labelledby="apps-title">
           <div className="apps-header">
             <div>
-              <p className="eyebrow">Spaces that work like apps</p>
-              <h2 id="apps-title">One assistant, shaped into the apps you need</h2>
+              <p className="eyebrow">One assistant. Infinite spaces</p>
+              <h2 id="apps-title">Shape any app you need</h2>
             </div>
-            <p className="apps-lead">
-              Switch between real Space Mango views below. Every space adapts to the job — whether it’s your daily
-              brief, a team launch, a trip with friends, or your personal knowledge.
-            </p>
+            <p className="apps-lead">Click through live Space Mango views below.</p>
           </div>
 
           <div className="apps-tabs" role="tablist" aria-label="Space Mango app views">
@@ -533,37 +668,58 @@ export function MarketingHome() {
               <div className="showcase-panel showcase-panel-grid">
                 <div className="showcase-panel-card">
                   <span className="panel-kicker">Context remembered</span>
-                  <h3>Good morning — here’s what matters today</h3>
-                  <p className="panel-copy">
-                    Space Mango connects your ongoing goals so you never start from a blank prompt.
-                  </p>
+                  <h3>Good morning — here’s your day</h3>
                   <div className="brief-rows">
                     <div>
                       <span>09:30</span>
-                      <p>Design review with Maya — notes already linked from Tuesday</p>
+                      <p>Design review with Maya — notes linked from Tuesday</p>
                     </div>
                     <div>
                       <span>14:00</span>
                       <p>Confirm Kyoto ryokan dates before rate hold expires</p>
                     </div>
                     <div>
-                      <span>16:30</span>
-                      <p>Review encrypted OAuth status for Google Drive connector</p>
+                      <span>18:00</span>
+                      <p>Guitar rehearsal — Track 04 bridge memo ready</p>
                     </div>
                   </div>
                 </div>
                 <div className="showcase-panel-card showcase-panel-warm">
-                  <span className="panel-kicker">Assistant note</span>
-                  <h3>You’re in control</h3>
-                  <p className="panel-copy">
-                    Every suggestion, summary, or schedule change waits for your approval before anything is saved or
-                    shared.
-                  </p>
-                  <div className="status-row">
-                    <Sparkles size={16} strokeWidth={1.5} aria-hidden="true" />
-                    <span>Adapts as your plans change</span>
-                  </div>
+                  <span className="panel-kicker">Your rules</span>
+                  <h3>Always under your control</h3>
+                  <p className="panel-copy">Every change waits for your approval.</p>
                 </div>
+              </div>
+            )}
+
+            {activeAppTab === "musician" && (
+              <div className="showcase-panel">
+                <div className="showcase-panel-head">
+                  <div>
+                    <h3>Track 04 — Acoustic Demo</h3>
+                    <p>Chords, lyrics, and studio memos</p>
+                  </div>
+                  <span className="workbench-badge">92 BPM · Capo 3</span>
+                </div>
+                <ul className="interactive-app-list">
+                  {musicNotes.map((note) => (
+                    <li key={note.id}>
+                      <button
+                        type="button"
+                        className={note.done ? "app-row-btn is-done" : "app-row-btn"}
+                        onClick={() =>
+                          setMusicNotes((prev) => prev.map((n) => (n.id === note.id ? { ...n, done: !n.done } : n)))
+                        }
+                      >
+                        <span className="check-box" aria-hidden="true">
+                          {note.done && <Check size={12} strokeWidth={2} />}
+                        </span>
+                        <span className="app-row-title">{note.text}</span>
+                        <span className="app-row-owner">{note.tag}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 
@@ -572,7 +728,7 @@ export function MarketingHome() {
                 <div className="showcase-panel-head">
                   <div>
                     <h3>Q4 Studio Launch</h3>
-                    <p>Click any task to toggle status · Shared with Maya, Sam, and Elena</p>
+                    <p>Shared with Maya, Sam, and Elena</p>
                   </div>
                   <span className="workbench-badge">
                     {teamTasks.filter((t) => t.done).length} / {teamTasks.length} complete
@@ -584,8 +740,9 @@ export function MarketingHome() {
                       <button
                         type="button"
                         className={task.done ? "app-row-btn is-done" : "app-row-btn"}
-                        onClick={() => toggleTeamTask(task.id)}
-                        aria-pressed={task.done}
+                        onClick={() =>
+                          setTeamTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, done: !t.done } : t)))
+                        }
                       >
                         <span className="check-box" aria-hidden="true">
                           {task.done && <Check size={12} strokeWidth={2} />}
@@ -604,9 +761,9 @@ export function MarketingHome() {
                 <div className="showcase-panel-head">
                   <div>
                     <h3>Kyoto Autumn Trip</h3>
-                    <p>Vote on stops together · Shared via link with Priya & Liam</p>
+                    <p>Shared via link with Priya & Liam</p>
                   </div>
-                  <span className="workbench-badge">Live trip space</span>
+                  <span className="workbench-badge">Live trip</span>
                 </div>
                 <ul className="interactive-app-list">
                   {tripStops.map((stop) => (
@@ -614,8 +771,15 @@ export function MarketingHome() {
                       <button
                         type="button"
                         className={stop.picked ? "app-row-btn is-done" : "app-row-btn"}
-                        onClick={() => toggleTripStop(stop.id)}
-                        aria-pressed={stop.picked}
+                        onClick={() =>
+                          setTripStops((prev) =>
+                            prev.map((s) =>
+                              s.id === stop.id
+                                ? { ...s, picked: !s.picked, votes: s.picked ? s.votes - 1 : s.votes + 1 }
+                                : s,
+                            ),
+                          )
+                        }
                       >
                         <span className="check-box" aria-hidden="true">
                           {stop.picked && <Check size={12} strokeWidth={2} />}
@@ -670,92 +834,61 @@ export function MarketingHome() {
           </div>
         </section>
 
-        {/* Collaborate & Share — Seamless Edge-Blended Human Photography */}
-        <section className="collaborate-section" id="collaborate" data-reveal aria-labelledby="collaborate-title">
-          <div className="collaborate-copy">
-            <p className="eyebrow">Collaborate and share</p>
-            <h2 id="collaborate-title">Work as a team, or with friends</h2>
-            <p>
-              Great plans happen with people, not in isolated browser tabs. Share a live space with a link so friends
-              can plan a trip together or teammates can track a launch in one place.
-            </p>
-            <ul className="collaborate-points">
-              <li>
-                <Users size={16} strokeWidth={1.5} aria-hidden="true" />
-                <span>Invite friends or teammates into the same live space with one link</span>
-              </li>
-              <li>
-                <Lock size={16} strokeWidth={1.5} aria-hidden="true" />
-                <span>Your connected accounts and credentials always stay private to you</span>
-              </li>
-            </ul>
-          </div>
-          <div className="human-figure-merged">
-            <img
-              src="/brand/human-collaboration.jpg"
-              alt="Three teammates collaborating naturally around a sunlit wooden table with notebooks and a laptop"
-              loading="lazy"
-            />
-          </div>
-        </section>
-
-        {/* Deep Dark Editorial Chapter */}
-        <section className="how-section" id="how-it-works" data-reveal aria-labelledby="how-title">
-          <div className="how-inner">
-            <p className="eyebrow">How it works</p>
-            <h2 id="how-title">It starts with you</h2>
-            <div className="steps-grid">
-              <article>
-                <span className="step-number">01</span>
-                <h3>Say what you need</h3>
-                <p>A project. A trip with friends. Something you want to learn. Start in your own words.</p>
-              </article>
-              <article>
-                <span className="step-number">02</span>
-                <h3>Give it shape</h3>
-                <p>Turn that idea into a focused space where you can organize your thoughts and move forward.</p>
-              </article>
-              <article>
-                <span className="step-number">03</span>
-                <h3>Share or keep it yours</h3>
-                <p>Refine it through conversation, invite collaborators when you’re ready, and keep your data yours.</p>
-              </article>
-            </div>
-            <a className="primary-cta" href="/?create=1">
-              Start with your idea <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
-            </a>
-          </div>
-        </section>
-
-        {/* Your knowledge, protected */}
-        <section className="knowledge-section" id="knowledge" data-reveal aria-labelledby="knowledge-title">
-          <div className="knowledge-inner">
-            <div className="knowledge-heading">
-              <p className="eyebrow">Your knowledge, protected</p>
-              <h2 id="knowledge-title">Knowledge that belongs to you</h2>
-              <p>
-                What you build, decide, and remember shouldn’t be trapped in a feed or exposed when you share a link.
+        {/* Chapter 7: Collaborate & Share (Background-free Team Cutout + Parallax) */}
+        <section className="persona-chapter" id="collaborate" data-reveal aria-labelledby="collaborate-title">
+          <div className="persona-grid">
+            <div className="persona-content">
+              <p className="eyebrow">Collaborate and share</p>
+              <h2 id="collaborate-title">Work as a team, or with friends</h2>
+              <p className="persona-short">
+                Share a live space with one link. Plan a trip together or ship a launch—while your personal accounts stay
+                private.
               </p>
+              <ul className="collaborate-points">
+                <li>
+                  <Users size={16} strokeWidth={1.5} aria-hidden="true" />
+                  <span>One shared link for teammates or friends</span>
+                </li>
+                <li>
+                  <Lock size={16} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Your credentials never leave your account</span>
+                </li>
+              </ul>
             </div>
-            <div className="knowledge-grid">
+            <div className="cutout-stage" data-parallax="0.06">
+              <img
+                src="/brand/cutout-team.png"
+                alt="Two teammates smiling while looking at a laptop and notebook together"
+                loading="lazy"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Chapter 8: Deep Dark Security & Knowledge Chapter */}
+        <section className="security-chapter" id="knowledge" data-reveal aria-labelledby="knowledge-title">
+          <div className="security-inner">
+            <p className="eyebrow">Your knowledge, protected</p>
+            <h2 id="knowledge-title">Knowledge that belongs to you</h2>
+            <p className="security-sub">
+              Structured around your life, never locked in a feed, and protected by cryptographic isolation.
+            </p>
+            <div className="security-grid">
               <article>
-                <span className="knowledge-index">01</span>
+                <span>01</span>
                 <h3>You own your knowledge</h3>
-                <p>
-                  Your notes, goals, and decisions stay structured inside your spaces, ready whenever you return to
-                  them.
-                </p>
+                <p>Your notes, goals, and decisions stay inside your spaces, ready whenever you return.</p>
               </article>
-              <article className="knowledge-card-dark">
-                <span className="knowledge-index">02</span>
+              <article>
+                <span>02</span>
                 <h3>Cryptographically secure</h3>
                 <p>
-                  Connector tokens and OAuth sessions are encrypted with derived keys in isolated private storage,
-                  scoped strictly to your verified account.
+                  Connector tokens and OAuth sessions are encrypted with derived keys in isolated storage scoped to
+                  your verified account.
                 </p>
               </article>
               <article>
-                <span className="knowledge-index">03</span>
+                <span>03</span>
                 <h3>Clear boundaries</h3>
                 <p>
                   <ShieldCheck size={16} strokeWidth={1.5} aria-hidden="true" className="inline-icon" />
@@ -766,84 +899,18 @@ export function MarketingHome() {
           </div>
         </section>
 
-        {/* Possibilities */}
-        <section className="possibilities-section" data-reveal aria-labelledby="possibilities-title">
-          <div className="possibilities-heading">
-            <p className="eyebrow">Room for your ideas</p>
-            <h2 id="possibilities-title">Your ideas don’t fit in categories</h2>
-            <p>And they shouldn’t have to</p>
-          </div>
-          <div className="possibility-grid">
-            {POSSIBILITIES.map((item, index) => (
-              <article key={item.title}>
-                <span>0{index + 1}</span>
-                <h3>{item.title}</h3>
-                <p>{item.detail}</p>
-              </article>
-            ))}
-          </div>
-          <p className="possibilities-signoff">One starting point. Your own direction</p>
-        </section>
-
-        {/* What's next */}
-        <section className="future-section" id="whats-next" data-reveal aria-labelledby="future-title">
-          <div className="future-heading">
-            <p className="eyebrow">Coming</p>
-            <h2 id="future-title">Your space has room to grow</h2>
-            <p>
-              Today, create a focused space around a goal, share it with people you trust, and refine it as your plans
-              change. We’re building toward a world where more of your life can come together in one place.
-            </p>
-          </div>
-          <div className="future-list">
-            <article>
-              <span>01</span>
-              <div>
-                <h3>Your tools, together</h3>
-                <p>Bring more of what you use into your space</p>
-              </div>
-            </article>
-            <article>
-              <span>02</span>
-              <div>
-                <h3>Deeper team spaces</h3>
-                <p>Richer roles and shared workflows for the people you create and work with</p>
-              </div>
-            </article>
-            <article>
-              <span>03</span>
-              <div>
-                <h3>Your plans, moving</h3>
-                <p>Help connected tools work toward a shared goal, with you in control</p>
-              </div>
-            </article>
-            <article>
-              <span>04</span>
-              <div>
-                <h3>Your space, evolving</h3>
-                <p>Build toward an experience that adapts as your needs change</p>
-              </div>
-            </article>
-          </div>
-          <p className="future-footnote">This is where we’re headed</p>
-        </section>
-
-        {/* Manifesto */}
+        {/* Chapter 9: Manifesto, FAQ & Closing */}
         <section className="manifesto-band" id="manifesto" data-reveal aria-labelledby="manifesto-title">
           <div>
             <p className="eyebrow">The Space Mango manifesto</p>
             <h2 id="manifesto-title">You were never meant to fit the software</h2>
-            <p>
-              For too long, we’ve been learning how to use computers. It’s time computers learned how to work around
-              us.
-            </p>
+            <p>Computers should adapt to how you live and work—not the other way around.</p>
             <a className="manifesto-link" href="/manifesto/">
               Read the manifesto <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
             </a>
           </div>
         </section>
 
-        {/* Answers */}
         <section className="answers-section" id="answers" data-reveal aria-labelledby="answers-title">
           <div>
             <p className="eyebrow">Questions, answered</p>
@@ -853,35 +920,26 @@ export function MarketingHome() {
             <details>
               <summary>What is Space Mango?</summary>
               <p>
-                Your personal assistant and own space, shaped around what you want to do. Start with a goal, build a
-                focused space, and keep refining it as your ideas change.
+                Your personal assistant and own space—built around your work, leisure, fitness, or creative projects.
               </p>
             </details>
             <details>
-              <summary>Can I collaborate and share with friends or a team?</summary>
+              <summary>Can I share with friends or a team?</summary>
               <p>
-                Yes. You can share a space via a link so friends or teammates can view and collaborate on the same live
-                plan, while your personal connector credentials stay private to your account.
+                Yes. Share any space via a link so friends or teammates collaborate live, while your personal connector
+                credentials stay private.
               </p>
             </details>
             <details>
               <summary>Who owns my knowledge and how is it secured?</summary>
               <p>
-                Your knowledge lives in your own spaces, not buried in a generic chat thread. Connector tokens and OAuth
-                state are encrypted with derived keys in isolated private storage scoped to your verified account.
-              </p>
-            </details>
-            <details>
-              <summary>Is it just another AI chat?</summary>
-              <p>
-                Conversation is how you begin. The goal is an experience built around what you’re doing, not one that
-                keeps everything inside a chat.
+                Your knowledge lives in your own spaces, and connector tokens are encrypted with derived keys scoped to
+                your verified account.
               </p>
             </details>
           </div>
         </section>
 
-        {/* Closing */}
         <section className="closing-section" data-reveal aria-labelledby="closing-title">
           <BrandMark />
           <h2 id="closing-title">Make space for what matters</h2>
